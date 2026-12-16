@@ -40,9 +40,9 @@ export function LedgerModal({ account, from, to, onClose }: { account: LedgerAcc
   const range = `${from ? tanggal(from) : 'awal'} – ${to ? tanggal(to) : 'sekarang'}`
 
   return (
-    <Modal title={account ? `Buku besar · ${account.code} ${account.name}` : ''} open={!!account} onClose={onClose} wide>
+    <Modal title={account ? `Buku besar · ${account.code} ${account.name}` : ''} open={!!account} onClose={onClose} full>
       <ErrorBox error={error} />
-      <div className="mb-3 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
+      <div className="mb-4 flex flex-wrap items-center gap-x-8 gap-y-2 text-[15px]">
         <span className="text-slate-500">{range}</span>
         <span>Saldo awal <b>{fmt(opening)}</b></span>
         <span>Debit <b>{rupiah(debit)}</b></span>
@@ -57,17 +57,17 @@ export function LedgerModal({ account, from, to, onClose }: { account: LedgerAcc
           { header: 'Saldo', value: (r) => r.balance, type: 'money' },
         ], rows ?? [], `Buku Besar ${account?.code} ${account?.name} · ${range}`, { totals: false })}><FileSpreadsheet size={14} />Excel</button>
       </div>
-      <div className="max-h-[60vh] overflow-y-auto rounded-xl border border-slate-200">
+      <div className="max-h-[calc(100vh-200px)] overflow-y-auto rounded-xl border border-slate-200">
         <table className="w-full text-sm">
-          <thead className="sticky top-0 bg-slate-50"><tr><th className="th">Tanggal</th><th className="th">Keterangan</th><th className="th text-right">Debit</th><th className="th text-right">Kredit</th><th className="th text-right">Saldo</th></tr></thead>
+          <thead className="sticky top-0 bg-slate-50"><tr><th className="th w-32">Tanggal</th><th className="th">Keterangan</th><th className="th w-44">Sumber</th><th className="th w-40 text-right">Debit</th><th className="th w-40 text-right">Kredit</th><th className="th w-44 text-right">Saldo</th></tr></thead>
           <tbody className="divide-y divide-slate-100">
             {rows && rows.map((r, i) => (
               <tr key={r.entry_id ?? `o${i}`} className={r.entry_id ? '' : 'bg-slate-50 font-semibold'}>
                 <td className="td whitespace-nowrap">{r.entry_date ? tanggal(r.entry_date) : ''}</td>
                 <td className="td">
                   {srcLink(r) ? <Link to={srcLink(r)!} className="hover:text-brand hover:underline">{r.description}</Link> : r.description}
-                  {r.source_type && <span className="ml-1.5 rounded-full bg-slate-100 px-1.5 text-[10px] text-slate-500">{SRC[r.source_type] ?? r.source_type}</span>}
                 </td>
+                <td className="td whitespace-nowrap">{r.source_type && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">{SRC[r.source_type] ?? r.source_type}</span>}</td>
                 <td className="td whitespace-nowrap text-right">{r.debit ? rupiah(r.debit) : ''}</td>
                 <td className="td whitespace-nowrap text-right">{r.credit ? rupiah(r.credit) : ''}</td>
                 <td className="td whitespace-nowrap text-right font-semibold">{fmt(r.balance)}</td>
@@ -86,7 +86,7 @@ export function LedgerModal({ account, from, to, onClose }: { account: LedgerAcc
 export function ChecksPanel({ title, sub, checks, onOpen }: { title: string; sub: string; checks: Check[] | null; onOpen?: (code: string) => void }) {
   const bad = (checks ?? []).filter((c) => Math.abs(c.diff) >= 1)
   return (
-    <div className="card no-print mb-6 overflow-hidden">
+    <div className="card no-print overflow-hidden">
       <div className={`flex flex-wrap items-center gap-2 px-5 py-3 text-sm ${!checks ? '' : bad.length ? 'bg-amber-50' : 'bg-lime-20'}`}>
         {checks && (bad.length ? <AlertTriangle size={16} className="text-amber-600" /> : <CheckCircle2 size={16} className="text-lime-700" />)}
         <b>{title}</b>

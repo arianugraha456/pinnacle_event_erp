@@ -80,10 +80,9 @@ export default function BalanceSheet() {
       <div className={`no-print mb-6 flex items-center gap-2 rounded-xl px-4 py-3 text-sm ${balanced ? 'bg-lime-20 text-ink' : 'bg-night text-white'}`}>
         <CheckCircle2 size={16} />{balanced ? 'Neraca seimbang: total aset = kewajiban + ekuitas.' : 'Neraca tidak seimbang. Periksa jurnal manual.'}
       </div>
-      <ChecksPanel title="Cek saldo neraca" sub="Saldo akun saat ini dibandingkan dengan dokumen sumbernya · klik akun untuk buku besar" checks={checks} onOpen={openCode} />
-      <div className="card print-area p-8">
+      <div className="card print-area mx-auto mb-6 max-w-4xl p-8">
         <div className="hidden print:block"><DocHeader title="Neraca" number={`Per ${tanggal(asOf)}`} /></div>
-        <div className="grid gap-10 lg:grid-cols-2">
+        <div className="space-y-10">
           <div>
             <h2 className="mb-2 text-[15px] font-semibold">Aset</h2>
             <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Aset lancar</div>
@@ -111,6 +110,7 @@ export default function BalanceSheet() {
           </div>
         </div>
       </div>
+      <div className="mx-auto max-w-4xl"><ChecksPanel title="Cek saldo neraca" sub="Klik akun untuk buku besar" checks={checks} onOpen={openCode} /></div>
       <LedgerModal account={ledger} from={null} to={asOf} onClose={() => setLedger(null)} />
     </OwnerOnly>
   )

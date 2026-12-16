@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AlertTriangle, Check, Route as RouteIcon } from 'lucide-react'
 import { buildSteps, flowSummary, loadDeal, type Step } from '../lib/flow'
+import { tanggalJam } from '../lib/format'
 
 /** Horizontal lead → done tracker. */
 export function FlowSteps({ steps, current, compact }: { steps: Step[]; current?: string; compact?: boolean }) {
@@ -17,10 +18,11 @@ export function FlowSteps({ steps, current, compact }: { steps: Step[]; current?
             </span>
             <span className={`mt-1.5 text-xs font-semibold ${s.state === 'pending' ? 'text-slate-400' : 'text-ink'}`}>{s.label}</span>
             {!compact && <span className={`mt-0.5 max-w-[150px] text-[11px] leading-snug ${s.late ? 'font-semibold text-ink' : 'text-slate-500'}`}>{s.sub}{s.late ? ' · terlambat' : ''}</span>}
+            {!compact && s.at && <span className={`mt-1 whitespace-nowrap rounded-full px-1.5 py-px text-[10px] tabular-nums ${s.state === 'done' ? 'bg-lime-20 text-ink' : 'bg-slate-100 text-slate-600'}`} title={`${s.atLabel ?? ''} ${tanggalJam(s.at)}`}>{s.atLabel} {tanggalJam(s.at)}</span>}
           </>
         )
         return (
-          <li key={s.key} className={`relative flex flex-col items-center px-1 text-center ${compact ? 'w-20' : 'w-[132px]'}`}>
+          <li key={s.key} className={`relative flex flex-col items-center px-1 text-center ${compact ? 'w-20' : 'w-[150px]'}`}>
             {i > 0 && <span className={`absolute right-1/2 top-3.5 h-0.5 w-full ${steps[i - 1].state === 'done' ? 'bg-lime' : 'bg-slate-200'}`} />}
             {s.to && !here ? <Link to={s.to} className="flex flex-col items-center hover:opacity-80" title={s.sub}>{body}</Link> : <div className="flex flex-col items-center" title={s.sub}>{body}</div>}
           </li>

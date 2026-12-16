@@ -7,7 +7,7 @@ import { PeriodFilter, Pick } from '../components/filters'
 import { FlowSteps } from '../components/DocFlow'
 import { ALL_TIME, inPeriod, type Period } from '../lib/period'
 import { downloadExcel } from '../lib/excel'
-import { buildSteps, flowSummary, type Deal, type FlowInvoice, type FlowLead, type FlowPo, type FlowQuote, type FlowSo, type FlowWo } from '../lib/flow'
+import { buildSteps, flowSummary, type Deal, type FlowInvoice, type FlowLead, type FlowPo, type FlowQuote, type FlowSo, type FlowWo, withPaidOn } from '../lib/flow'
 import { rupiah, tanggal } from '../lib/format'
 
 interface Row { key: string; deal: Deal; customer: string; number: string; date: string; event: string | null; value: number; steps: ReturnType<typeof buildSteps>; sum: ReturnType<typeof flowSummary> }
@@ -24,11 +24,11 @@ export default function Tracking() {
 
   useEffect(() => {
     Promise.all([
-      supabase.from('leads').select('id, stage'),
-      supabase.from('quotations').select('id, quotation_number, status, revision, parent_id, lead_id, contact_id, total, created_at, contacts(name, organization_name)'),
+      supabase.from('leads').select('id, stage, created_at, stage_changed_at'),
+      supabase.from('quotations').select('id, quotation_number, status, revision, parent_id, lead_id, contact_id, total, created_at, updated_at, contacts(name, organization_name)'),
       supabase.from('sales_orders').select('id, so_number, status, quotation_id, lead_id, contact_id, total, event_date, delivered_at, created_at, contacts(name, organization_name)').neq('status', 'cancelled'),
-      supabase.from('invoices').select('id, invoice_number, invoice_type, status, amount, amount_paid, sales_order_id, due_date'),
-      supabase.from('work_orders').select('id, wo_number, stage, sales_order_id, target_date, finished_at').order('created_at'),
+      supabase.from('invoices').select('id, invoice_number, invoice_type, status, amount, amount_paid, sales_order_id, due_date, created_at').then(async (r) => ({ ...r, data: await withPaidOn((r.data as FlowInvoice[]) ?? []) })),
+      supabase.from('work_orders').select('id, wo_number, stage, sales_order_id, target_date, finished_at, started_at, created_at').order('created_at'),
       supabase.from('purchase_orders').select('id, po_number, status, total, amount_paid, paid_at, sales_order_id, received_at').eq('kind', 'project'),
     ]).then(([l, qq, s, i, w, p]) => {
       const leads = new Map(((l.data as FlowLead[]) ?? []).map((x) => [x.id, x]))

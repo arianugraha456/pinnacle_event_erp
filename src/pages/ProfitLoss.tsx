@@ -114,7 +114,6 @@ export default function ProfitLoss() {
         ))}
       </div>
 
-      <ChecksPanel title="Cek saldo laba rugi" sub={`Periode ${tanggal(from)} – ${tanggal(to)} · klik akun untuk buku besar`} checks={checks} onOpen={openCode} />
       <div className="grid gap-6 xl:grid-cols-5">
         <div className="card print-area p-8 xl:col-span-3">
           <div className="hidden print:block"><DocHeader title="Laba Rugi" number={`${tanggal(from)} – ${tanggal(to)}`} /></div>
@@ -148,6 +147,7 @@ export default function ProfitLoss() {
           </table>
         </div>
       </div>
+      <div className="mt-6"><ChecksPanel title="Cek saldo laba rugi" sub={`Periode ${tanggal(from)} – ${tanggal(to)} · klik akun untuk buku besar`} checks={checks} onOpen={openCode} /></div>
       <LedgerModal account={ledger} from={from} to={to} onClose={() => setLedger(null)} />
     </OwnerOnly>
   )

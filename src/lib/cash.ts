@@ -56,7 +56,7 @@ export const docLink = (a: Pick<Allocation, 'kind' | 'doc_id'>) =>
   a.kind === 'invoice' ? `/invoice/${a.doc_id}` : a.kind === 'po' ? `/purchase-order/${a.doc_id}` : '/keuangan/jurnal'
 
 /** Accounts a statement line may be matched to directly (not cash/bank, not the clearing accounts, not sales revenue). */
-export const ACCOUNT_BLOCKED = ['1-1100', '1-1200', '1-1201', '1-1202', '1-1300', '1-1500', '2-1100', '2-1300', '2-1400', '4-1000']
+export const ACCOUNT_BLOCKED = ['1-1100', '1-1200', '1-1201', '1-1202', '1-1300', '1-1500', '2-1100', '2-1300', '1-1900', '2-1400', '4-1000']
 
 /** Letters and digits only, upper case: "INV-DP/2026/12/0031" and "invdp2026120031" compare equal. */
 export const squash = (s: string | null | undefined) => (s ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '')

@@ -1,6 +1,6 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, CircleDashed, FileSpreadsheet, Pencil, Plus, Trash2, Undo2, Upload, Wand2 } from 'lucide-react'
+import { ArrowLeftRight, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, CircleDashed, FileSpreadsheet, Pencil, Plus, Trash2, Undo2, Upload, Wand2 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { Empty, ErrorBox, Field, ListToolbar, matches, Modal } from '../components/ui'
 import { PeriodFilter, Pick } from '../components/filters'
@@ -22,6 +22,14 @@ const today = () => new Date().toISOString().slice(0, 10)
 const blank = (dir: 'in' | 'out', bank = '') => ({ id: '', direction: dir, bank_account_id: bank, contact_id: '', trx_date: today(), amount: '', reference: '', description: '' })
 const signed = (c: Pick<CashCard, 'direction' | 'amount'>) => (c.direction === 'in' ? c.amount : -c.amount)
 const money = (v: number) => (v < 0 ? `-${rupiah(-v)}` : rupiah(v))
+const days = (a: string, b: string) => Math.abs(new Date(a).getTime() - new Date(b).getTime()) / 864e5
+const free = (l: CashCard) => !l.transfer_id && l.allocation_count === 0
+/** Opposite, still unmatched line of the same amount on another own account, newest-closest first. */
+const transferCandidates = (l: CashCard, lines: CashCard[], bank?: string, maxDays = 7) =>
+  lines.filter((o) => o.id !== l.id && o.bank_account_id !== l.bank_account_id && (!bank || o.bank_account_id === bank)
+    && o.direction !== l.direction && o.amount === l.amount && free(o) && days(o.trx_date, l.trx_date) <= maxDays)
+    .sort((a, b) => days(a.trx_date, l.trx_date) - days(b.trx_date, l.trx_date))
+const matchTransfer = (line: string, bank: string, other: string | null) => supabase.rpc('match_transfer', { p_line: line, p_bank: bank, p_other: other })
 
 export default function CashCards() {
   const [params, setParams] = useSearchParams()
@@ -103,6 +111,11 @@ export default function CashCards() {
     for (const l of lines) { if (l.remaining > 0) { const s = suggest(l, docsNamed, parties); if (s?.picks.length) m.set(l.id, s) } }
     return m
   }, [lines, docsNamed, parties])
+  const tHints = useMemo(() => {
+    const m = new Map<string, CashCard>()
+    for (const l of lines) if (free(l) && !hints.has(l.id)) { const c = transferCandidates(l, lines, undefined, 3); if (c.length) m.set(l.id, c[0]) }
+    return m
+  }, [lines, hints])
   const bankName = useCallback((id: string) => banks.find((b) => b.id === id)?.name ?? '-', [banks])
   const blockedCoa = useMemo(() => new Set(banks.map((b) => b.coa_id)), [banks])
   const counterAccounts = accounts.filter((a) => !ACCOUNT_BLOCKED.includes(a.code) && !blockedCoa.has(a.id))
@@ -163,6 +176,12 @@ export default function CashCards() {
     if (!l.contact_id && s.contact_id) await supabase.from('cash_transactions').update({ contact_id: s.contact_id }).eq('id', l.id)
     for (const p of s.picks) { const { error } = await allocate(p.doc.kind, l.id, p.doc.id, p.amount); if (error) return `${l.trx_number} → ${p.doc.number}: ${errMsg(error)}` }
     return null
+  }
+  const applyTransfer = async (l: CashCard, o: CashCard) => {
+    setError(null)
+    const { error } = await matchTransfer(l.id, o.bank_account_id, o.id)
+    if (error) setError(errMsg(error))
+    load()
   }
   const applyOne = async (l: CashCard, s: Suggestion) => { setError(null); const e = await apply(l, s); if (e) setError(e); load() }
   const autoAll = async () => {
@@ -254,6 +273,7 @@ export default function CashCards() {
               {slice.map((l) => {
                 const list = byLine.get(l.id) ?? []
                 const hint = hints.get(l.id)
+                const th = tHints.get(l.id)
                 const isOpen = open === l.id
                 return (
                   <Fragment key={l.id}>
@@ -282,6 +302,13 @@ export default function CashCards() {
                             <button className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${hint.confidence === 'low' ? 'bg-slate-100 text-slate-700 hover:bg-slate-200' : 'bg-brand text-white hover:bg-brand/90'}`}
                               onClick={() => applyOne(l, hint)} title={hint.reason}>Cocokkan</button>
                           </div>
+                        ) : th ? (
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <ArrowLeftRight size={15} className="shrink-0 text-brand" />
+                            <span className="text-slate-600" title={`${th.trx_number} · ${tanggal(th.trx_date)}`}>Transfer {l.direction === 'out' ? 'ke' : 'dari'} {bankName(th.bank_account_id)}</span>
+                            <button className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-200" onClick={() => applyTransfer(l, th)}
+                              title={`Pasangkan dengan ${th.trx_number} (${tanggal(th.trx_date)})`}>Cocokkan</button>
+                          </div>
                         ) : (
                           <span className="flex items-center gap-1.5 text-slate-400"><CircleDashed size={15} />Belum dicocokkan</span>
                         )}
@@ -292,7 +319,7 @@ export default function CashCards() {
                     {isOpen && (
                       <tr className="border-b border-slate-200 bg-slate-50/70">
                         <td colSpan={5} className="px-5 py-4">
-                          <MatchPanel line={l} allocs={list} docs={docsNamed} accounts={counterAccounts} hint={hint} bankName={bankName} party={party}
+                          <MatchPanel line={l} lines={lines} banks={banks} allocs={list} docs={docsNamed} accounts={counterAccounts} hint={hint} bankName={bankName} party={party}
                             parties={partyOptions(l.direction)} onContact={(id) => setContact(l, id)} onEdit={() => edit(l)} onDelete={() => remove(l)} onChanged={load} />
                         </td>
                       </tr>
@@ -348,13 +375,16 @@ export default function CashCards() {
 
 /* ---------- expanded row: details + matching ---------- */
 
-function MatchPanel({ line, allocs, docs, accounts, hint, bankName, party, parties, onContact, onEdit, onDelete, onChanged }: {
-  line: CashCard; allocs: Allocation[]; docs: OpenDoc[]; accounts: Account[]; hint?: Suggestion
+function MatchPanel({ line, lines, banks, allocs, docs, accounts, hint, bankName, party, parties, onContact, onEdit, onDelete, onChanged }: {
+  line: CashCard; lines: CashCard[]; banks: Bank[]; allocs: Allocation[]; docs: OpenDoc[]; accounts: Account[]; hint?: Suggestion
   bankName: (id: string) => string; party: (id: string | null) => string; parties: Party[]
   onContact: (id: string) => void; onEdit: () => void; onDelete: () => void; onChanged: () => Promise<void> | void
 }) {
   const kind = line.direction === 'in' ? 'invoice' : 'po'
-  const [tab, setTab] = useState<'doc' | 'account'>('doc')
+  const [tab, setTab] = useState<'doc' | 'account' | 'transfer'>('doc')
+  const otherBanks = banks.filter((b) => b.id !== line.bank_account_id)
+  const [tf, setTf] = useState(() => { const c = transferCandidates(line, lines)[0]; return { bank: c?.bank_account_id ?? otherBanks[0]?.id ?? '', other: c?.id ?? '' } })
+  const cands = tf.bank ? transferCandidates(line, lines, tf.bank, 31) : []
   const [amt, setAmt] = useState<Record<string, string>>(() => Object.fromEntries((hint?.picks ?? []).map((p) => [p.doc.id, String(p.amount)])))
   const [q, setQ] = useState('')
   const [onlySame, setOnlySame] = useState(!!line.contact_id)
@@ -401,6 +431,19 @@ function MatchPanel({ line, allocs, docs, accounts, hint, bankName, party, parti
     setAcc({ account_id: '', amount: '', note: '' })
     await onChanged()
   }
+  const saveTransfer = async () => {
+    setBusy(true); setError(null)
+    const { error } = await matchTransfer(line.id, tf.bank, tf.other || null)
+    setBusy(false)
+    if (error) return setError(errMsg(error))
+    await onChanged()
+  }
+  const cancelTransfer = async () => {
+    if (!confirm('Batalkan transfer ini? Mutasi dari rekening koran kembali "belum dicocokkan"; mutasi pasangan yang dibuat otomatis dihapus.')) return
+    const { error } = await supabase.rpc('cancel_transfer', { p_transfer: line.transfer_id })
+    if (error) return setError(errMsg(error))
+    await onChanged()
+  }
   const undo = async (a: Allocation) => {
     if (!confirm(`Batalkan pencocokan ke ${a.doc_number} (${rupiah(a.amount)})?`)) return
     const { error } = await unallocate(a)
@@ -424,7 +467,10 @@ function MatchPanel({ line, allocs, docs, accounts, hint, bankName, party, parti
         {line.reference && <div><div className="label">Referensi</div>{line.reference}</div>}
         <div><div className="label">Belum dicocokkan</div><div className={`font-semibold ${line.remaining > 0 ? 'text-amber-600' : 'text-lime-700'}`}>{rupiah(line.remaining)}</div></div>
         {line.transfer_id ? (
-          <p className="rounded-lg bg-slate-100 px-3 py-2 text-xs text-slate-600">Transfer antar rekening. Ubah atau batalkan di <Link to="/keuangan/kas" className="font-semibold text-brand">Rekening &amp; Kas</Link>.</p>
+          <div className="rounded-lg bg-slate-100 px-3 py-2 text-xs text-slate-600">
+            <div>Transfer antar rekening{(() => { const o = lines.find((x) => x.transfer_id === line.transfer_id && x.id !== line.id); return o ? ` ${line.direction === 'out' ? 'ke' : 'dari'} ${bankName(o.bank_account_id)} (${o.trx_number})` : '' })()}.</div>
+            <button className="mt-1.5 font-semibold text-red-600 hover:underline" onClick={cancelTransfer}>Batalkan transfer</button>
+          </div>
         ) : <div className="flex gap-1 pt-1">
           <button className="btn btn-ghost px-3 py-1.5 text-xs" onClick={onEdit}><Pencil size={13} />Ubah</button>
           {allocs.length === 0 && <button className="btn btn-ghost px-3 py-1.5 text-xs text-red-600" onClick={onDelete}><Trash2 size={13} />Hapus</button>}
@@ -452,13 +498,43 @@ function MatchPanel({ line, allocs, docs, accounts, hint, bankName, party, parti
         {line.remaining > 0 && (
           <div className="rounded-xl border border-slate-200 bg-white">
             <div className="flex items-center gap-1 border-b border-slate-100 px-2 pt-2">
-              {([['doc', kind === 'invoice' ? 'Invoice customer' : 'PO supplier'], ['account', line.direction === 'in' ? 'Pendapatan / akun lain' : 'Biaya / akun lain']] as const).map(([k, label]) => (
+              {([['doc', kind === 'invoice' ? 'Invoice customer' : 'PO supplier'], ['account', line.direction === 'in' ? 'Pendapatan / akun lain' : 'Biaya / akun lain'],
+                ...(allocs.length === 0 && otherBanks.length ? [['transfer', 'Transfer antar rekening']] as const : [])] as const).map(([k, label]) => (
                 <button key={k} onClick={() => setTab(k)} className={`-mb-px border-b-2 px-3 pb-2 text-sm font-semibold ${tab === k ? 'border-brand text-brand' : 'border-transparent text-slate-500 hover:text-ink'}`}>{label}</button>
               ))}
               {hint && tab === 'doc' && <span className="ml-auto pb-2 pr-2 text-[11px] text-slate-500"><Wand2 size={12} className="mr-1 inline text-brand" />Saran: {hint.reason}</span>}
             </div>
 
-            {tab === 'doc' ? (
+            {tab === 'transfer' ? (
+              <div className="space-y-3 p-3 text-sm">
+                <p className="text-xs text-slate-500">
+                  Uang {line.direction === 'out' ? 'keluar dari' : 'masuk ke'} {bankName(line.bank_account_id)} ini {line.direction === 'out' ? 'pindah ke' : 'berasal dari'} rekening/kas sendiri (setor tunai, tarik tunai, pindah dana).
+                  Pasangkan dengan mutasinya di rekening lawan, atau buat otomatis bila rekening koran lawannya belum diupload. Tidak memengaruhi laba rugi.
+                </p>
+                <Field label={line.direction === 'out' ? 'Ke rekening' : 'Dari rekening'}>
+                  <select className="input max-w-sm" value={tf.bank} onChange={(e) => { const c = transferCandidates(line, lines, e.target.value, 31)[0]; setTf({ bank: e.target.value, other: c?.id ?? '' }) }}>
+                    {otherBanks.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+                  </select>
+                </Field>
+                <div className="rounded-lg border border-slate-100">
+                  {cands.map((o) => (
+                    <label key={o.id} className={`flex cursor-pointer items-center gap-3 border-b border-slate-100 px-3 py-2 last:border-0 ${tf.other === o.id ? 'bg-brand-20/30' : ''}`}>
+                      <input type="radio" name={`tf-${line.id}`} checked={tf.other === o.id} onChange={() => setTf({ ...tf, other: o.id })} />
+                      <span className="w-28 whitespace-nowrap text-slate-600">{tanggal(o.trx_date)}</span>
+                      <span className="min-w-0 flex-1 truncate">{o.description || o.trx_number}<span className="ml-1 text-xs text-slate-400">{o.trx_number}</span></span>
+                      <span className={`whitespace-nowrap font-semibold ${o.direction === 'out' ? 'text-red-600' : ''}`}>{money(signed(o))}</span>
+                    </label>
+                  ))}
+                  <label className={`flex cursor-pointer items-center gap-3 px-3 py-2 ${!tf.other ? 'bg-brand-20/30' : ''} ${cands.length ? 'border-t border-slate-100' : ''}`}>
+                    <input type="radio" name={`tf-${line.id}`} checked={!tf.other} onChange={() => setTf({ ...tf, other: '' })} />
+                    <span>Buat mutasi {line.direction === 'out' ? 'masuk' : 'keluar'} {rupiah(line.amount)} di {bankName(tf.bank)} tanggal {tanggal(line.trx_date)}</span>
+                  </label>
+                </div>
+                {!cands.length && <p className="text-xs text-slate-500">Tidak ada mutasi {line.direction === 'out' ? 'masuk' : 'keluar'} {rupiah(line.amount)} yang belum dicocokkan di {bankName(tf.bank)} (±31 hari).</p>}
+                {line.remaining < line.amount && <p className="text-xs font-semibold text-amber-700">Mutasi ini sudah dicocokkan sebagian; batalkan pencocokannya dulu.</p>}
+                <div className="flex justify-end"><button className="btn btn-primary" disabled={busy || !tf.bank || line.remaining < line.amount} onClick={saveTransfer}><ArrowLeftRight size={15} />Cocokkan sebagai transfer</button></div>
+              </div>
+            ) : tab === 'doc' ? (
               <div className="p-3">
                 <div className="mb-2 flex flex-wrap items-center gap-2">
                   <input className="input max-w-xs py-1.5" placeholder={`Cari ${kind === 'invoice' ? 'invoice, SO, customer' : 'PO, SO, supplier'}, nominal…`} value={q} onChange={(e) => setQ(e.target.value)} />

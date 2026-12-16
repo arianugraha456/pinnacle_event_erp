@@ -4,6 +4,11 @@ export const rupiah = (n: number | null | undefined) =>
 export const tanggal = (d: string | null | undefined) =>
   d ? new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(d)) : '-'
 
+/** Date with time (local), e.g. "16 Des 2026 14.05". A plain date (yyyy-mm-dd) shows no time. */
+export const tanggalJam = (d: string | null | undefined) =>
+  !d ? '-' : d.length <= 10 ? tanggal(d)
+    : new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(d))
+
 export const errMsg = (e: unknown) => {
   if (e && typeof e === 'object' && 'message' in e) return String((e as { message: string }).message)
   return String(e)

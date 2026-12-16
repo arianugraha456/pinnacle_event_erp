@@ -17,8 +17,8 @@ export function Badge({ cls, children }: { cls: string; children: ReactNode }) {
   return <span className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium ${cls}`}>{children}</span>
 }
 
-export function Modal({ title, open, onClose, children, wide }: {
-  title: string; open: boolean; onClose: () => void; children: ReactNode; wide?: boolean
+export function Modal({ title, open, onClose, children, wide, full }: {
+  title: string; open: boolean; onClose: () => void; children: ReactNode; wide?: boolean; full?: boolean
 }) {
   useEffect(() => {
     if (!open) return
@@ -28,8 +28,8 @@ export function Modal({ title, open, onClose, children, wide }: {
   }, [open, onClose])
   if (!open) return null
   return (
-    <div className="no-print fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-night/50 p-4 pt-16" onMouseDown={onClose}>
-      <div className={`card w-full ${wide ? 'max-w-3xl' : 'max-w-lg'} p-6 shadow-xl`} onMouseDown={(e) => e.stopPropagation()}>
+    <div className={`no-print fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-night/50 p-4 ${full ? 'pt-6' : 'pt-16'}`} onMouseDown={onClose}>
+      <div className={`card w-full ${full ? 'max-w-[min(1400px,96vw)]' : wide ? 'max-w-3xl' : 'max-w-lg'} p-6 shadow-xl`} onMouseDown={(e) => e.stopPropagation()}>
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-lg font-semibold">{title}</h2>
           <button className="text-slate-400 hover:text-ink" onClick={onClose} aria-label="Tutup">✕</button>
