@@ -42,6 +42,9 @@ supabase/
      - auto-posting triggers
      - RPCs `create_manual_journal`, `account_balances`, `monthly_profit`
   5. `20261216180000_business_flow_v2.sql`: the client's "ALUR BISNIS DETAIL" spec. See Business rules below.
+  6. `20261216200000_fix_po_role_guard.sql`: fixes the PO role guard in `po_before`. It used `current_user = 'authenticated'`, which is never true inside a security definer trigger, so production could create a project PO or set `paid_at` directly. Now it checks `auth.uid() is not null`.
+  7. `20261216210000_project_po_hpp.sql`: project PO cost becomes the HPP of its SO. It adds COA 1-1410, rewrites `po_after` and `deliver_sales_order`, and adds `maklun_cost`/`po_open` to `v_sales_order_hpp`.
+  8. `20261216220000_production_capacity.sql`: `production_staff` table (daily capacity in pcs per day), `work_orders.staff_id`, and `app_settings.work_days_per_week` = 6.
 - Postgres functions live in schema `private`, run as security definer with search_path `''`. Public RPCs are security invoker.
 
 ## Roles (enforced in the database by RLS and triggers, not only in the UI)
@@ -54,6 +57,7 @@ supabase/
 | PO stok | yes | no | yes |
 | PO proyek | yes | no | no |
 | Pay supplier (PO) | yes | no | no |
+| Production team (`production_staff`) | yes | no | yes |
 
 Users who are not in `app_users` see nothing.
 
@@ -69,12 +73,14 @@ Users who are not in `app_users` see nothing.
 4. **Gate.** A Work Order and a project PO need the DP to be paid. A stock PO is never gated.
 5. **Purchase Order.**
    - Status flow: draft → ordered → received, or cancelled.
-   - On received: stock goes up, `unit_cost` is recalculated as a moving average, and the journal posts Dr Persediaan (1-1400) / Cr Utang Usaha (2-1100).
+   - **Stock PO** received: stock goes up, `unit_cost` is recalculated as a moving average, and the journal posts Dr Persediaan (1-1400) / Cr Utang Usaha (2-1100).
+   - **Project PO** (maklun for one SO) received: general stock is **not** changed. The journal posts Dr Persediaan Barang Proyek (1-1410) / Cr Utang Usaha. If the SO has already been delivered, it posts Dr HPP 5-2000 directly.
    - Supplier payment uses `pay_purchase_order` (owner only) and posts Dr Utang Usaha / Cr Kas or Bank.
 6. **Stock.** Every product except `manufactured` (lanyards, made to order) is tracked and cannot go negative. `is_stocked` means "regular stock, watch the reorder point". `reorder_point` is set per SKU. The Products page shows reorder, overstock and idle-for-90-days items and can create a stock PO for low items.
 7. **Work Order.** Stages are persiapan → produksi → finishing → selesai. Material usage reduces stock and posts HPP bahan baku (5-1000).
-8. **Delivery.** `deliver_sales_order` requires the DP paid and the WO selesai if the SO contains lanyards. It then:
-   - issues the non-manufactured items from stock (`so_stock_issues`, HPP 5-2000)
+8. **Delivery.** `deliver_sales_order` requires the DP paid and the WO selesai if the SO contains lanyards. A project PO that is still draft or ordered **blocks delivery**: the maklun goods must arrive first. It then:
+   - moves each received project PO from 1-1410 to HPP 5-2000 (`po_project_cost`)
+   - issues from general stock only the non-manufactured items that a project PO does not cover (`so_stock_issues`, HPP 5-2000)
    - sets `delivered_at`
    - creates the Pelunasan invoice automatically
 
@@ -83,7 +89,12 @@ Users who are not in `app_users` see nothing.
    - Revenue is recognised when an invoice is **paid**: a payment posts Dr Kas/Bank, Cr Pendapatan 4-1000. Invoices themselves are not journalled.
    - P&L = revenue − HPP (5-xxxx) − expenses (6-xxxx).
    - The balance sheet comes from `account_balances`.
-   - `v_sales_order_hpp` = material cost + goods issued.
+   - `v_sales_order_hpp` = material cost (WO) + maklun cost (project PO, not cancelled) + goods issued from stock. `po_open` = number of project POs not yet received.
+10. **Production capacity** (`/kapasitas`, `src/lib/capacity.ts`).
+    - Team capacity = sum of `daily_capacity` for active staff, in pcs per workday. Sunday is off, and Saturday is also off when `work_days_per_week` ≤ 5.
+    - Workload = remaining pcs of unfinished WOs (persiapan 100%, produksi 60%, finishing 20% of qty), plus DP-paid SOs that have no WO yet. It is spread evenly over the workdays from today to the target date (WO) or event date (SO).
+    - Status: >100% Overload, >80% Hampir penuh, otherwise Aman. The page shows daily and weekly load, load per staff member, and a job queue with PIC assignment.
+11. **Dashboard.** It shows KPIs, a finance panel (owner), a "Perlu tindakan" list, sales by month (lanyard vs maklun), project profitability (material + maklun, with margin flags), top customers, production and capacity status, a lead funnel, and invoices to collect.
 
 ## Railway
 - Project "pinnacle-event-erp", service `erp-web` (id 428ac78a-91a8-41c0-a0b6-ee06aca7af90), env production. It deploys from branch `claude/project-thread-64h63v`.
@@ -91,13 +102,24 @@ Users who are not in `app_users` see nothing.
 - **Note:** a push did not always auto-deploy. Reconnecting the service source to the same branch (Railway MCP `connect-service-source`), or a manual redeploy in the dashboard, triggers the build.
 
 ## Demo data
-All current data is dummy data. aria asked to wipe everything and seed Jul to Dec 2026: about 139 leads, 85 SO, 83 WO, 163 invoices, 35 expenses. The seed predates the PO module: raw material restocks are stock adjustments, and maklun goods have no PO, so HPP for wristbands is not in the history yet. **Re-seeding with stock POs and project POs is the next step.** Deleting data through Supabase asks for user confirmation.
+All data is dummy data. `supabase/seed/demo_seed.sql` **wipes all transactional and master data** (everything except users, settings, COA and the Kas account). It then runs the real business flow, using the same functions and triggers as the app, for Jul to Dec 2026:
+
+- stock PO → receive → pay
+- lead → quotation (some revised) → SO → DP
+- project PO → receive
+- WO with staff, material and stages
+- delivery (HPP) → pelunasan
+
+At the end it renumbers documents by date and re-posts the journals. Result: about 141 leads, 88 SO, 87 WO, plus stock and project POs. It includes 4 production staff (one inactive) and leaves some December work open (WOs in progress, POs not received, invoices and supplier bills unpaid). Checked: every journal is balanced; 1-1400 = stock subledger; 1-1410 = received project POs not yet delivered; AP = unpaid POs; HPP GL = `v_sales_order_hpp`. Deleting data through Supabase asks for user confirmation.
+
+**E2E test (database, rolled back), 16 Dec 2026:** ran the full flow with impersonation of each role. All steps pass: the gates (WO/PO before DP, delivery before the project PO is received) and the role blocks (sales cannot pay or add staff; production cannot pay a PO or create a project PO). Final HPP = material + maklun, and the journals are balanced.
 
 ## Open items
 - DP percentage is not confirmed by the client. 50% is a placeholder in `app_settings.dp_percent`.
 - Create a `main` branch so PRs have a base (waiting for aria's OK).
 - Create a separate read-only or demo account for the client.
-- Re-seed demo data using POs (see above). End-to-end test of the new PO and delivery UI by role.
+- Browser test per role (PO page, "Tandai Barang Terkirim", Kapasitas page). The database flow is tested, but no browser login was done because the demo account passwords are with aria.
+- Confirm the real daily capacity per staff member with the client (seeded values 150 to 250 pcs per day are examples).
 - Supabase Auth: enable leaked password protection (dashboard setting).
 - Swap demo emails for real staff emails before go-live.
 - Project rules: no data migration from old systems; design documents are stored as Google Drive links (SO `drive_link`), not uploads; do not add paid services without asking.

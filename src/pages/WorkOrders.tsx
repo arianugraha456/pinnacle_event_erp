@@ -5,9 +5,10 @@ import { supabase } from '../lib/supabase'
 import { canProduce, useAuth } from '../lib/auth'
 import { Badge, Empty, ErrorBox, Field, Modal, PageHeader } from '../components/ui'
 import { errMsg, tanggal, WO_STAGES, woStageLabel } from '../lib/format'
-import type { AppUser, SalesOrder, WorkOrder } from '../lib/types'
+import type { SalesOrder, WorkOrder } from '../lib/types'
+import type { Staff } from '../lib/capacity'
 
-const SELECT = '*, sales_orders(so_number, event_date, total, contacts(name, organization_name)), app_users(full_name)'
+const SELECT = '*, sales_orders(so_number, event_date, total, contacts(name, organization_name)), production_staff(name)'
 export const STAGE_CLS: Record<string, string> = {
   persiapan: 'bg-slate-100 text-ink',
   produksi: 'bg-brand-20 text-brand',
@@ -21,15 +22,15 @@ export const isLate = (w: Pick<WorkOrder, 'stage' | 'target_date'>) => w.stage !
 export function CreateWorkOrder({ open, onClose, presetSo }: { open: boolean; onClose: () => void; presetSo?: SalesOrder | null }) {
   const nav = useNavigate()
   const [sos, setSos] = useState<SalesOrder[]>([])
-  const [users, setUsers] = useState<AppUser[]>([])
-  const [f, setF] = useState({ sales_order_id: '', target_date: '', assigned_to: '', notes: '' })
+  const [staff, setStaff] = useState<Staff[]>([])
+  const [f, setF] = useState({ sales_order_id: '', target_date: '', staff_id: '', notes: '' })
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
     if (!open) return
     setError(null)
-    supabase.from('app_users').select('*').eq('is_active', true).then(({ data }) => setUsers((data as AppUser[]) ?? []))
+    supabase.from('production_staff').select('*').eq('is_active', true).order('name').then(({ data }) => setStaff((data as Staff[]) ?? []))
     // SOs that are ready for production: DP paid, not cancelled, no WO yet
     Promise.all([
       supabase.from('sales_orders').select('*, contacts(name, organization_name)').eq('dp_reconciled', true).neq('status', 'cancelled').order('event_date'),
@@ -49,7 +50,7 @@ export function CreateWorkOrder({ open, onClose, presetSo }: { open: boolean; on
     const so = sos.find((s) => s.id === f.sales_order_id) ?? presetSo
     const { data, error } = await supabase.from('work_orders').insert({
       sales_order_id: f.sales_order_id, wo_number: '', drive_link: so?.drive_link ?? null,
-      target_date: f.target_date || null, assigned_to: f.assigned_to || null, notes: f.notes || null,
+      target_date: f.target_date || null, staff_id: f.staff_id || null, notes: f.notes || null,
     }).select().single()
     setBusy(false)
     if (error) return setError(errMsg(error))
@@ -74,9 +75,9 @@ export function CreateWorkOrder({ open, onClose, presetSo }: { open: boolean; on
           <div className="grid grid-cols-2 gap-4">
             <Field label="Target selesai"><input className="input" type="date" value={f.target_date} onChange={(e) => setF({ ...f, target_date: e.target.value })} /></Field>
             <Field label="PIC produksi">
-              <select className="input" value={f.assigned_to} onChange={(e) => setF({ ...f, assigned_to: e.target.value })}>
-                <option value="">-</option>
-                {users.filter((u) => u.role !== 'sales').map((u) => <option key={u.id} value={u.id}>{u.full_name}</option>)}
+              <select className="input" value={f.staff_id} onChange={(e) => setF({ ...f, staff_id: e.target.value })}>
+                <option value="">Belum ditentukan</option>
+                {staff.map((s) => <option key={s.id} value={s.id}>{s.name} · {s.daily_capacity} pcs/hari</option>)}
               </select>
             </Field>
           </div>
@@ -150,7 +151,7 @@ export default function WorkOrders() {
                       <div className="mt-1 text-slate-600">{customer(w)}</div>
                       <div className="mt-2 flex items-center justify-between text-xs text-slate-500">
                         <span className="flex items-center gap-1"><CalendarClock size={13} />{tanggal(w.target_date)}</span>
-                        <span>{w.app_users?.full_name ?? ''}</span>
+                        <span>{w.production_staff?.name ?? ''}</span>
                       </div>
                     </Link>
                   ))}
@@ -172,7 +173,7 @@ export default function WorkOrders() {
                   <td className="td font-semibold"><Link className="text-brand" to={`/work-order/${w.id}`}>{w.wo_number}</Link></td>
                   <td className="td">{customer(w)}</td>
                   <td className="td">{w.sales_orders?.so_number}</td>
-                  <td className="td">{w.app_users?.full_name ?? '-'}</td>
+                  <td className="td">{w.production_staff?.name ?? '-'}</td>
                   <td className="td">{tanggal(w.started_at)}</td>
                   <td className="td">{tanggal(w.target_date)} {isLate(w) && <Badge cls="bg-ink text-lime ml-1">Terlambat</Badge>}</td>
                   <td className="td">{tanggal(w.finished_at)}</td>

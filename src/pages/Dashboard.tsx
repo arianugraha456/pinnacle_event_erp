@@ -1,19 +1,24 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { AlertTriangle, ArrowDownRight, ArrowUpRight } from 'lucide-react'
+import { AlertTriangle, ArrowDownRight, ArrowUpRight, ChevronRight } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { isOwner, useAuth } from '../lib/auth'
-import { balances, monthlyProfit, type MonthRow } from '../lib/finance'
+import { balances, iso, monthlyProfit, type MonthRow } from '../lib/finance'
+import { dailyLoad, loadCapacity, statusOf, type Job, type Staff } from '../lib/capacity'
 import { NetChart } from './ProfitLoss'
 import { Badge, PageHeader } from '../components/ui'
 import { angka, INVOICE_STATUS, rupiah, SOURCES, STAGES, tanggal, WO_STAGES } from '../lib/format'
 import { isLate, STAGE_CLS } from './WorkOrders'
-import type { Invoice, Lead, SalesOrder, WorkOrder } from '../lib/types'
+import type { Invoice, Lead, Product, PurchaseOrder, SalesOrder, WorkOrder } from '../lib/types'
 
-interface Hpp { sales_order_id: string; total_hpp: number }
+interface Hpp { sales_order_id: string; material_cost: number; maklun_cost: number; goods_cost: number; total_hpp: number; po_open: number }
+type SoFull = SalesOrder & { sales_order_items: { line_total: number; products: { product_type: string } | null }[] }
+interface OpenQuote { id: string; total: number; status: string }
+
 const BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
 const ym = (d: Date) => `${d.getFullYear()}-${d.getMonth()}`
-const short = (n: number) => n >= 1e6 ? `${angka(Math.round(n / 1e5) / 10)} jt` : n >= 1e3 ? `${angka(Math.round(n / 1e3))} rb` : angka(n)
+const short = (n: number) => Math.abs(n) >= 1e6 ? `${angka(Math.round(n / 1e5) / 10)} jt` : Math.abs(n) >= 1e3 ? `${angka(Math.round(n / 1e3))} rb` : angka(n)
+const cust = (c?: { name: string; organization_name: string | null } | null) => c?.organization_name || c?.name || ''
 
 function Panel({ title, action, children, className }: { title: string; action?: ReactNode; children: ReactNode; className?: string }) {
   return (
@@ -27,62 +32,83 @@ function Panel({ title, action, children, className }: { title: string; action?:
   )
 }
 
-function Kpi({ label, value, sub, accent }: { label: string; value: ReactNode; sub?: ReactNode; accent?: boolean }) {
-  return (
-    <div className={`card p-5 ${accent ? 'brand-gradient border-transparent text-white' : ''}`}>
+function Kpi({ label, value, sub, accent, to }: { label: string; value: ReactNode; sub?: ReactNode; accent?: boolean; to?: string }) {
+  const body = (
+    <div className={`card h-full p-5 ${accent ? 'brand-gradient border-transparent text-white' : ''} ${to ? 'transition hover:border-brand' : ''}`}>
       <div className={`text-xs font-semibold ${accent ? 'text-white/70' : 'text-slate-500'}`}>{label}</div>
       <div className="mt-2 text-2xl font-semibold tracking-tight">{value}</div>
       {sub && <div className={`mt-1 text-xs ${accent ? 'text-white/80' : 'text-slate-500'}`}>{sub}</div>}
     </div>
   )
+  return to ? <Link to={to}>{body}</Link> : body
 }
+
+const more = (to: string, label: string) => <Link to={to} className="text-sm text-brand">{label} →</Link>
 
 export default function Dashboard() {
   const { user } = useAuth()
+  const owner = isOwner(user)
   const [leads, setLeads] = useState<Lead[]>([])
-  const [sos, setSos] = useState<SalesOrder[]>([])
+  const [sos, setSos] = useState<SoFull[]>([])
   const [invoices, setInvoices] = useState<Invoice[]>([])
   const [wos, setWos] = useState<WorkOrder[]>([])
   const [hpp, setHpp] = useState<Hpp[]>([])
+  const [pos, setPos] = useState<PurchaseOrder[]>([])
+  const [products, setProducts] = useState<Product[]>([])
+  const [quotes, setQuotes] = useState<OpenQuote[]>([])
+  const [cap, setCap] = useState<{ staff: Staff[]; jobs: Job[]; perWeek: number } | null>(null)
   const [loading, setLoading] = useState(true)
-  const [fin, setFin] = useState<{ months: MonthRow[]; cash: number; receivable: number; inventory: number } | null>(null)
+  const [fin, setFin] = useState<{ months: MonthRow[]; cash: number; inventory: number } | null>(null)
 
   useEffect(() => {
-    if (isOwner(user)) {
+    if (owner) {
       Promise.all([monthlyProfit(6), balances(null, null)]).then(([m, b]) => {
         const s = (f: (c: string) => boolean) => b.filter((x) => f(x.code)).reduce((a, x) => a + x.balance, 0)
-        setFin({ months: m, cash: s((c) => c.startsWith('1-11') || c.startsWith('1-12')), receivable: s((c) => c === '1-1300'), inventory: s((c) => c === '1-1400') })
+        setFin({ months: m, cash: s((c) => c.startsWith('1-11') || c.startsWith('1-12')), inventory: s((c) => c.startsWith('1-14')) })
       }).catch(() => {})
     }
+    loadCapacity().then(setCap).catch(() => {})
     Promise.all([
       supabase.from('leads').select('*'),
-      supabase.from('sales_orders').select('*, contacts(name, organization_name)').neq('status', 'cancelled'),
+      supabase.from('sales_orders').select('*, contacts(name, organization_name), sales_order_items(line_total, products(product_type))').neq('status', 'cancelled'),
       supabase.from('invoices').select('*, sales_orders(so_number, contact_id, contacts(name, organization_name))').order('due_date'),
       supabase.from('work_orders').select('*, sales_orders(so_number, event_date, total, contacts(name, organization_name))'),
-      supabase.from('v_sales_order_hpp').select('sales_order_id, total_hpp'),
-    ]).then(([l, s, i, w, h]) => {
+      supabase.from('v_sales_order_hpp').select('*'),
+      supabase.from('purchase_orders').select('*, contacts(name, organization_name), sales_orders(so_number)').neq('status', 'cancelled'),
+      supabase.from('products').select('*'),
+      supabase.from('quotations').select('id, total, status').in('status', ['draft', 'sent']),
+    ]).then(([l, s, i, w, h, p, pr, q]) => {
       setLeads((l.data as Lead[]) ?? [])
-      setSos((s.data as SalesOrder[]) ?? [])
+      setSos((s.data as SoFull[]) ?? [])
       setInvoices((i.data as Invoice[]) ?? [])
       setWos((w.data as WorkOrder[]) ?? [])
-      setHpp((h.data as Hpp[]) ?? [])
+      setHpp(((h.data as Hpp[]) ?? []).map((x) => ({ ...x, material_cost: Number(x.material_cost), maklun_cost: Number(x.maklun_cost), goods_cost: Number(x.goods_cost), total_hpp: Number(x.total_hpp) })))
+      setPos((p.data as PurchaseOrder[]) ?? [])
+      setProducts((pr.data as Product[]) ?? [])
+      setQuotes((q.data as OpenQuote[]) ?? [])
       setLoading(false)
     })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [owner])
 
   const now = new Date()
-  const todayStr = now.toISOString().slice(0, 10)
+  const todayStr = iso(now)
 
+  // sales per month, split lanyard (made in-house) vs maklun
   const months = useMemo(() => {
-    const out: { key: string; label: string; total: number; count: number }[] = []
+    const out: { key: string; label: string; total: number; lanyard: number; maklun: number; count: number }[] = []
     for (let k = 5; k >= 0; k--) {
       const d = new Date(now.getFullYear(), now.getMonth() - k, 1)
-      out.push({ key: ym(d), label: `${BULAN[d.getMonth()]} ${String(d.getFullYear()).slice(2)}`, total: 0, count: 0 })
+      out.push({ key: ym(d), label: `${BULAN[d.getMonth()]} ${String(d.getFullYear()).slice(2)}`, total: 0, lanyard: 0, maklun: 0, count: 0 })
     }
     for (const s of sos) {
       const m = out.find((x) => x.key === ym(new Date(s.created_at)))
-      if (m) { m.total += Number(s.total); m.count++ }
+      if (!m) continue
+      m.total += Number(s.total)
+      m.count++
+      for (const it of s.sales_order_items ?? []) {
+        if (it.products?.product_type === 'manufactured') m.lanyard += Number(it.line_total)
+        else m.maklun += Number(it.line_total)
+      }
     }
     return out
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -91,7 +117,7 @@ export default function Dashboard() {
   const thisMonth = months[5]
   const lastMonth = months[4]
   const growth = lastMonth.total ? ((thisMonth.total - lastMonth.total) / lastMonth.total) * 100 : null
-  const maxMonth = Math.max(...months.map((m) => m.total), 1)
+  const maxMonth = Math.max(...months.map((m) => m.lanyard + m.maklun), 1)
 
   const openInv = invoices.filter((i) => i.status !== 'paid')
   const outstanding = openInv.reduce((a, i) => a + Number(i.amount) - Number(i.amount_paid), 0)
@@ -101,10 +127,29 @@ export default function Dashboard() {
   const closed = leads.filter((l) => l.stage === 'won' || l.stage === 'lost')
   const won = leads.filter((l) => l.stage === 'won').length
   const winRate = closed.length ? (won / closed.length) * 100 : 0
+  const pipeline = quotes.reduce((a, q) => a + Number(q.total), 0)
 
-  const activeWo = wos.filter((w) => w.stage !== 'selesai')
   const lateWo = wos.filter(isLate)
-  const readyNoWo = sos.filter((s) => s.dp_reconciled && !wos.some((w) => w.sales_order_id === s.id))
+  const woOf = (soId: string) => wos.find((w) => w.sales_order_id === soId)
+  const hasLanyard = (s: SoFull) => (s.sales_order_items ?? []).some((i) => i.products?.product_type === 'manufactured')
+  const openProjectPo = pos.filter((p) => p.kind === 'project' && (p.status === 'draft' || p.status === 'ordered'))
+  const waitingDp = sos.filter((s) => !s.dp_reconciled && !s.delivered_at)
+  const readyNoWo = sos.filter((s) => s.dp_reconciled && !s.delivered_at && hasLanyard(s) && !woOf(s.id))
+  const readyToShip = sos.filter((s) => s.dp_reconciled && !s.delivered_at
+    && (!hasLanyard(s) || woOf(s.id)?.stage === 'selesai') && !openProjectPo.some((p) => p.sales_order_id === s.id))
+  const lowStock = products.filter((p) => p.product_type !== 'manufactured' && Number(p.reorder_point) > 0 && Number(p.current_stock) <= Number(p.reorder_point))
+  const unpaidPo = pos.filter((p) => p.status === 'received' && !p.paid_at)
+  const payable = unpaidPo.reduce((a, p) => a + Number(p.total), 0)
+
+  const capView = useMemo(() => {
+    if (!cap) return null
+    const daily = cap.staff.filter((s) => s.is_active).reduce((a, s) => a + Number(s.daily_capacity), 0)
+    const days = dailyLoad(cap.jobs, daily, cap.perWeek, 10)
+    const util = days.reduce((a, d) => a + d.load, 0) / Math.max(days.reduce((a, d) => a + d.capacity, 0), 1)
+    const remaining = cap.jobs.reduce((a, j) => a + j.remaining, 0)
+    const unassigned = cap.jobs.filter((j) => j.woId && !j.staffId).length
+    return { daily, util, remaining, queue: daily ? remaining / daily : 0, unassigned }
+  }, [cap])
 
   const sources = SOURCES.map((s) => {
     const ls = leads.filter((l) => l.source === s.key)
@@ -112,16 +157,47 @@ export default function Dashboard() {
   }).sort((a, b) => b.total - a.total)
   const maxSource = Math.max(...sources.map((s) => s.total), 1)
 
-  const margins = sos
+  // project profitability: HPP = WO material + project PO (maklun) + goods issued from stock
+  const projects = sos
     .map((s) => {
-      const cost = Number(hpp.find((h) => h.sales_order_id === s.id)?.total_hpp ?? 0)
-      return { so: s, cost, margin: Number(s.total) - cost }
+      const h = hpp.find((x) => x.sales_order_id === s.id)
+      const cost = h?.total_hpp ?? 0
+      return { so: s, h, cost, margin: Number(s.total) - cost, pct: Number(s.total) ? ((Number(s.total) - cost) / Number(s.total)) * 100 : 0 }
     })
     .filter((m) => m.cost > 0)
-    .sort((a, b) => +new Date(b.so.created_at) - +new Date(a.so.created_at))
-    .slice(0, 8)
-  const totalRev = margins.reduce((a, m) => a + Number(m.so.total), 0)
-  const totalCost = margins.reduce((a, m) => a + m.cost, 0)
+  const recentProjects = [...projects].sort((a, b) => +new Date(b.so.created_at) - +new Date(a.so.created_at)).slice(0, 8)
+  const delivered = projects.filter((p) => p.so.delivered_at)
+  const delRev = delivered.reduce((a, m) => a + Number(m.so.total), 0)
+  const delCost = delivered.reduce((a, m) => a + m.cost, 0)
+  const delMat = delivered.reduce((a, m) => a + (m.h?.material_cost ?? 0), 0)
+  const delMak = delivered.reduce((a, m) => a + (m.h?.maklun_cost ?? 0) + (m.h?.goods_cost ?? 0), 0)
+  const lowMargin = projects.filter((p) => p.pct < 40).length
+
+  const customers = useMemo(() => {
+    const map = new Map<string, { name: string; total: number; count: number }>()
+    for (const s of sos) {
+      const k = s.contact_id
+      const e = map.get(k) ?? { name: cust(s.contacts), total: 0, count: 0 }
+      e.total += Number(s.total); e.count++
+      map.set(k, e)
+    }
+    return [...map.entries()].map(([id, v]) => ({ id, ...v })).sort((a, b) => b.total - a.total).slice(0, 6)
+  }, [sos])
+  const maxCust = Math.max(...customers.map((c) => c.total), 1)
+
+  const actions = [
+    { n: overdue.length, label: 'Invoice lewat jatuh tempo', sub: rupiah(overdueAmt), to: '/invoice' },
+    { n: waitingDp.length, label: 'SO menunggu pembayaran DP', sub: 'produksi & PO proyek belum bisa jalan', to: '/sales-order' },
+    { n: readyNoWo.length, label: 'SO siap produksi, belum ada WO', sub: 'DP sudah lunas', to: '/work-order?new=1' },
+    { n: lateWo.length, label: 'Work Order terlambat', sub: 'lewat target selesai', to: '/work-order' },
+    { n: openProjectPo.length, label: 'PO maklun belum diterima', sub: rupiah(openProjectPo.reduce((a, p) => a + Number(p.total), 0)), to: '/purchase-order' },
+    { n: readyToShip.length, label: 'Pesanan siap dikirim', sub: 'tandai terkirim agar Pelunasan terbit', to: '/sales-order' },
+    { n: lowStock.length, label: 'Stok di bawah titik pesan ulang', sub: lowStock.slice(0, 2).map((p) => p.name).join(', '), to: '/produk' },
+    ...(owner ? [{ n: unpaidPo.length, label: 'Utang supplier belum dibayar', sub: rupiah(payable), to: '/purchase-order' }] : []),
+    ...(capView && capView.unassigned ? [{ n: capView.unassigned, label: 'WO belum ada PIC', sub: 'tentukan di Kapasitas & Tim', to: '/kapasitas' }] : []),
+  ].filter((a) => a.n > 0)
+
+  const capStatus = capView ? statusOf(capView.util) : null
 
   return (
     <div>
@@ -131,29 +207,33 @@ export default function Dashboard() {
         <Kpi accent label="Penjualan bulan ini" value={rupiah(thisMonth.total)}
           sub={growth === null ? `${thisMonth.count} sales order` : <span className="inline-flex items-center gap-1">
             {growth >= 0 ? <ArrowUpRight size={13} /> : <ArrowDownRight size={13} />}{angka(Math.abs(growth))}% dari bulan lalu · {thisMonth.count} SO</span>} />
-        <Kpi label="Tagihan belum dibayar" value={rupiah(outstanding)} sub={overdue.length ? `${overdue.length} invoice lewat jatuh tempo (${rupiah(overdueAmt)})` : `${openInv.length} invoice terbuka`} />
-        <Kpi label="Win rate lead" value={`${angka(winRate)}%`} sub={`${won} won dari ${closed.length} lead yang sudah closing`} />
-        <Kpi label="Work Order aktif" value={activeWo.length} sub={lateWo.length ? `${lateWo.length} terlambat dari target` : `${readyNoWo.length} SO siap produksi belum dibuat WO`} />
+        <Kpi to="/quotation" label="Penawaran terbuka" value={rupiah(pipeline)} sub={`${quotes.length} quotation · win rate ${angka(winRate)}%`} />
+        <Kpi to="/invoice" label="Tagihan belum dibayar" value={rupiah(outstanding)} sub={overdue.length ? `${overdue.length} lewat jatuh tempo (${rupiah(overdueAmt)})` : `${openInv.length} invoice terbuka`} />
+        <Kpi to="/kapasitas" label="Beban produksi 10 hari" value={capView ? <span className="flex items-center gap-2">{angka(Math.round(capView.util * 100))}%{capStatus && <Badge cls={capStatus.cls}>{capStatus.label}</Badge>}</span> : '-'}
+          sub={capView ? `${angka(Math.round(capView.remaining))} pcs antre · ${angka(Math.round(capView.queue * 10) / 10)} hari kerja` : undefined} />
       </div>
 
       {fin && (() => {
         const cur = fin.months[fin.months.length - 1]
+        const gm = cur?.revenue ? ((cur.revenue - cur.cogs) / cur.revenue) * 100 : 0
         return (
           <div className="mb-6 grid gap-6 xl:grid-cols-3">
-            <Panel title="Keuangan bulan ini" action={<Link to="/keuangan/laba-rugi" className="text-sm text-brand">Laba Rugi →</Link>}>
+            <Panel title="Keuangan bulan ini" action={more('/keuangan/laba-rugi', 'Laba Rugi')}>
               <div className="space-y-2 text-sm">
-                <div className="flex justify-between"><span className="text-slate-500">Pendapatan</span><span>{rupiah(cur?.revenue)}</span></div>
-                <div className="flex justify-between"><span className="text-slate-500">HPP</span><span>{rupiah(cur?.cogs)}</span></div>
+                <div className="flex justify-between"><span className="text-slate-500">Pendapatan (kas diterima)</span><span>{rupiah(cur?.revenue)}</span></div>
+                <div className="flex justify-between"><span className="text-slate-500">HPP (bahan + maklun)</span><span>{rupiah(cur?.cogs)}</span></div>
+                <div className="flex justify-between"><span className="text-slate-500">Margin kotor</span><span>{angka(gm)}%</span></div>
                 <div className="flex justify-between"><span className="text-slate-500">Beban operasional</span><span>{rupiah(cur?.expense)}</span></div>
                 <div className="flex justify-between border-t border-slate-100 pt-2 text-base font-semibold"><span>Laba bersih</span><span>{rupiah(cur?.net)}</span></div>
               </div>
-              <div className="mt-5 grid grid-cols-3 gap-2 border-t border-slate-100 pt-4 text-xs">
+              <div className="mt-5 grid grid-cols-4 gap-2 border-t border-slate-100 pt-4 text-xs">
                 <Link to="/keuangan/kas" className="hover:text-brand"><div className="text-slate-500">Kas & bank</div><div className="mt-1 text-sm font-semibold">{short(fin.cash)}</div></Link>
-                <Link to="/invoice" className="hover:text-brand"><div className="text-slate-500">Tagihan terbuka</div><div className="mt-1 text-sm font-semibold">{short(outstanding)}</div></Link>
+                <Link to="/invoice" className="hover:text-brand"><div className="text-slate-500">Piutang</div><div className="mt-1 text-sm font-semibold">{short(outstanding)}</div></Link>
+                <Link to="/purchase-order" className="hover:text-brand"><div className="text-slate-500">Utang supplier</div><div className="mt-1 text-sm font-semibold">{short(payable)}</div></Link>
                 <Link to="/produk" className="hover:text-brand"><div className="text-slate-500">Persediaan</div><div className="mt-1 text-sm font-semibold">{short(fin.inventory)}</div></Link>
               </div>
             </Panel>
-            <Panel title="Laba bersih 6 bulan" className="xl:col-span-2" action={<Link to="/keuangan/neraca" className="text-sm text-brand">Neraca →</Link>}>
+            <Panel title="Laba bersih 6 bulan" className="xl:col-span-2" action={more('/keuangan/neraca', 'Neraca')}>
               <NetChart months={fin.months} />
             </Panel>
           </div>
@@ -161,16 +241,36 @@ export default function Dashboard() {
       })()}
 
       <div className="mb-6 grid gap-6 xl:grid-cols-3">
-        <Panel title="Penjualan 6 bulan terakhir" className="xl:col-span-2" action={<Link to="/sales-order" className="text-sm text-brand">Sales Order →</Link>}>
-          <div className="flex h-56 items-end gap-3 border-b border-slate-200 pb-0">
+        <Panel title="Perlu tindakan" action={<span className="text-xs text-slate-500">{actions.length} hal</span>}>
+          {actions.length === 0 ? <p className="text-sm text-slate-500">Semua beres. Tidak ada yang tertunda.</p> : (
+            <div className="-mx-2 divide-y divide-slate-100">
+              {actions.map((a) => (
+                <Link key={a.label} to={a.to} className="flex items-center gap-3 rounded-lg px-2 py-2.5 hover:bg-slate-50">
+                  <span className="flex h-8 min-w-8 items-center justify-center rounded-full bg-ink px-2 text-sm font-semibold text-lime">{a.n}</span>
+                  <span className="flex-1"><span className="block text-sm font-medium">{a.label}</span>{a.sub && <span className="block text-xs text-slate-500">{a.sub}</span>}</span>
+                  <ChevronRight size={16} className="text-slate-400" />
+                </Link>
+              ))}
+            </div>
+          )}
+        </Panel>
+
+        <Panel title="Penjualan 6 bulan · lanyard vs maklun" className="xl:col-span-2" action={more('/sales-order', 'Sales Order')}>
+          <div className="mb-3 flex gap-4 text-xs text-slate-500">
+            <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm bg-brand" />Lanyard (produksi sendiri)</span>
+            <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm bg-lime" />Maklun (gelang, ID card, pin, aksesoris)</span>
+          </div>
+          <div className="flex h-52 items-end gap-3 border-b border-slate-200">
             {months.map((m, i) => (
               <div key={m.key} className="group relative flex h-full flex-1 flex-col justify-end">
                 <div className="pointer-events-none absolute -top-1 left-1/2 z-10 hidden -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-lg bg-ink px-2.5 py-1.5 text-xs text-white group-hover:block">
-                  {m.label}: {rupiah(m.total)} · {m.count} SO
+                  {m.label}: {rupiah(m.total)} · {m.count} SO<br />Lanyard {rupiah(m.lanyard)} · Maklun {rupiah(m.maklun)}
                 </div>
                 {i === 5 && m.total > 0 && <div className="mb-1 text-center text-xs font-semibold">{short(m.total)}</div>}
-                <div className={`mx-auto w-full max-w-14 rounded-t-[4px] transition ${i === 5 ? 'bg-brand' : 'bg-brand-40 group-hover:bg-brand-60'}`}
-                  style={{ height: `${Math.max((m.total / maxMonth) * 100, m.total ? 2 : 0)}%` }} />
+                <div className="mx-auto flex w-full max-w-14 flex-col justify-end" style={{ height: `${((m.lanyard + m.maklun) / maxMonth) * 100}%` }}>
+                  <div className="w-full rounded-t-[4px] bg-lime" style={{ height: `${m.lanyard + m.maklun ? (m.maklun / (m.lanyard + m.maklun)) * 100 : 0}%` }} />
+                  <div className={`w-full ${i === 5 ? 'bg-brand' : 'bg-brand-60'}`} style={{ height: `${m.lanyard + m.maklun ? (m.lanyard / (m.lanyard + m.maklun)) * 100 : 0}%` }} />
+                </div>
               </div>
             ))}
           </div>
@@ -178,17 +278,93 @@ export default function Dashboard() {
             {months.map((m) => <div key={m.key} className="flex-1 text-center text-xs text-slate-500">{m.label}</div>)}
           </div>
         </Panel>
+      </div>
 
-        <Panel title="Funnel lead" action={<Link to="/leads" className="text-sm text-brand">Lead →</Link>}>
+      <div className="mb-6 grid gap-6 xl:grid-cols-3">
+        <Panel title="Profitabilitas proyek" className="xl:col-span-2" action={<span className="text-xs text-slate-500">HPP = bahan WO + PO maklun proyek + barang stok</span>}>
+          {recentProjects.length === 0 ? <p className="text-sm text-slate-500">Margin muncul setelah bahan dicatat di WO atau PO proyek dibuat.</p> : (
+            <>
+              <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
+                <div className="rounded-xl bg-slate-50 p-3"><div className="text-xs text-slate-500">Margin kotor proyek terkirim</div><div className="mt-1 text-lg font-semibold">{delRev ? angka(((delRev - delCost) / delRev) * 100) : 0}%</div></div>
+                <div className="rounded-xl bg-slate-50 p-3"><div className="text-xs text-slate-500">HPP bahan baku</div><div className="mt-1 text-lg font-semibold">{short(delMat)}</div></div>
+                <div className="rounded-xl bg-slate-50 p-3"><div className="text-xs text-slate-500">HPP maklun</div><div className="mt-1 text-lg font-semibold">{short(delMak)}</div></div>
+                <div className="rounded-xl bg-slate-50 p-3"><div className="text-xs text-slate-500">Proyek margin &lt; 40%</div><div className="mt-1 text-lg font-semibold">{lowMargin}</div></div>
+              </div>
+              <table className="w-full">
+                <thead><tr className="border-b border-slate-100">
+                  <th className="th px-0">SO</th><th className="th text-right">Nilai</th><th className="th text-right">Bahan</th><th className="th text-right">Maklun</th><th className="th px-0 text-right">Margin</th>
+                </tr></thead>
+                <tbody className="divide-y divide-slate-100">
+                  {recentProjects.map((m) => (
+                    <tr key={m.so.id}>
+                      <td className="py-2.5 text-sm"><Link className="font-semibold hover:text-brand" to={`/sales-order/${m.so.id}`}>{m.so.so_number}</Link>
+                        <div className="text-xs text-slate-500">{cust(m.so.contacts)} · {m.so.delivered_at ? 'final' : 'perkiraan'}</div></td>
+                      <td className="td text-right">{rupiah(m.so.total)}</td>
+                      <td className="td text-right">{rupiah(m.h?.material_cost)}</td>
+                      <td className="td text-right">{rupiah((m.h?.maklun_cost ?? 0) + (m.h?.goods_cost ?? 0))}</td>
+                      <td className="py-2.5 text-right text-sm font-semibold">{rupiah(m.margin)}<div className={`text-xs ${m.pct < 40 ? 'font-semibold text-brand' : 'font-normal text-slate-500'}`}>{angka(m.pct)}%</div></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </>
+          )}
+        </Panel>
+
+        <Panel title="Customer terbesar" action={<span className="text-xs text-slate-500">nilai SO</span>}>
+          <div className="space-y-3">
+            {customers.map((c) => (
+              <div key={c.id}>
+                <div className="mb-1 flex justify-between gap-2 text-sm"><span className="truncate">{c.name}</span><span className="whitespace-nowrap font-semibold">{short(c.total)} <span className="font-normal text-slate-400">· {c.count} SO</span></span></div>
+                <div className="h-2 rounded-full bg-slate-100"><div className="h-2 rounded-full bg-brand" style={{ width: `${(c.total / maxCust) * 100}%` }} /></div>
+              </div>
+            ))}
+          </div>
+        </Panel>
+      </div>
+
+      <div className="mb-6 grid gap-6 xl:grid-cols-3">
+        <Panel title="Status produksi" className="xl:col-span-2" action={more('/kapasitas', 'Kapasitas & Tim')}>
+          <div className="mb-5 grid grid-cols-4 gap-3">
+            {WO_STAGES.map((s, i) => (
+              <div key={s.key} className="rounded-xl bg-slate-50 p-4">
+                <div className="flex items-center gap-2 text-xs text-slate-500"><span className="flex h-4 w-4 items-center justify-center rounded-full bg-ink text-[9px] text-white">{i + 1}</span>{s.label}</div>
+                <div className="mt-1 text-2xl font-semibold">{wos.filter((w) => w.stage === s.key).length}</div>
+              </div>
+            ))}
+          </div>
+          {capView && capStatus && (
+            <div className="mb-5">
+              <div className="mb-1 flex justify-between text-sm"><span>Beban 10 hari kerja ke depan</span><span className="font-semibold">{angka(Math.round(capView.util * 100))}% <Badge cls={capStatus.cls}>{capStatus.label}</Badge></span></div>
+              <div className="h-2 rounded-full bg-slate-100"><div className={`h-2 rounded-full ${capStatus.bar}`} style={{ width: `${Math.min(capView.util, 1) * 100}%` }} /></div>
+              <div className="mt-1 text-xs text-slate-500">Kapasitas tim {angka(capView.daily)} pcs/hari · sisa {angka(Math.round(capView.remaining))} pcs</div>
+            </div>
+          )}
+          {lateWo.length > 0 ? (
+            <div>
+              <div className="mb-2 flex items-center gap-1 text-xs font-semibold"><AlertTriangle size={13} />Terlambat dari target</div>
+              <div className="divide-y divide-slate-100">
+                {lateWo.slice(0, 5).map((w) => (
+                  <Link key={w.id} to={`/work-order/${w.id}`} className="flex items-center justify-between py-2 text-sm hover:text-brand">
+                    <span><span className="font-semibold">{w.wo_number}</span> · {cust(w.sales_orders?.contacts)}</span>
+                    <span className="flex items-center gap-2 text-xs">target {tanggal(w.target_date)}<Badge cls={STAGE_CLS[w.stage]}>{WO_STAGES.find((x) => x.key === w.stage)?.label}</Badge></span>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          ) : <p className="text-sm text-slate-500">Tidak ada WO yang terlambat.</p>}
+        </Panel>
+
+        <Panel title="Funnel lead" action={more('/leads', 'Lead')}>
           <div className="space-y-3">
             {STAGES.map((s) => {
               const n = leads.filter((l) => l.stage === s.key).length
-              const pct = leads.length ? (n / leads.length) * 100 : 0
+              const p = leads.length ? (n / leads.length) * 100 : 0
               return (
                 <div key={s.key} title={`${s.label}: ${n} lead`}>
-                  <div className="mb-1 flex justify-between text-sm"><span>{s.label}</span><span className="font-semibold">{n} <span className="font-normal text-slate-400">· {angka(pct)}%</span></span></div>
+                  <div className="mb-1 flex justify-between text-sm"><span>{s.label}</span><span className="font-semibold">{n} <span className="font-normal text-slate-400">· {angka(p)}%</span></span></div>
                   <div className="h-2 rounded-full bg-slate-100">
-                    <div className={`h-2 rounded-full ${s.key === 'won' ? 'bg-lime' : s.key === 'lost' ? 'bg-slate-400' : 'bg-brand'}`} style={{ width: `${pct}%` }} />
+                    <div className={`h-2 rounded-full ${s.key === 'won' ? 'bg-lime' : s.key === 'lost' ? 'bg-slate-400' : 'bg-brand'}`} style={{ width: `${p}%` }} />
                   </div>
                 </div>
               )
@@ -198,7 +374,7 @@ export default function Dashboard() {
         </Panel>
       </div>
 
-      <div className="mb-6 grid gap-6 xl:grid-cols-3">
+      <div className="grid gap-6 xl:grid-cols-3">
         <Panel title="Sumber lead">
           <div className="space-y-3">
             {sources.map((s) => (
@@ -210,58 +386,7 @@ export default function Dashboard() {
           </div>
         </Panel>
 
-        <Panel title="Status produksi" className="xl:col-span-2" action={<Link to="/work-order" className="text-sm text-brand">Work Order →</Link>}>
-          <div className="mb-5 grid grid-cols-4 gap-3">
-            {WO_STAGES.map((s, i) => (
-              <div key={s.key} className="rounded-xl bg-slate-50 p-4">
-                <div className="flex items-center gap-2 text-xs text-slate-500"><span className="flex h-4 w-4 items-center justify-center rounded-full bg-ink text-[9px] text-white">{i + 1}</span>{s.label}</div>
-                <div className="mt-1 text-2xl font-semibold">{wos.filter((w) => w.stage === s.key).length}</div>
-              </div>
-            ))}
-          </div>
-          {lateWo.length > 0 ? (
-            <div>
-              <div className="mb-2 flex items-center gap-1 text-xs font-semibold"><AlertTriangle size={13} />Terlambat dari target</div>
-              <div className="divide-y divide-slate-100">
-                {lateWo.slice(0, 5).map((w) => (
-                  <Link key={w.id} to={`/work-order/${w.id}`} className="flex items-center justify-between py-2 text-sm hover:text-brand">
-                    <span><span className="font-semibold">{w.wo_number}</span> · {w.sales_orders?.contacts?.organization_name || w.sales_orders?.contacts?.name}</span>
-                    <span className="flex items-center gap-2 text-xs">target {tanggal(w.target_date)}<Badge cls={STAGE_CLS[w.stage]}>{WO_STAGES.find((x) => x.key === w.stage)?.label}</Badge></span>
-                  </Link>
-                ))}
-              </div>
-            </div>
-          ) : (
-            <p className="text-sm text-slate-500">Tidak ada WO yang terlambat.{readyNoWo.length > 0 && <> {readyNoWo.length} SO sudah DP lunas dan menunggu dibuatkan WO.</>}</p>
-          )}
-        </Panel>
-      </div>
-
-      <div className="grid gap-6 xl:grid-cols-2">
-        <Panel title="HPP & margin per Sales Order">
-          {margins.length === 0 ? <p className="text-sm text-slate-500">Margin muncul setelah bahan baku dicatat di Work Order.</p> : (
-            <>
-              <table className="w-full">
-                <thead><tr className="border-b border-slate-100"><th className="th px-0">SO</th><th className="th text-right">Nilai</th><th className="th text-right">HPP</th><th className="th px-0 text-right">Margin</th></tr></thead>
-                <tbody className="divide-y divide-slate-100">
-                  {margins.map((m) => (
-                    <tr key={m.so.id}>
-                      <td className="py-2.5 text-sm"><Link className="font-semibold hover:text-brand" to={`/sales-order/${m.so.id}`}>{m.so.so_number}</Link><div className="text-xs text-slate-500">{m.so.contacts?.organization_name || m.so.contacts?.name}</div></td>
-                      <td className="td text-right">{rupiah(m.so.total)}</td>
-                      <td className="td text-right">{rupiah(m.cost)}</td>
-                      <td className="py-2.5 text-right text-sm font-semibold">{rupiah(m.margin)}<div className="text-xs font-normal text-slate-500">{Number(m.so.total) ? angka((m.margin / Number(m.so.total)) * 100) : 0}%</div></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              <div className="mt-3 flex justify-between border-t border-slate-200 pt-3 text-sm font-semibold">
-                <span>Rata-rata margin</span><span>{totalRev ? angka(((totalRev - totalCost) / totalRev) * 100) : 0}%</span>
-              </div>
-            </>
-          )}
-        </Panel>
-
-        <Panel title="Tagihan yang harus ditagih" action={<Link to="/invoice" className="text-sm text-brand">Invoice →</Link>}>
+        <Panel title="Tagihan yang harus ditagih" className="xl:col-span-2" action={more('/invoice', 'Invoice')}>
           {openInv.length === 0 && <p className="text-sm text-slate-500">Tidak ada invoice terbuka.</p>}
           <div className="divide-y divide-slate-100">
             {openInv.slice(0, 7).map((i) => (
@@ -269,7 +394,7 @@ export default function Dashboard() {
                 <div>
                   <div className="font-semibold">{i.invoice_number}</div>
                   <div className={`text-xs ${i.due_date && i.due_date < todayStr ? 'font-semibold text-brand' : 'text-slate-500'}`}>
-                    {i.sales_orders?.contacts?.organization_name || i.sales_orders?.contacts?.name} · jatuh tempo {tanggal(i.due_date)}
+                    {cust(i.sales_orders?.contacts)} · jatuh tempo {tanggal(i.due_date)}
                   </div>
                 </div>
                 <div className="text-right">

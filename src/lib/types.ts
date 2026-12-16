@@ -47,7 +47,8 @@ export type WoStage = 'persiapan' | 'produksi' | 'finishing' | 'selesai'
 export interface WorkOrder {
   id: string; sales_order_id: string; wo_number: string; stage: WoStage; drive_link: string | null
   started_at: string | null; finished_at: string | null; created_at: string; updated_at: string
-  target_date: string | null; assigned_to: string | null; notes: string | null
+  target_date: string | null; assigned_to: string | null; notes: string | null; staff_id: string | null
+  production_staff?: { name: string } | null
   sales_orders?: (Pick<SalesOrder, 'so_number' | 'event_date' | 'total'> & { contacts?: Pick<Contact, 'name' | 'organization_name'> | null }) | null
   app_users?: Pick<AppUser, 'full_name'> | null
 }

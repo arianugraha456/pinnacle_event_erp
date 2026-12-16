@@ -7,7 +7,8 @@ import { Badge, Empty, ErrorBox, Field, PageHeader } from '../components/ui'
 import { DocHeader } from '../components/DocHeader'
 import { angka, errMsg, rupiah, tanggal, WO_STAGES, woStageLabel } from '../lib/format'
 import { isLate, STAGE_CLS } from './WorkOrders'
-import type { AppUser, Contact, Item, MaterialUsage, Product, SalesOrder, WorkOrder } from '../lib/types'
+import type { Staff } from '../lib/capacity'
+import type { Contact, Item, MaterialUsage, Product, SalesOrder, WorkOrder } from '../lib/types'
 
 interface StageLog { id: string; from_stage: string | null; to_stage: string; changed_at: string; app_users?: { full_name: string } | null }
 
@@ -21,8 +22,9 @@ export default function WorkOrderDetail() {
   const [usage, setUsage] = useState<MaterialUsage[]>([])
   const [logs, setLogs] = useState<StageLog[]>([])
   const [materials, setMaterials] = useState<Product[]>([])
-  const [users, setUsers] = useState<AppUser[]>([])
-  const [form, setForm] = useState({ target_date: '', assigned_to: '', notes: '', drive_link: '' })
+  const [staff, setStaff] = useState<Staff[]>([])
+  const [hppView, setHppView] = useState<{ material_cost: number; maklun_cost: number; goods_cost: number; total_hpp: number } | null>(null)
+  const [form, setForm] = useState({ target_date: '', staff_id: '', notes: '', drive_link: '' })
   const [use, setUse] = useState({ product_id: '', qty: '' })
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -33,18 +35,20 @@ export default function WorkOrderDetail() {
     if (!data) return
     const w = data as WorkOrder
     const { data: s } = await supabase.from('sales_orders').select('*').eq('id', w.sales_order_id).single()
-    const [{ data: c }, { data: its }, { data: u }, { data: l }] = await Promise.all([
+    const [{ data: c }, { data: its }, { data: u }, { data: l }, { data: h }] = await Promise.all([
       supabase.from('contacts').select('*').eq('id', (s as SalesOrder).contact_id).single(),
       supabase.from('sales_order_items').select('*').eq('sales_order_id', w.sales_order_id).order('id'),
       supabase.from('wo_material_usage').select('*, products(name, sku, uom)').eq('work_order_id', w.id).order('recorded_at'),
       supabase.from('wo_stage_logs').select('*, app_users(full_name)').eq('work_order_id', w.id).order('changed_at'),
+      supabase.from('v_sales_order_hpp').select('material_cost, maklun_cost, goods_cost, total_hpp').eq('sales_order_id', w.sales_order_id).maybeSingle(),
     ])
+    setHppView(h as typeof hppView)
     setSo(s as SalesOrder)
     setContact(c as Contact)
     setItems((its as Item[]) ?? [])
     setUsage((u as MaterialUsage[]) ?? [])
     setLogs((l as StageLog[]) ?? [])
-    setForm({ target_date: w.target_date ?? '', assigned_to: w.assigned_to ?? '', notes: w.notes ?? '', drive_link: w.drive_link ?? '' })
+    setForm({ target_date: w.target_date ?? '', staff_id: w.staff_id ?? '', notes: w.notes ?? '', drive_link: w.drive_link ?? '' })
     setWo(w)
   }, [id])
 
@@ -55,7 +59,7 @@ export default function WorkOrderDetail() {
   useEffect(() => {
     load()
     loadMaterials()
-    supabase.from('app_users').select('*').eq('is_active', true).then(({ data }) => setUsers((data as AppUser[]) ?? []))
+    supabase.from('production_staff').select('*').order('name').then(({ data }) => setStaff((data as Staff[]) ?? []))
   }, [load, loadMaterials])
 
   if (!wo || !so) return <div className="text-sm text-slate-400">Memuat…</div>
@@ -63,7 +67,9 @@ export default function WorkOrderDetail() {
   const idx = WO_STAGES.findIndex((s) => s.key === wo.stage)
   const next = WO_STAGES[idx + 1]
   const prev = WO_STAGES[idx - 1]
-  const hpp = usage.reduce((a, u) => a + Number(u.line_cost), 0)
+  const material = usage.reduce((a, u) => a + Number(u.line_cost), 0)
+  const maklun = Number(hppView?.maklun_cost ?? 0) + Number(hppView?.goods_cost ?? 0)
+  const hpp = material + maklun
   const revenue = Number(so.total)
   const margin = revenue - hpp
   const enteredAt = (stage: string) => logs.filter((l) => l.to_stage === stage).at(-1)
@@ -79,7 +85,7 @@ export default function WorkOrderDetail() {
 
   const moveStage = (stage: string) => run(() => supabase.from('work_orders').update({ stage }).eq('id', wo.id))
   const saveInfo = () => run(() => supabase.from('work_orders').update({
-    target_date: form.target_date || null, assigned_to: form.assigned_to || null, notes: form.notes || null, drive_link: form.drive_link || null,
+    target_date: form.target_date || null, staff_id: form.staff_id || null, notes: form.notes || null, drive_link: form.drive_link || null,
   }).eq('id', wo.id))
   const addUsage = () => run(async () => {
     const r = await supabase.from('wo_material_usage').insert({ work_order_id: wo.id, product_id: use.product_id, qty_used: Number(use.qty), unit_cost: 0, line_cost: 0 })
@@ -197,7 +203,9 @@ export default function WorkOrderDetail() {
             <h2 className="mb-4 font-semibold">HPP & margin</h2>
             <div className="space-y-2 text-sm">
               <div className="flex justify-between"><span className="text-slate-500">Nilai SO</span><span>{rupiah(revenue)}</span></div>
-              <div className="flex justify-between"><span className="text-slate-500">HPP bahan</span><span>{rupiah(hpp)}</span></div>
+              <div className="flex justify-between"><span className="text-slate-500">Bahan baku (WO ini)</span><span>{rupiah(material)}</span></div>
+              <div className="flex justify-between"><span className="text-slate-500">Maklun / barang jadi</span><span>{rupiah(maklun)}</span></div>
+              <div className="flex justify-between"><span className="text-slate-500">Total HPP</span><span>{rupiah(hpp)}</span></div>
               <div className="flex justify-between border-t border-slate-100 pt-2 font-semibold"><span>Margin kotor</span><span>{rupiah(margin)}</span></div>
               <div className="flex justify-between text-xs text-slate-500"><span>Margin %</span><span>{revenue ? angka((margin / revenue) * 100) : 0}%</span></div>
             </div>
@@ -211,9 +219,9 @@ export default function WorkOrderDetail() {
                 <input className="input" type="date" disabled={!editable} value={form.target_date} onChange={(e) => setForm({ ...form, target_date: e.target.value })} />
               </Field>
               <Field label="PIC produksi">
-                <select className="input" disabled={!editable} value={form.assigned_to} onChange={(e) => setForm({ ...form, assigned_to: e.target.value })}>
-                  <option value="">-</option>
-                  {users.filter((u) => u.role !== 'sales').map((u) => <option key={u.id} value={u.id}>{u.full_name}</option>)}
+                <select className="input" disabled={!editable} value={form.staff_id} onChange={(e) => setForm({ ...form, staff_id: e.target.value })}>
+                  <option value="">Belum ditentukan</option>
+                  {staff.filter((s) => s.is_active || s.id === form.staff_id).map((s) => <option key={s.id} value={s.id}>{s.name} · {s.daily_capacity} pcs/hari</option>)}
                 </select>
               </Field>
               <Field label="Link desain (Google Drive)">

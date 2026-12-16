@@ -30,7 +30,7 @@ export default function SalesOrderDetail() {
   const [creatingWo, setCreatingWo] = useState(false)
   const [creatingPo, setCreatingPo] = useState(false)
   const [pos, setPos] = useState<PurchaseOrder[]>([])
-  const [hpp, setHpp] = useState<{ material_cost: number; goods_cost: number; total_hpp: number } | null>(null)
+  const [hpp, setHpp] = useState<{ material_cost: number; maklun_cost: number; goods_cost: number; total_hpp: number; po_open: number } | null>(null)
 
   const load = useCallback(async () => {
     const { data } = await supabase.from('sales_orders').select('*').eq('id', id!).single()
@@ -43,7 +43,7 @@ export default function SalesOrderDetail() {
     setWos((w as WorkOrder[]) ?? [])
     const [{ data: p }, { data: h }] = await Promise.all([
       supabase.from('purchase_orders').select('*').eq('sales_order_id', id!).order('created_at'),
-      supabase.from('v_sales_order_hpp').select('material_cost, goods_cost, total_hpp').eq('sales_order_id', id!).maybeSingle(),
+      supabase.from('v_sales_order_hpp').select('material_cost, maklun_cost, goods_cost, total_hpp, po_open').eq('sales_order_id', id!).maybeSingle(),
     ])
     setPos((p as PurchaseOrder[]) ?? [])
     setHpp(h as typeof hpp)
@@ -96,10 +96,11 @@ export default function SalesOrderDetail() {
 
   const needsWo = items.some((i) => products.find((p) => p.id === i.product_id)?.product_type === 'manufactured')
   const woDone = wos.some((w) => w.stage === 'selesai')
-  const readyToShip = so.dp_reconciled && !so.delivered_at && so.status !== 'cancelled' && (!needsWo || woDone)
+  const openPo = pos.filter((p) => p.status === 'draft' || p.status === 'ordered')
+  const readyToShip = so.dp_reconciled && !so.delivered_at && so.status !== 'cancelled' && (!needsWo || woDone) && openPo.length === 0
 
   const deliver = async () => {
-    if (!window.confirm('Tandai barang sudah dikirim? Stok barang maklun berkurang dan Invoice Pelunasan terbit otomatis.')) return
+    if (!window.confirm('Tandai barang sudah dikirim? Biaya PO proyek dan barang dari stok dibukukan sebagai HPP pesanan ini, lalu Invoice Pelunasan terbit otomatis.')) return
     setBusy(true)
     setError(null)
     const { error } = await supabase.rpc('deliver_sales_order', { p_so: so.id })
@@ -169,7 +170,7 @@ export default function SalesOrderDetail() {
             <>
               <button className="btn btn-lime w-full" disabled={busy || !readyToShip} onClick={deliver}>Tandai Barang Terkirim</button>
               <p className="mt-2 text-xs text-slate-500">
-                {!so.dp_reconciled ? 'Tersedia setelah DP lunas.' : needsWo && !woDone ? 'Tersedia setelah Work Order selesai.' : 'Invoice Pelunasan terbit otomatis saat barang ditandai terkirim.'}
+                {!so.dp_reconciled ? 'Tersedia setelah DP lunas.' : needsWo && !woDone ? 'Tersedia setelah Work Order selesai.' : openPo.length ? `Menunggu barang maklun datang: ${openPo.map((p) => p.po_number).join(', ')}.` : 'Invoice Pelunasan terbit otomatis saat barang ditandai terkirim.'}
               </p>
             </>
           )}
@@ -198,10 +199,12 @@ export default function SalesOrderDetail() {
 
           {hpp && Number(hpp.total_hpp) > 0 && (
             <>
-              <h2 className="mb-3 mt-8 font-semibold">HPP & Margin</h2>
+              <h2 className="mb-1 mt-8 font-semibold">HPP & Margin proyek</h2>
+              <p className="mb-3 text-xs text-slate-500">{so.delivered_at ? 'Final, sudah dibukukan saat barang dikirim.' : 'Perkiraan: biaya PO proyek dihitung sejak dipesan, dibukukan sebagai HPP saat barang dikirim.'}</p>
               <div className="space-y-1 text-sm">
                 <div className="flex justify-between"><span className="text-slate-500">Bahan baku (WO)</span><span>{rupiah(hpp.material_cost)}</span></div>
-                <div className="flex justify-between"><span className="text-slate-500">Barang maklun dikirim</span><span>{rupiah(hpp.goods_cost)}</span></div>
+                <div className="flex justify-between"><span className="text-slate-500">PO maklun proyek</span><span>{rupiah(hpp.maklun_cost)}</span></div>
+                {Number(hpp.goods_cost) > 0 && <div className="flex justify-between"><span className="text-slate-500">Barang dari stok</span><span>{rupiah(hpp.goods_cost)}</span></div>}
                 <div className="flex justify-between border-t border-slate-200 pt-1 font-semibold"><span>Total HPP</span><span>{rupiah(hpp.total_hpp)}</span></div>
                 <div className="flex justify-between"><span className="text-slate-500">Margin kotor</span><span className="font-semibold">{rupiah(Number(so.total) - Number(hpp.total_hpp))} ({Math.round(((Number(so.total) - Number(hpp.total_hpp)) / Math.max(Number(so.total), 1)) * 100)}%)</span></div>
               </div>
