@@ -196,15 +196,22 @@ Users who are not in `app_users` see nothing.
 - **Note:** a push did not always auto-deploy. Reconnecting the service source to the same branch (Railway MCP `connect-service-source`), or a manual redeploy in the dashboard, triggers the build.
 
 ## Demo data
-All data is dummy data. `supabase/seed/demo_seed.sql` **wipes all transactional and master data** (everything except users, settings, COA and the Kas account). It then runs the real business flow, using the same functions and triggers as the app, for Jul to Dec 2026:
+All data is dummy data, rebuilt on 16 Dec 2026 with the client's 45 master SKUs. `supabase/seed/demo_seed.sql` **wipes every transaction and contact** and **deletes every product that is not a client SKU** (pattern LAN/TIC/MERCH/PACK/ADD + 3 digits). It keeps users, settings, the chart of accounts and the three cash/bank accounts (Kas Tunai, BCA Operasional, Mandiri). Run it in one session; it is atomic (any error rolls everything back).
 
-- stock PO → receive → pay
-- lead → quotation (some revised) → SO → DP
-- project PO → receive
-- WO with staff, material and stages
-- delivery (HPP) → pelunasan
+For Jul to Dec 2026 it runs the real business flow with the same functions and triggers as the app:
 
-At the end it renumbers documents by date and re-posts the journals. Result: about 141 leads, 88 SO, 87 WO, plus stock and project POs. It includes 4 production staff (one inactive) and leaves some December work open (WOs in progress, POs not received, invoices and supplier bills unpaid). Checked: every journal is balanced; 1-1400 = stock subledger; AP = unpaid POs; HPP GL = `v_sales_order_hpp`. Deleting data through Supabase asks for user confirmation.
+- lead (product interest and value follow the order) → quotation (30% revised) → SO → DP
+- project PO per supplier for maklun SKUs → receive (HPP 5-2000) → pay
+- WO only when the order has manufactured SKUs (LAN001-004, LAN008-011, TIC008-011, MERCH004)
+- delivery (pelunasan invoice + DP moved to revenue) → pelunasan
+- money as statement lines: opening capital matched to 3-1000, monthly expenses matched to 6-xxxx, monthly transfer BCA → Kas, two Mandiri → BCA transfers
+- left open for the demo: two December incoming transfers whose description names an unpaid invoice, and a Rp15.000 bank fee, all unmatched in Mutasi Bank
+
+Order mix: about 45% lanyard, 25% tiket gelang, 15% merch, 15% tiket offline, with Jasa Desain / Layout Fee / Express Production as service lines. Selling prices and maklun costs are **placeholders** in the seed's `seed_price` table; replace them when the client sends a price list. Suppliers: Percetakan Kartu Prima (ID card, casing), CV Cetak Tiket Nusantara (tiket), Studio Akrilik Kreasi (merch), Kemasan Prima Packaging (PACK).
+
+Result on 16 Dec 2026: 129 leads, 144 QT, 67 SO (59 delivered), 35 WO, 38 project POs, 207 statement lines. `balance_checks()` and `pnl_checks()` all show diff 0; trial balance is 0. Revenue Jul-Dec Rp295,6 jt, HPP maklun Rp73,8 jt, expenses Rp102 jt.
+
+**No raw-material SKUs yet**, so lanyard production has no material cost (5-1000 stays 0), there are no stock POs and stock is 0. Add raw materials (tali, kait, stopper, kertas sublim, …) to get real lanyard HPP.
 
 **Browser test (Playwright, 16 Dec 2026, local build against the live Supabase):**
 - All 14 pages open without errors for owner, sales and produksi. Finance menus appear for owner only.
@@ -226,7 +233,8 @@ At the end it renumbers documents by date and re-posts the journals. Result: abo
 - Create a `main` branch so PRs have a base (waiting for aria's OK).
 - Create a separate read-only or demo account for the client.
 - The temporary test accounts (e2e-*@example.test) were deleted after the browser test. Their history (WO stage changes, delivery of SO/2026/12/0008) was reassigned to the demo account with the same role.
-- Confirm the real capacity per product with the client. The seeded team values are examples: LY-SB20 700, LY-SB25 550, LY-SL20 400 pcs per day. The standard per-staff values (150 to 250) are examples too.
+- Confirm the real capacity per product with the client. The seeded values are examples: paket lanyard 500, tali lanyard 700, gelang lanyard 800, MERCH004 400 pcs per day.
+- Get selling prices, maklun costs and raw-material SKUs from the client; the seed prices are placeholders. The standard per-staff values (150 to 250) are examples too.
 - Supabase Auth: enable leaked password protection (dashboard setting). Self sign-up may also require email confirmation depending on the Auth setting "Confirm email".
 - New settings/users/audit features were checked with a mocked browser harness and rolled-back SQL tests, not yet with a real login on the live site.
 - Swap demo emails for real staff emails before go-live.
