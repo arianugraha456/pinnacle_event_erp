@@ -1,0 +1,90 @@
+import { useEffect, useState } from 'react'
+import { CheckCircle2, Printer } from 'lucide-react'
+import { ErrorBox, PageHeader } from '../components/ui'
+import { OwnerOnly } from '../components/Owner'
+import { DocHeader } from '../components/DocHeader'
+import { balances, iso, type Balance } from '../lib/finance'
+import { errMsg, rupiah, tanggal } from '../lib/format'
+
+function Line({ label, value, strong, indent }: { label: string; value: number; strong?: boolean; indent?: boolean }) {
+  return (
+    <div className={`flex justify-between py-2 text-sm ${strong ? 'font-semibold' : ''} ${indent ? 'pl-4' : ''}`}>
+      <span>{label}</span><span className="tabular-nums">{value < 0 ? `(${rupiah(-value)})` : rupiah(value)}</span>
+    </div>
+  )
+}
+
+export default function BalanceSheet() {
+  const [asOf, setAsOf] = useState(iso(new Date()))
+  const [all, setAll] = useState<Balance[]>([])
+  const [prior, setPrior] = useState<Balance[]>([])
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    const prevEnd = iso(new Date(Number(asOf.slice(0, 4)), 0, 0))
+    Promise.all([balances(null, asOf), balances(null, prevEnd)])
+      .then(([a, p]) => { setAll(a); setPrior(p) })
+      .catch((e) => setError(errMsg(e)))
+  }, [asOf])
+
+  const nz = (t: string) => all.filter((r) => r.type === t && r.balance !== 0)
+  const sum = (a: Balance[]) => a.reduce((t, r) => t + r.balance, 0)
+  const netOf = (rows: Balance[]) => sum(rows.filter((r) => r.type === 'revenue')) - sum(rows.filter((r) => r.type === 'expense'))
+
+  const assets = nz('asset')
+  const current = assets.filter((r) => r.code.startsWith('1-1'))
+  const fixed = assets.filter((r) => !r.code.startsWith('1-1'))
+  const liabilities = nz('liability')
+  const equity = nz('equity')
+  const retained = netOf(prior)
+  const currentYear = netOf(all) - retained
+
+  const totalAssets = sum(assets)
+  const totalLiab = sum(liabilities)
+  const totalEquity = sum(equity) + retained + currentYear
+  const balanced = Math.abs(totalAssets - (totalLiab + totalEquity)) < 1
+
+  return (
+    <OwnerOnly>
+      <PageHeader title="Neraca" subtitle="Posisi keuangan (aset, kewajiban, ekuitas) per tanggal"
+        actions={<>
+          <input type="date" className="input w-44" value={asOf} onChange={(e) => setAsOf(e.target.value)} />
+          <button className="btn btn-ghost" onClick={() => window.print()}><Printer size={16} />Cetak / PDF</button>
+        </>} />
+      <ErrorBox error={error} />
+      <div className={`no-print mb-6 flex items-center gap-2 rounded-xl px-4 py-3 text-sm ${balanced ? 'bg-lime-20 text-ink' : 'bg-ink text-white'}`}>
+        <CheckCircle2 size={16} />{balanced ? 'Neraca seimbang: total aset = kewajiban + ekuitas.' : 'Neraca tidak seimbang. Periksa jurnal manual.'}
+      </div>
+      <div className="card print-area p-8">
+        <div className="hidden print:block"><DocHeader title="Neraca" number={`Per ${tanggal(asOf)}`} /></div>
+        <div className="grid gap-10 lg:grid-cols-2">
+          <div>
+            <h2 className="mb-2 text-[15px] font-semibold">Aset</h2>
+            <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Aset lancar</div>
+            {current.map((r) => <Line key={r.code} indent label={`${r.code} ${r.name}`} value={r.balance} />)}
+            <div className="border-t border-slate-100"><Line strong label="Total aset lancar" value={sum(current)} /></div>
+            {fixed.length > 0 && <>
+              <div className="mt-4 text-xs font-semibold uppercase tracking-wide text-slate-500">Aset tetap</div>
+              {fixed.map((r) => <Line key={r.code} indent label={`${r.code} ${r.name}`} value={r.balance} />)}
+              <div className="border-t border-slate-100"><Line strong label="Total aset tetap" value={sum(fixed)} /></div>
+            </>}
+            <div className="mt-4 rounded-xl bg-ink px-4 text-white"><Line strong label="TOTAL ASET" value={totalAssets} /></div>
+          </div>
+          <div>
+            <h2 className="mb-2 text-[15px] font-semibold">Kewajiban & Ekuitas</h2>
+            <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Kewajiban</div>
+            {liabilities.length === 0 && <Line indent label="Belum ada kewajiban" value={0} />}
+            {liabilities.map((r) => <Line key={r.code} indent label={`${r.code} ${r.name}`} value={r.balance} />)}
+            <div className="border-t border-slate-100"><Line strong label="Total kewajiban" value={totalLiab} /></div>
+            <div className="mt-4 text-xs font-semibold uppercase tracking-wide text-slate-500">Ekuitas</div>
+            {equity.map((r) => <Line key={r.code} indent label={`${r.code} ${r.name}`} value={r.balance} />)}
+            <Line indent label="Laba ditahan (tahun lalu)" value={retained} />
+            <Line indent label="Laba tahun berjalan" value={currentYear} />
+            <div className="border-t border-slate-100"><Line strong label="Total ekuitas" value={totalEquity} /></div>
+            <div className="mt-4 rounded-xl bg-ink px-4 text-white"><Line strong label="TOTAL KEWAJIBAN & EKUITAS" value={totalLiab + totalEquity} /></div>
+          </div>
+        </div>
+      </div>
+    </OwnerOnly>
+  )
+}

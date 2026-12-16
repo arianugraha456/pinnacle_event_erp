@@ -14,6 +14,10 @@ import InvoiceDetail from './pages/InvoiceDetail'
 import Products from './pages/Products'
 import WorkOrders from './pages/WorkOrders'
 import WorkOrderDetail from './pages/WorkOrderDetail'
+import ProfitLoss from './pages/ProfitLoss'
+import BalanceSheet from './pages/BalanceSheet'
+import CashExpenses from './pages/CashExpenses'
+import Journal from './pages/Journal'
 
 function Protected() {
   const { session, user, loading, signOut } = useAuth()
@@ -54,6 +58,10 @@ export default function App() {
             <Route path="produk" element={<Products />} />
             <Route path="work-order" element={<WorkOrders />} />
             <Route path="work-order/:id" element={<WorkOrderDetail />} />
+            <Route path="keuangan/laba-rugi" element={<ProfitLoss />} />
+            <Route path="keuangan/neraca" element={<BalanceSheet />} />
+            <Route path="keuangan/kas" element={<CashExpenses />} />
+            <Route path="keuangan/jurnal" element={<Journal />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

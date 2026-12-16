@@ -2,7 +2,9 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { AlertTriangle, ArrowDownRight, ArrowUpRight } from 'lucide-react'
 import { supabase } from '../lib/supabase'
-import { useAuth } from '../lib/auth'
+import { isOwner, useAuth } from '../lib/auth'
+import { balances, monthlyProfit, type MonthRow } from '../lib/finance'
+import { NetChart } from './ProfitLoss'
 import { Badge, PageHeader } from '../components/ui'
 import { angka, INVOICE_STATUS, rupiah, SOURCES, STAGES, tanggal, WO_STAGES } from '../lib/format'
 import { isLate, STAGE_CLS } from './WorkOrders'
@@ -43,8 +45,15 @@ export default function Dashboard() {
   const [wos, setWos] = useState<WorkOrder[]>([])
   const [hpp, setHpp] = useState<Hpp[]>([])
   const [loading, setLoading] = useState(true)
+  const [fin, setFin] = useState<{ months: MonthRow[]; cash: number; receivable: number; inventory: number } | null>(null)
 
   useEffect(() => {
+    if (isOwner(user)) {
+      Promise.all([monthlyProfit(6), balances(null, null)]).then(([m, b]) => {
+        const s = (f: (c: string) => boolean) => b.filter((x) => f(x.code)).reduce((a, x) => a + x.balance, 0)
+        setFin({ months: m, cash: s((c) => c.startsWith('1-11') || c.startsWith('1-12')), receivable: s((c) => c === '1-1300'), inventory: s((c) => c === '1-1400') })
+      }).catch(() => {})
+    }
     Promise.all([
       supabase.from('leads').select('*'),
       supabase.from('sales_orders').select('*, contacts(name, organization_name)').neq('status', 'cancelled'),
@@ -59,6 +68,7 @@ export default function Dashboard() {
       setHpp((h.data as Hpp[]) ?? [])
       setLoading(false)
     })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   const now = new Date()
@@ -125,6 +135,30 @@ export default function Dashboard() {
         <Kpi label="Win rate lead" value={`${angka(winRate)}%`} sub={`${won} won dari ${closed.length} lead yang sudah closing`} />
         <Kpi label="Work Order aktif" value={activeWo.length} sub={lateWo.length ? `${lateWo.length} terlambat dari target` : `${readyNoWo.length} SO siap produksi belum dibuat WO`} />
       </div>
+
+      {fin && (() => {
+        const cur = fin.months[fin.months.length - 1]
+        return (
+          <div className="mb-6 grid gap-6 xl:grid-cols-3">
+            <Panel title="Keuangan bulan ini" action={<Link to="/keuangan/laba-rugi" className="text-sm text-brand">Laba Rugi →</Link>}>
+              <div className="space-y-2 text-sm">
+                <div className="flex justify-between"><span className="text-slate-500">Pendapatan</span><span>{rupiah(cur?.revenue)}</span></div>
+                <div className="flex justify-between"><span className="text-slate-500">HPP</span><span>{rupiah(cur?.cogs)}</span></div>
+                <div className="flex justify-between"><span className="text-slate-500">Beban operasional</span><span>{rupiah(cur?.expense)}</span></div>
+                <div className="flex justify-between border-t border-slate-100 pt-2 text-base font-semibold"><span>Laba bersih</span><span>{rupiah(cur?.net)}</span></div>
+              </div>
+              <div className="mt-5 grid grid-cols-3 gap-2 border-t border-slate-100 pt-4 text-xs">
+                <Link to="/keuangan/kas" className="hover:text-brand"><div className="text-slate-500">Kas & bank</div><div className="mt-1 text-sm font-semibold">{short(fin.cash)}</div></Link>
+                <Link to="/keuangan/neraca" className="hover:text-brand"><div className="text-slate-500">Piutang</div><div className="mt-1 text-sm font-semibold">{short(fin.receivable)}</div></Link>
+                <Link to="/produk" className="hover:text-brand"><div className="text-slate-500">Persediaan</div><div className="mt-1 text-sm font-semibold">{short(fin.inventory)}</div></Link>
+              </div>
+            </Panel>
+            <Panel title="Laba bersih 6 bulan" className="xl:col-span-2" action={<Link to="/keuangan/neraca" className="text-sm text-brand">Neraca →</Link>}>
+              <NetChart months={fin.months} />
+            </Panel>
+          </div>
+        )
+      })()}
 
       <div className="mb-6 grid gap-6 xl:grid-cols-3">
         <Panel title="Penjualan 6 bulan terakhir" className="xl:col-span-2" action={<Link to="/sales-order" className="text-sm text-brand">Sales Order →</Link>}>

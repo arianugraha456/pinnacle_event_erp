@@ -1,8 +1,8 @@
 import { NavLink, Outlet } from 'react-router-dom'
-import { useAuth } from '../lib/auth'
+import { isOwner, useAuth } from '../lib/auth'
 import { ROLE_LABEL } from '../lib/format'
 import { Logo } from './Logo'
-import { Boxes, ClipboardList, Factory, FileText, LayoutDashboard, LogOut, Receipt, Target, Users } from 'lucide-react'
+import { BookOpen, Boxes, ClipboardList, Factory, FileText, LayoutDashboard, LogOut, Receipt, Scale, Target, TrendingUp, Users, Wallet } from 'lucide-react'
 
 const NAV = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
@@ -16,6 +16,11 @@ const NAV = [
   { section: 'Produksi' },
   { to: '/work-order', label: 'Work Order', icon: Factory },
   { to: '/produk', label: 'Produk & Stok', icon: Boxes },
+  { section: 'Keuangan', owner: true },
+  { to: '/keuangan/laba-rugi', label: 'Laba Rugi', icon: TrendingUp, owner: true },
+  { to: '/keuangan/neraca', label: 'Neraca', icon: Scale, owner: true },
+  { to: '/keuangan/kas', label: 'Kas, Bank & Biaya', icon: Wallet, owner: true },
+  { to: '/keuangan/jurnal', label: 'Jurnal & Akun', icon: BookOpen, owner: true },
 ] as const
 
 export default function Layout() {
@@ -28,7 +33,7 @@ export default function Layout() {
           <span className="mb-1 rounded-full bg-white/20 px-2 py-0.5 text-[10px] font-semibold text-white">ERP</span>
         </div>
         <nav className="flex-1 space-y-1 overflow-y-auto px-3">
-          {NAV.map((n, i) =>
+          {NAV.filter((n) => !('owner' in n) || isOwner(user)).map((n, i) =>
             'section' in n ? (
               <div key={i} className="px-3 pb-1 pt-4 text-[11px] font-semibold uppercase tracking-wider text-white/60">{n.section}</div>
             ) : (
