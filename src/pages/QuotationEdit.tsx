@@ -4,7 +4,7 @@ import { supabase } from '../lib/supabase'
 import { canSell, useAuth } from '../lib/auth'
 import { Badge, ErrorBox, Field, Modal, PageHeader } from '../components/ui'
 import { ItemsEditor, saveItems } from '../components/ItemsEditor'
-import { DocHeader } from '../components/DocHeader'
+import { PrintDoc, PrintItems, PrintNote, PrintSignatures, PrintSummary, useCompany } from '../components/PrintDoc'
 import { errMsg, QUOTATION_STATUS, rupiah, tanggal } from '../lib/format'
 import type { Contact, Item, Lead, Product, Quotation } from '../lib/types'
 
@@ -29,6 +29,7 @@ export default function QuotationEdit() {
   const [eventDate, setEventDate] = useState('')
   const [driveLink, setDriveLink] = useState('')
   const [dpPercent, setDpPercent] = useState(50)
+  const company = useCompany()
   const [versions, setVersions] = useState<Pick<Quotation, 'id' | 'quotation_number' | 'revision' | 'status' | 'total' | 'created_at'>[]>([])
 
   const load = useCallback(async () => {
@@ -154,7 +155,6 @@ export default function QuotationEdit() {
       )}
 
       <div className="card print-area p-8">
-        <div className="hidden print:block"><DocHeader title="Quotation" number={q.quotation_number} /></div>
         <div className="mb-6 grid gap-6 md:grid-cols-3">
           <div>
             <div className="label">Kepada</div>
@@ -213,6 +213,32 @@ export default function QuotationEdit() {
           </table>
         </div>
       )}
+
+      <PrintDoc
+        title="Penawaran"
+        number={q.quotation_number}
+        parties={[{ label: 'Kepada', name: contact?.organization_name || contact?.name, lines: [contact?.organization_name ? `u.p. ${contact.name}` : null, contact?.address, [contact?.phone, contact?.email].filter(Boolean).join(' · ')] }]}
+        meta={[
+          ['Tanggal', tanggal(q.created_at)],
+          ['Berlaku sampai', tanggal(q.valid_until)],
+          ...(lead?.event_date ? [['Tanggal event', tanggal(lead.event_date)] as [string, string]] : []),
+          ...(q.revision > 0 ? [['Revisi', `ke-${q.revision}`] as [string, string]] : []),
+        ]}
+      >
+        <PrintItems rows={items.map((it) => ({ desc: it.description, qty: Number(it.qty), price: Number(it.unit_price), total: Number(it.qty) * Number(it.unit_price) }))} />
+        <PrintSummary
+          rows={[['Subtotal', subtotal], ...(discount > 0 ? [['Diskon', -discount] as [string, number]] : []), [`DP ${dpPercent}% untuk mulai produksi`, Math.round(total * dpPercent / 100)]]}
+          grand={['Total', total]}
+          notes={<>
+            <PrintNote title="Catatan" text={q.notes} />
+            <PrintNote title="Syarat & ketentuan" text={company?.quotation_terms?.replace(/DP \d+%/, `DP ${dpPercent}%`)} />
+          </>}
+        />
+        <PrintSignatures blocks={[
+          { label: 'Hormat kami,', name: company?.signer_name, title: company?.signer_title ? `${company.signer_title} · ${company.name}` : company?.name },
+          { label: 'Disetujui oleh,', name: contact?.name, title: contact?.organization_name },
+        ]} />
+      </PrintDoc>
 
       <Modal title="Quotation diterima: buat Sales Order" open={accepting} onClose={() => setAccepting(false)}>
         <p className="mb-4 text-sm text-slate-500">

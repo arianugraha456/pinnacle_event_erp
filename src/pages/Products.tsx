@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom'
 import { PackagePlus, Plus, SlidersHorizontal } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { canProduce, useAuth } from '../lib/auth'
-import { Badge, Empty, ErrorBox, Field, Modal, PageHeader, Stat } from '../components/ui'
+import { Badge, Empty, ErrorBox, Field, ListToolbar, matches, Modal, PageHeader, Stat } from '../components/ui'
+import { downloadExcel } from '../lib/excel'
 import { angka, errMsg, PRODUCT_TYPE, rupiah } from '../lib/format'
 import type { Product } from '../lib/types'
 
@@ -42,6 +43,7 @@ export default function Products() {
   const { user } = useAuth()
   const [rows, setRows] = useState<Product[]>([])
   const [type, setType] = useState('')
+  const [q, setQ] = useState('')
   const [editing, setEditing] = useState<Partial<Product> | null>(null)
   const [adjusting, setAdjusting] = useState<Product | null>(null)
   const [adj, setAdj] = useState({ qty: '', reason: 'Stok awal' })
@@ -81,7 +83,7 @@ export default function Products() {
     load()
   }
 
-  const filtered = rows.filter((r) => !type || r.product_type === type)
+  const filtered = rows.filter((r) => (!type || r.product_type === type) && matches(q, r.sku, r.name, PRODUCT_TYPE[r.product_type]))
   const stockValue = rows.filter(tracked).reduce((a, r) => a + Number(r.current_stock) * Number(r.unit_cost), 0)
   const health = (r: Product) => stockHealth(r, usage[r.id] ?? 0)
   const reorder = rows.filter((r) => health(r) === 'reorder').length
@@ -100,6 +102,19 @@ export default function Products() {
         <Stat label="Perlu reorder" value={reorder} />
         <Stat label="Overstock / tidak bergerak" value={over} />
       </div>
+      <ListToolbar q={q} onQ={setQ} placeholder="Cari SKU atau nama produk…" shown={filtered.length} total={rows.length}
+        onExport={() => downloadExcel('produk-stok', 'Produk & Stok', [
+          { header: 'SKU', value: (r) => r.sku, width: 14 },
+          { header: 'Nama', value: (r) => r.name, width: 34 },
+          { header: 'Tipe', value: (r) => PRODUCT_TYPE[r.product_type] },
+          { header: 'Satuan', value: (r) => r.uom, width: 9 },
+          { header: 'Stok', value: (r) => (tracked(r) ? Number(r.current_stock) : null), type: 'number' },
+          { header: 'Reorder di', value: (r) => (tracked(r) && r.is_stocked ? Number(r.reorder_point) : null), type: 'number' },
+          { header: 'Pakai 90 hari', value: (r) => (tracked(r) ? usage[r.id] ?? 0 : null), type: 'number' },
+          { header: 'Harga pokok', value: (r) => r.unit_cost, type: 'money' },
+          { header: 'Nilai stok', value: (r) => (tracked(r) ? Number(r.current_stock) * Number(r.unit_cost) : 0), type: 'money' },
+          { header: 'Status', value: (r) => HEALTH[health(r)]?.label ?? '' },
+        ], filtered, 'Produk & Stok')} />
       <div className="card overflow-hidden">
         <div className="flex gap-2 border-b border-slate-100 p-4">
           {['', 'raw_material', 'manufactured', 'maklun'].map((t) => (
@@ -130,7 +145,7 @@ export default function Products() {
             ))}
           </tbody>
         </table>
-        {filtered.length === 0 && <Empty>Belum ada produk.</Empty>}
+        {filtered.length === 0 && <Empty>{rows.length ? 'Tidak ada produk yang cocok.' : 'Belum ada produk.'}</Empty>}
       </div>
       <Modal title={editing?.id ? 'Ubah Produk' : 'Produk Baru'} open={!!editing} onClose={() => setEditing(null)}>
         {editing && (

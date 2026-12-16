@@ -1,22 +1,39 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
-import { Badge, Empty, PageHeader } from '../components/ui'
+import { Badge, Empty, ListToolbar, matches, PageHeader } from '../components/ui'
+import { downloadExcel } from '../lib/excel'
 import { INVOICE_STATUS, rupiah, tanggal } from '../lib/format'
 import type { Invoice } from '../lib/types'
 
 export default function Invoices() {
   const [rows, setRows] = useState<Invoice[]>([])
   const [status, setStatus] = useState('')
+  const [q, setQ] = useState('')
   useEffect(() => {
     let q = supabase.from('invoices').select('*, sales_orders(so_number, contact_id, contacts(name, organization_name))').order('created_at', { ascending: false })
     if (status) q = q.eq('status', status)
     q.then(({ data }) => setRows((data as Invoice[]) ?? []))
   }, [status])
   const today = new Date().toISOString().slice(0, 10)
+  const shown = rows.filter((r) => matches(q, r.invoice_number, r.sales_orders?.so_number, r.sales_orders?.contacts?.organization_name, r.sales_orders?.contacts?.name))
   return (
     <div>
       <PageHeader title="Invoice Penjualan" subtitle="Hanya dua termin: DP dan Pelunasan. Pembayaran dicatat oleh Owner." />
+      <ListToolbar q={q} onQ={setQ} placeholder="Cari no. invoice, SO, customer…" shown={shown.length} total={rows.length}
+        onExport={() => downloadExcel('invoice', 'Invoice', [
+          { header: 'No. Invoice', value: (r) => r.invoice_number, width: 22 },
+          { header: 'Termin', value: (r) => (r.invoice_type === 'dp' ? 'DP' : 'Pelunasan') },
+          { header: 'Customer', value: (r) => r.sales_orders?.contacts?.organization_name || r.sales_orders?.contacts?.name, width: 32 },
+          { header: 'SO', value: (r) => r.sales_orders?.so_number },
+          { header: 'Tanggal', value: (r) => r.created_at, type: 'date' },
+          { header: 'Jatuh tempo', value: (r) => r.due_date, type: 'date' },
+          { header: 'Tagihan', value: (r) => r.amount, type: 'money' },
+          { header: 'Dibayar', value: (r) => r.amount_paid, type: 'money' },
+          { header: 'Sisa', value: (r) => Number(r.amount) - Number(r.amount_paid), type: 'money' },
+          { header: 'Status', value: (r) => INVOICE_STATUS[r.status].label },
+          { header: 'Lewat jatuh tempo', value: (r) => (r.status !== 'paid' && r.due_date && r.due_date < today ? 'Ya' : '') },
+        ], shown, 'Daftar Invoice')} />
       <div className="card overflow-hidden">
         <div className="flex gap-2 border-b border-slate-100 p-4">
           {['', 'unpaid', 'partial', 'paid'].map((s) => (
@@ -31,7 +48,7 @@ export default function Invoices() {
             <th className="th">Jatuh Tempo</th><th className="th text-right">Tagihan</th><th className="th text-right">Sisa</th><th className="th">Status</th>
           </tr></thead>
           <tbody className="divide-y divide-slate-100">
-            {rows.map((r) => (
+            {shown.map((r) => (
               <tr key={r.id} className="hover:bg-slate-50">
                 <td className="td font-medium"><Link className="text-brand" to={`/invoice/${r.id}`}>{r.invoice_number}</Link></td>
                 <td className="td">{r.invoice_type === 'dp' ? 'DP' : 'Pelunasan'}</td>
@@ -46,6 +63,7 @@ export default function Invoices() {
           </tbody>
         </table>
         {rows.length === 0 && <Empty>Belum ada invoice.</Empty>}
+        {rows.length > 0 && shown.length === 0 && <Empty>Tidak ada invoice yang cocok.</Empty>}
       </div>
     </div>
   )

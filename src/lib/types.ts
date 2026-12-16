@@ -63,7 +63,7 @@ export interface PurchaseOrder {
   status: PoStatus; total: number; notes: string | null; expected_date: string | null; ordered_at: string | null
   received_at: string | null; cancelled_at: string | null; paid_at: string | null; paid_bank_account_id: string | null
   created_at: string
-  contacts?: Pick<Contact, 'name' | 'organization_name'> | null
+  contacts?: Pick<Contact, 'name' | 'organization_name' | 'phone' | 'email' | 'address'> | null
   sales_orders?: Pick<SalesOrder, 'so_number'> | null
 }
 export interface PoItem { id?: string; product_id: string; qty: number; unit_cost: number; line_total?: number; received?: boolean }

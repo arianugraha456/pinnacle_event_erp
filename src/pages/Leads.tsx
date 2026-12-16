@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState, type DragEvent, type FormEvent } from
 import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { canSell, useAuth } from '../lib/auth'
-import { Badge, Empty, ErrorBox, Field, Modal, PageHeader } from '../components/ui'
+import { Badge, Empty, ErrorBox, Field, ListToolbar, matches, Modal, PageHeader } from '../components/ui'
+import { downloadExcel } from '../lib/excel'
 import { ContactForm } from './Contacts'
 import { CUSTOMER_CATEGORIES, errMsg, PRIORITIES, QUOTATION_STATUS, rupiah, SOURCES, STAGES, stageLabel, tanggal } from '../lib/format'
 import type { AppUser, Contact, Lead, LeadStage, Quotation } from '../lib/types'
@@ -202,8 +203,8 @@ export default function Leads() {
     if (lead) moveTo(lead, stage)
   }
 
-  const filtered = leads.filter((l) =>
-    [l.contacts?.name, l.contacts?.organization_name, l.product_interest].join(' ').toLowerCase().includes(q.toLowerCase()))
+  const filtered = leads.filter((l) => matches(q, l.contacts?.name, l.contacts?.organization_name, l.contacts?.phone, l.product_interest,
+    l.customer_category, SOURCES.find((s) => s.key === l.source)?.label, l.app_users?.full_name, stageLabel(l.stage), l.notes))
   const canEdit = canSell(user)
 
   return (
@@ -223,7 +224,22 @@ export default function Leads() {
         </>}
       />
       <ErrorBox error={error} />
-      <input className="input mb-4 max-w-sm" placeholder="Cari lead…" value={q} onChange={(e) => setQ(e.target.value)} />
+      <ListToolbar q={q} onQ={setQ} placeholder="Cari customer, produk, kategori, sumber, sales…" shown={filtered.length} total={leads.length}
+        onExport={() => downloadExcel('lead', 'Lead', [
+          { header: 'Customer', value: (l) => l.contacts?.organization_name || l.contacts?.name, width: 32 },
+          { header: 'Kontak', value: (l) => l.contacts?.name },
+          { header: 'Telepon', value: (l) => l.contacts?.phone, width: 16 },
+          { header: 'Kategori', value: (l) => l.customer_category },
+          { header: 'Produk diminati', value: (l) => l.product_interest, width: 30 },
+          { header: 'Sumber', value: (l) => SOURCES.find((s) => s.key === l.source)?.label, width: 12 },
+          { header: 'Prioritas', value: (l) => PRIORITIES.find((p) => p.key === l.priority)?.label, width: 10 },
+          { header: 'Estimasi nilai', value: (l) => l.estimated_value, type: 'money' },
+          { header: 'Tanggal event', value: (l) => l.event_date, type: 'date' },
+          { header: 'Sales', value: (l) => l.app_users?.full_name },
+          { header: 'Tahap', value: (l) => stageLabel(l.stage), width: 12 },
+          { header: 'Alasan lost', value: (l) => l.lost_reason, width: 28 },
+          { header: 'Dibuat', value: (l) => l.created_at, type: 'date' },
+        ], filtered, 'Daftar Lead')} />
 
       {view === 'kanban' ? (
         <div className="grid grid-cols-5 gap-4">

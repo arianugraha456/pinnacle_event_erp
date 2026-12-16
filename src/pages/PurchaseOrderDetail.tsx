@@ -4,7 +4,7 @@ import { PackageCheck, Send, Wallet } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { canProduce, isOwner, useAuth } from '../lib/auth'
 import { Badge, ErrorBox, Field, Modal, PageHeader } from '../components/ui'
-import { DocHeader } from '../components/DocHeader'
+import { PrintDoc, PrintItems, PrintNote, PrintSignatures, PrintSummary, useCompany } from '../components/PrintDoc'
 import { angka, errMsg, PO_KIND, PO_STATUS, PRODUCT_TYPE, rupiah, tanggal } from '../lib/format'
 import type { PoItem, Product, PurchaseOrder } from '../lib/types'
 import { PO_SELECT } from './PurchaseOrders'
@@ -15,6 +15,7 @@ export default function PurchaseOrderDetail() {
   const { id } = useParams()
   const { user } = useAuth()
   const owner = isOwner(user)
+  const company = useCompany()
   const [po, setPo] = useState<PurchaseOrder | null>(null)
   const [original, setOriginal] = useState<PoItem[]>([])
   const [items, setItems] = useState<PoItem[]>([])
@@ -120,7 +121,6 @@ export default function PurchaseOrderDetail() {
         : 'Saat barang datang, klik Barang Diterima. Stok bertambah, harga pokok dihitung ulang (rata-rata bergerak), dan nilai PO masuk sebagai persediaan dan utang supplier.'}</div>}
 
       <div className="card print-area p-8">
-        <div className="hidden print:block"><DocHeader title="Purchase Order" number={po.po_number} /></div>
         <div className="mb-6 grid gap-6 md:grid-cols-4">
           <div><div className="label">Supplier</div><div className="text-sm font-medium">{po.contacts?.organization_name || po.contacts?.name}</div></div>
           <div><div className="label">Sales Order</div><div className="text-sm">{po.sales_order_id ? <Link className="text-brand" to={`/sales-order/${po.sales_order_id}`}>{po.sales_orders?.so_number}</Link> : 'Stok umum'}</div></div>
@@ -162,6 +162,35 @@ export default function PurchaseOrderDetail() {
           <div className="flex w-72 justify-between border-t border-slate-200 pt-2 text-base font-semibold"><span>Total</span><span>{rupiah(total)}</span></div>
         </div>
       </div>
+
+      <PrintDoc
+        title="Purchase Order"
+        number={po.po_number}
+        parties={[
+          { label: 'Kepada supplier', name: po.contacts?.organization_name || po.contacts?.name, lines: [po.contacts?.organization_name ? `u.p. ${po.contacts.name}` : null, po.contacts?.address, [po.contacts?.phone, po.contacts?.email].filter(Boolean).join(' · ')] },
+          { label: 'Kirim ke', name: company?.name, lines: [company?.address, company?.phone] },
+        ]}
+        meta={[
+          ['Tanggal', tanggal(po.ordered_at ?? po.created_at)],
+          ['Dibutuhkan', tanggal(po.expected_date)],
+          ['Jenis', po.kind === 'project' ? 'Maklun proyek' : 'Stok'],
+          ...(po.sales_orders?.so_number ? [['Untuk pesanan', po.sales_orders.so_number] as [string, string]] : []),
+        ]}
+      >
+        <PrintItems rows={items.map((it) => { const p = product(it.product_id); return { desc: p?.name ?? '-', sub: p?.sku, qty: Number(it.qty), unit: p?.uom, price: Number(it.unit_cost), total: Number(it.qty) * Number(it.unit_cost) } })} />
+        <PrintSummary
+          rows={[]}
+          grand={['Total', total]}
+          notes={<>
+            <PrintNote title="Catatan" text={po.notes} />
+            <PrintNote title="Ketentuan" text={company?.po_terms} />
+          </>}
+        />
+        <PrintSignatures blocks={[
+          { label: 'Dipesan oleh,', name: company?.signer_name, title: company?.signer_title ? `${company.signer_title} · ${company.name}` : company?.name },
+          { label: 'Diterima supplier,', name: null, title: po.contacts?.organization_name || po.contacts?.name },
+        ]} />
+      </PrintDoc>
 
       <Modal title="Catat pembayaran ke supplier" open={paying} onClose={() => setPaying(false)}>
         <p className="mb-4 text-sm text-slate-500">Melunasi {po.po_number} sebesar {rupiah(po.total)}. Utang usaha berkurang dan saldo kas/bank berkurang.</p>

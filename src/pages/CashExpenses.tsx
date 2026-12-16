@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { Landmark, Plus, Trash2 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
-import { Empty, ErrorBox, Field, Modal, PageHeader } from '../components/ui'
+import { Empty, ErrorBox, Field, ListToolbar, matches, Modal, PageHeader } from '../components/ui'
+import { downloadExcel } from '../lib/excel'
 import { OwnerOnly } from '../components/Owner'
 import { balances, iso, type Balance } from '../lib/finance'
 import { errMsg, rupiah, tanggal } from '../lib/format'
@@ -22,12 +23,13 @@ export default function CashExpenses() {
   const [addExp, setAddExp] = useState(false)
   const [exp, setExp] = useState({ expense_date: iso(new Date()), description: '', coa_id: '', bank_account_id: '', amount: '' })
   const [error, setError] = useState<string | null>(null)
+  const [q, setQ] = useState('')
 
   const load = useCallback(async () => {
     const [{ data: b }, { data: c }, { data: e }, bl] = await Promise.all([
       supabase.from('bank_accounts').select('*').order('created_at'),
       supabase.from('chart_of_accounts').select('*').order('code'),
-      supabase.from('expenses').select('*').order('expense_date', { ascending: false }).limit(100),
+      supabase.from('expenses').select('*').order('expense_date', { ascending: false }).limit(2000),
       balances(null, null),
     ])
     setBanks((b as Bank[]) ?? [])
@@ -83,6 +85,8 @@ export default function CashExpenses() {
     load()
   }
 
+  const shownExp = expenses.filter((e) => matches(q, e.description, coaName(e.coa_id), bankName(e.bank_account_id)))
+
   return (
     <OwnerOnly>
       <PageHeader title="Kas, Bank & Biaya" subtitle="Saldo rekening dari jurnal; biaya operasional otomatis masuk Laba Rugi"
@@ -113,12 +117,20 @@ export default function CashExpenses() {
         )}
       </div>
 
+      <h2 className="mb-3 text-[15px] font-semibold">Biaya operasional</h2>
+      <ListToolbar q={q} onQ={setQ} placeholder="Cari keterangan, akun beban, rekening…" shown={shownExp.length} total={expenses.length}
+        onExport={() => downloadExcel('biaya-operasional', 'Biaya', [
+          { header: 'Tanggal', value: (e) => e.expense_date, type: 'date' },
+          { header: 'Keterangan', value: (e) => e.description, width: 40 },
+          { header: 'Akun beban', value: (e) => coaName(e.coa_id), width: 30 },
+          { header: 'Dibayar dari', value: (e) => bankName(e.bank_account_id), width: 20 },
+          { header: 'Jumlah', value: (e) => e.amount, type: 'money' },
+        ], shownExp, 'Biaya Operasional')} />
       <div className="card overflow-hidden">
-        <div className="border-b border-slate-100 px-6 py-4 text-[15px] font-semibold">Biaya operasional</div>
         <table className="w-full">
           <thead className="bg-slate-50"><tr><th className="th">Tanggal</th><th className="th">Keterangan</th><th className="th">Akun beban</th><th className="th">Dibayar dari</th><th className="th text-right">Jumlah</th><th className="th w-10" /></tr></thead>
           <tbody className="divide-y divide-slate-100">
-            {expenses.map((e) => (
+            {shownExp.map((e) => (
               <tr key={e.id} className="hover:bg-slate-50">
                 <td className="td">{tanggal(e.expense_date)}</td><td className="td font-semibold">{e.description}</td>
                 <td className="td">{coaName(e.coa_id)}</td><td className="td">{bankName(e.bank_account_id)}</td>

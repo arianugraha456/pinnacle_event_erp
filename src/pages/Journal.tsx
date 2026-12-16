@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Plus, Trash2 } from 'lucide-react'
+import { FileSpreadsheet, Plus, Trash2 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
-import { Badge, Empty, ErrorBox, Field, Modal, PageHeader } from '../components/ui'
+import { Badge, Empty, ErrorBox, Field, ListToolbar, matches, Modal, PageHeader } from '../components/ui'
+import { downloadExcel } from '../lib/excel'
 import { OwnerOnly } from '../components/Owner'
 import { balances, iso, type Balance } from '../lib/finance'
 import { errMsg, rupiah, tanggal } from '../lib/format'
@@ -10,7 +11,7 @@ interface Coa { id: string; code: string; name: string; type: string; is_system:
 interface Line { id: string; account_id: string; debit: number; credit: number; memo: string | null }
 interface Entry { id: string; entry_date: string; description: string; source_type: string; journal_lines: Line[] }
 
-const SOURCE: Record<string, string> = { invoice: 'Invoice', payment: 'Pembayaran', wo_material: 'Bahan WO', stock_adjustment: 'Stok', expense: 'Biaya', manual: 'Manual' }
+const SOURCE: Record<string, string> = { invoice: 'Invoice', payment: 'Pembayaran', wo_material: 'Bahan WO', stock_adjustment: 'Stok', expense: 'Biaya', manual: 'Manual', po_receipt: 'Terima PO', po_payment: 'Bayar PO', so_issue: 'Kirim barang' }
 const TYPE: Record<string, string> = { asset: 'Aset', liability: 'Kewajiban', equity: 'Ekuitas', revenue: 'Pendapatan', expense: 'Beban' }
 
 export default function Journal() {
@@ -23,10 +24,11 @@ export default function Journal() {
   const [addAcc, setAddAcc] = useState(false)
   const [acc, setAcc] = useState({ code: '', name: '', type: 'expense' })
   const [error, setError] = useState<string | null>(null)
+  const [q, setQ] = useState('')
 
   const load = useCallback(async () => {
     const [{ data: e }, { data: c }, b] = await Promise.all([
-      supabase.from('journal_entries').select('*, journal_lines(*)').order('entry_date', { ascending: false }).order('created_at', { ascending: false }).limit(200),
+      supabase.from('journal_entries').select('*, journal_lines(*)').order('entry_date', { ascending: false }).order('created_at', { ascending: false }).limit(2000),
       supabase.from('chart_of_accounts').select('*').order('code'),
       balances(null, null),
     ])
@@ -69,6 +71,8 @@ export default function Journal() {
     load()
   }
 
+  const shownEntries = entries.filter((e) => matches(q, e.description, SOURCE[e.source_type], ...e.journal_lines.map((l) => name(l.account_id))))
+
   return (
     <OwnerOnly>
       <PageHeader title="Jurnal & Akun" subtitle="Jurnal otomatis dari transaksi + jurnal manual (setoran modal, prive, aset, dll)"
@@ -84,11 +88,33 @@ export default function Journal() {
         ))}
       </div>
 
+      {tab === 'jurnal' && (
+        <ListToolbar q={q} onQ={setQ} placeholder="Cari keterangan, no. dokumen, akun…" shown={shownEntries.length} total={entries.length}
+          onExport={() => downloadExcel('jurnal-umum', 'Jurnal', [
+            { header: 'Tanggal', value: (r: { e: Entry; l: Line }) => r.e.entry_date, type: 'date' },
+            { header: 'Keterangan', value: (r) => r.e.description, width: 44 },
+            { header: 'Sumber', value: (r) => SOURCE[r.e.source_type] ?? r.e.source_type, width: 16 },
+            { header: 'Akun', value: (r) => name(r.l.account_id), width: 34 },
+            { header: 'Debit', value: (r) => Number(r.l.debit) || null, type: 'money' },
+            { header: 'Kredit', value: (r) => Number(r.l.credit) || null, type: 'money' },
+          ], shownEntries.flatMap((e) => e.journal_lines.map((l) => ({ e, l }))), 'Jurnal Umum')} />
+      )}
+      {tab === 'akun' && (
+        <div className="no-print mb-4 flex justify-end">
+          <button className="btn btn-ghost" onClick={() => downloadExcel('daftar-akun', 'COA', [
+            { header: 'Kode', value: (c: Coa) => c.code, width: 10 },
+            { header: 'Nama akun', value: (c) => c.name, width: 36 },
+            { header: 'Tipe', value: (c) => TYPE[c.type] ?? c.type, width: 14 },
+            { header: 'Saldo', value: (c) => bal.find((b) => b.account_id === c.id)?.balance ?? 0, type: 'money' },
+          ], coa, 'Daftar Akun & Saldo')}><FileSpreadsheet size={16} />Download Excel</button>
+        </div>
+      )}
+
       {tab === 'jurnal' ? (
         <div className="card overflow-hidden">
           <table className="w-full">
             <thead className="bg-slate-50"><tr><th className="th w-32">Tanggal</th><th className="th">Keterangan / Akun</th><th className="th text-right">Debit</th><th className="th text-right">Kredit</th><th className="th w-10" /></tr></thead>
-            {entries.map((e) => (
+            {shownEntries.map((e) => (
               <tbody key={e.id} className="border-t border-slate-100">
                 <tr>
                   <td className="td align-top text-slate-500">{tanggal(e.entry_date)}</td>
@@ -108,7 +134,7 @@ export default function Journal() {
               </tbody>
             ))}
           </table>
-          {entries.length === 0 && <Empty>Belum ada jurnal.</Empty>}
+          {shownEntries.length === 0 && <Empty>{entries.length ? 'Tidak ada jurnal yang cocok.' : 'Belum ada jurnal.'}</Empty>}
         </div>
       ) : (
         <div className="card overflow-hidden">

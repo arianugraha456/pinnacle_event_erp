@@ -68,8 +68,36 @@ h1, h2 { letter-spacing: -0.03em; }
 @utility th { @apply px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500; }
 @utility td { @apply px-4 py-3 text-sm; }
 
+/* ---------- print ---------- */
+@page { size: A4; margin: 14mm 15mm 18mm; }
+
+@layer components {
+.doc-label { @apply text-[7.5pt] font-semibold uppercase tracking-[0.14em] text-brand; }
+.doc-table { @apply w-full border-collapse text-[9.5pt]; }
+.doc-table thead th { @apply border-y-2 border-ink px-2 py-2 text-left text-[7.5pt] font-semibold uppercase tracking-[0.1em] text-ink; }
+.doc-table tbody td { @apply border-b border-slate-100 px-2 py-2 align-top; }
+.doc-table tbody tr:last-child td { @apply border-b-2 border-ink; }
+.doc-table tr { break-inside: avoid; }
+.doc-avoid { break-inside: avoid; }
+.doc-stamp {
+  display: inline-block; margin-top: 3mm; border: 1.5px solid var(--color-brand); color: var(--color-brand);
+  border-radius: 999px; padding: 0.6mm 4mm; font-size: 8.5pt; font-weight: 600; letter-spacing: 0.3em;
+}
+.doc-footer {
+  display: flex; justify-content: space-between; gap: 8mm;
+  border-top: 1px solid var(--color-slate-200); padding-top: 2mm; margin-top: 10mm;
+  font-size: 7.5pt; color: var(--color-slate-500);
+}
+}
+
 @media print {
+  html { font-size: 12px; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .no-print { display: none !important; }
   body { background: white; }
   .print-area { box-shadow: none !important; border: none !important; }
+  /* a page that carries a print template prints only that template */
+  main:has(.print-doc) > div > *:not(.print-doc) { display: none !important; }
+  .doc-footer { position: fixed; bottom: 0; left: 0; right: 0; margin-top: 0; background: white; }
+  .doc-page { padding-bottom: 12mm; }
 }

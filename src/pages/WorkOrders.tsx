@@ -3,7 +3,8 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { CalendarClock, Plus } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { canProduce, useAuth } from '../lib/auth'
-import { Badge, Empty, ErrorBox, Field, Modal, PageHeader } from '../components/ui'
+import { Badge, Empty, ErrorBox, Field, ListToolbar, matches, Modal, PageHeader } from '../components/ui'
+import { downloadExcel } from '../lib/excel'
 import { errMsg, tanggal, WO_STAGES, woStageLabel } from '../lib/format'
 import type { SalesOrder, WorkOrder } from '../lib/types'
 import type { Staff } from '../lib/capacity'
@@ -97,6 +98,7 @@ export default function WorkOrders() {
   const [params] = useSearchParams()
   const [rows, setRows] = useState<WorkOrder[]>([])
   const [view, setView] = useState<'kanban' | 'table'>('kanban')
+  const [q, setQ] = useState('')
   const [creating, setCreating] = useState(params.get('new') === '1')
   const [error, setError] = useState<string | null>(null)
 
@@ -107,6 +109,7 @@ export default function WorkOrders() {
   useEffect(load, [load])
 
   const customer = (w: WorkOrder) => w.sales_orders?.contacts?.organization_name || w.sales_orders?.contacts?.name
+  const shown = rows.filter((w) => matches(q, w.wo_number, w.sales_orders?.so_number, customer(w), w.sales_orders?.contacts?.name, w.production_staff?.name, woStageLabel(w.stage), w.notes))
 
   return (
     <div>
@@ -125,11 +128,24 @@ export default function WorkOrders() {
         </>}
       />
       <ErrorBox error={error} />
+      <ListToolbar q={q} onQ={setQ} placeholder="Cari no. WO, SO, customer, PIC…" shown={shown.length} total={rows.length}
+        onExport={() => downloadExcel('work-order', 'Work Order', [
+          { header: 'No. WO', value: (w) => w.wo_number, width: 20 },
+          { header: 'Customer', value: (w) => customer(w), width: 32 },
+          { header: 'SO', value: (w) => w.sales_orders?.so_number, width: 18 },
+          { header: 'PIC', value: (w) => w.production_staff?.name },
+          { header: 'Tahap', value: (w) => woStageLabel(w.stage), width: 12 },
+          { header: 'Mulai', value: (w) => w.started_at, type: 'date' },
+          { header: 'Target', value: (w) => w.target_date, type: 'date' },
+          { header: 'Selesai', value: (w) => w.finished_at, type: 'date' },
+          { header: 'Terlambat', value: (w) => (isLate(w) ? 'Ya' : ''), width: 10 },
+          { header: 'Catatan', value: (w) => w.notes, width: 30 },
+        ], shown, 'Daftar Work Order')} />
 
       {view === 'kanban' ? (
         <div className="grid grid-cols-4 gap-4">
           {WO_STAGES.map((s, idx) => {
-            const col = rows.filter((w) => w.stage === s.key)
+            const col = shown.filter((w) => w.stage === s.key)
             return (
               <div key={s.key} className="flex min-h-[60vh] flex-col rounded-2xl bg-white/60 p-3 ring-1 ring-slate-100">
                 <div className="mb-3 flex items-start justify-between px-1">
@@ -168,7 +184,7 @@ export default function WorkOrders() {
               <th className="th">Mulai</th><th className="th">Target</th><th className="th">Selesai</th><th className="th">Tahap</th>
             </tr></thead>
             <tbody className="divide-y divide-slate-100">
-              {rows.map((w) => (
+              {shown.map((w) => (
                 <tr key={w.id} className="hover:bg-slate-50">
                   <td className="td font-semibold"><Link className="text-brand" to={`/work-order/${w.id}`}>{w.wo_number}</Link></td>
                   <td className="td">{customer(w)}</td>

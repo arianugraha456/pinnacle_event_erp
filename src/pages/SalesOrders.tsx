@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
-import { Badge, Empty, PageHeader } from '../components/ui'
+import { Badge, Empty, ListToolbar, matches, PageHeader } from '../components/ui'
+import { downloadExcel } from '../lib/excel'
 import { rupiah, tanggal } from '../lib/format'
 import type { SalesOrder } from '../lib/types'
 
@@ -13,13 +14,44 @@ export const SO_STATUS: Record<string, { label: string; cls: string }> = {
 
 export default function SalesOrders() {
   const [rows, setRows] = useState<SalesOrder[]>([])
+  const [q, setQ] = useState('')
+  const [filter, setFilter] = useState('')
   useEffect(() => {
     supabase.from('sales_orders').select('*, contacts(name, organization_name)').order('created_at', { ascending: false })
       .then(({ data }) => setRows((data as SalesOrder[]) ?? []))
   }, [])
+  const shown = useMemo(() => rows.filter((r) => {
+    if (filter === 'dp' && (r.dp_reconciled || r.status === 'cancelled')) return false
+    if (filter === 'proses' && (!r.dp_reconciled || r.delivered_at || r.status === 'cancelled')) return false
+    if (filter === 'kirim' && !r.delivered_at) return false
+    if (filter === 'batal' && r.status !== 'cancelled') return false
+    return matches(q, r.so_number, r.contacts?.organization_name, r.contacts?.name)
+  }), [rows, q, filter])
+
   return (
     <div>
       <PageHeader title="Sales Order" subtitle="SO dibuat dari quotation yang diterima. Invoice DP terbit otomatis." />
+      <ListToolbar q={q} onQ={setQ} placeholder="Cari no. SO, customer, kontak…" shown={shown.length} total={rows.length}
+        onExport={() => downloadExcel('sales-order', 'Sales Order', [
+          { header: 'No. SO', value: (r) => r.so_number },
+          { header: 'Customer', value: (r) => r.contacts?.organization_name || r.contacts?.name, width: 32 },
+          { header: 'Kontak', value: (r) => r.contacts?.name },
+          { header: 'Tanggal', value: (r) => r.created_at, type: 'date' },
+          { header: 'Tanggal event', value: (r) => r.event_date, type: 'date' },
+          { header: 'Total', value: (r) => r.total, type: 'money' },
+          { header: 'DP', value: (r) => (r.dp_reconciled ? 'Lunas' : 'Menunggu') },
+          { header: 'Pengiriman', value: (r) => (r.delivered_at ? 'Terkirim' : 'Belum') },
+          { header: 'Tanggal kirim', value: (r) => r.delivered_at, type: 'date' },
+          { header: 'Status', value: (r) => SO_STATUS[r.status].label },
+        ], shown, 'Daftar Sales Order')}>
+        <select className="input w-auto" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filter status">
+          <option value="">Semua status</option>
+          <option value="dp">Menunggu DP</option>
+          <option value="proses">DP lunas · belum dikirim</option>
+          <option value="kirim">Sudah dikirim</option>
+          <option value="batal">Batal</option>
+        </select>
+      </ListToolbar>
       <div className="card overflow-hidden">
         <table className="w-full">
           <thead className="bg-slate-50"><tr>
@@ -27,7 +59,7 @@ export default function SalesOrders() {
             <th className="th text-right">Total</th><th className="th">DP</th><th className="th">Status</th>
           </tr></thead>
           <tbody className="divide-y divide-slate-100">
-            {rows.map((r) => (
+            {shown.map((r) => (
               <tr key={r.id} className="hover:bg-slate-50">
                 <td className="td font-medium"><Link className="text-brand" to={`/sales-order/${r.id}`}>{r.so_number}</Link></td>
                 <td className="td">{r.contacts?.organization_name || r.contacts?.name}</td>
@@ -41,6 +73,7 @@ export default function SalesOrders() {
           </tbody>
         </table>
         {rows.length === 0 && <Empty>Belum ada Sales Order. Terima quotation untuk membuat SO.</Empty>}
+        {rows.length > 0 && shown.length === 0 && <Empty>Tidak ada SO yang cocok dengan pencarian.</Empty>}
       </div>
     </div>
   )

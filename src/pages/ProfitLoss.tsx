@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
-import { Printer } from 'lucide-react'
+import { FileSpreadsheet, Printer } from 'lucide-react'
 import { PageHeader, ErrorBox } from '../components/ui'
 import { OwnerOnly } from '../components/Owner'
 import { DocHeader } from '../components/DocHeader'
+import { downloadExcel } from '../lib/excel'
 import { balances, monthlyProfit, PERIODS, periodRange, type Balance, type MonthRow } from '../lib/finance'
 import { angka, errMsg, rupiah, tanggal } from '../lib/format'
 
@@ -65,7 +66,26 @@ export default function ProfitLoss() {
   return (
     <OwnerOnly>
       <PageHeader title="Laba Rugi" subtitle="Profit & Loss dari jurnal otomatis (invoice, HPP bahan, biaya)"
-        actions={<button className="btn btn-ghost" onClick={() => window.print()}><Printer size={16} />Cetak / PDF</button>} />
+        actions={<>
+          <button className="btn btn-ghost" onClick={() => {
+            type R = { label: string; value: number | null; strong?: boolean }
+            const L: R[] = [
+              { label: 'PENDAPATAN', value: null, strong: true }, ...revenue.map((r) => ({ label: `   ${r.code} ${r.name}`, value: r.balance })), { label: 'Total pendapatan', value: totalRev, strong: true },
+              { label: '', value: null },
+              { label: 'HARGA POKOK PENJUALAN', value: null, strong: true }, ...cogs.map((r) => ({ label: `   ${r.code} ${r.name}`, value: r.balance })), { label: 'Total HPP', value: totalCogs, strong: true },
+              { label: 'LABA KOTOR', value: gross, strong: true },
+              { label: '', value: null },
+              { label: 'BEBAN OPERASIONAL', value: null, strong: true }, ...opex.map((r) => ({ label: `   ${r.code} ${r.name}`, value: r.balance })), { label: 'Total beban operasional', value: totalOpex, strong: true },
+              { label: '', value: null },
+              { label: 'LABA (RUGI) BERSIH', value: net, strong: true },
+            ]
+            return downloadExcel('laba-rugi', 'Laba Rugi', [
+              { header: 'Keterangan', value: (r: R) => r.label, width: 46 },
+              { header: 'Jumlah (Rp)', value: (r) => r.value, type: 'money', width: 18 },
+            ], L, `Laporan Laba Rugi · ${tanggal(from)} – ${tanggal(to)}`, { totals: false, bold: (r) => !!r.strong })
+          }}><FileSpreadsheet size={16} />Download Excel</button>
+          <button className="btn btn-ghost" onClick={() => window.print()}><Printer size={16} />Cetak / PDF</button>
+        </>} />
       <ErrorBox error={error} />
       <div className="no-print mb-6 flex flex-wrap items-center gap-2">
         {PERIODS.map((p) => (

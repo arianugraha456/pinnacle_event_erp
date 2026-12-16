@@ -1,4 +1,5 @@
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { FileSpreadsheet, Search } from 'lucide-react'
 
 export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: ReactNode }) {
   return (
@@ -62,6 +63,38 @@ export function Stat({ label, value, accent }: { label: string; value: ReactNode
     <div className={`card p-5 ${accent ? 'brand-gradient border-transparent text-white' : ''}`}>
       <div className={`text-xs font-medium ${accent ? 'text-white/70' : 'text-slate-500'}`}>{label}</div>
       <div className="mt-2 text-2xl font-semibold">{value}</div>
+    </div>
+  )
+}
+
+// Search: every word typed must appear somewhere in the given fields (case-insensitive).
+export function matches(q: string, ...fields: unknown[]) {
+  const words = q.toLowerCase().trim().split(/\s+/).filter(Boolean)
+  if (!words.length) return true
+  const hay = fields.map((f) => (f ?? '').toString().toLowerCase()).join(' ')
+  return words.every((w) => hay.includes(w))
+}
+
+// Search box + optional filters + result count + Excel download, above a list.
+export function ListToolbar({ q, onQ, placeholder, shown, total, onExport, children }: {
+  q: string; onQ: (v: string) => void; placeholder: string; shown: number; total: number
+  onExport?: () => Promise<void> | void; children?: ReactNode
+}) {
+  const [busy, setBusy] = useState(false)
+  return (
+    <div className="no-print mb-4 flex flex-wrap items-center gap-3">
+      <div className="relative w-full max-w-sm">
+        <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+        <input className="input pl-9 pr-8" type="search" placeholder={placeholder} value={q} onChange={(e) => onQ(e.target.value)} aria-label="Cari" />
+        {q && <button className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-ink" onClick={() => onQ('')} aria-label="Hapus pencarian">✕</button>}
+      </div>
+      {children}
+      <span className="text-xs text-slate-500">{shown === total ? `${total} data` : `${shown} dari ${total} data`}</span>
+      {onExport && (
+        <button className="btn btn-ghost ml-auto" disabled={busy || shown === 0} onClick={async () => { setBusy(true); try { await onExport() } finally { setBusy(false) } }}>
+          <FileSpreadsheet size={16} />{busy ? 'Menyiapkan…' : 'Download Excel'}
+        </button>
+      )}
     </div>
   )
 }

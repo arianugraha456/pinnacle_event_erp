@@ -21,6 +21,7 @@ import Journal from './pages/Journal'
 import PurchaseOrders from './pages/PurchaseOrders'
 import PurchaseOrderDetail from './pages/PurchaseOrderDetail'
 import Capacity from './pages/Capacity'
+import Settings from './pages/Settings'
 
 function Protected() {
   const { session, user, loading, signOut } = useAuth()
@@ -68,6 +69,7 @@ export default function App() {
             <Route path="keuangan/neraca" element={<BalanceSheet />} />
             <Route path="keuangan/kas" element={<CashExpenses />} />
             <Route path="keuangan/jurnal" element={<Journal />} />
+            <Route path="pengaturan" element={<Settings />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

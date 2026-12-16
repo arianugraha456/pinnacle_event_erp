@@ -7,6 +7,8 @@ import { Badge, ErrorBox, Field, PageHeader } from '../components/ui'
 import { ItemsEditor, saveItems } from '../components/ItemsEditor'
 import { errMsg, INVOICE_STATUS, PO_STATUS, rupiah, tanggal, woStageLabel } from '../lib/format'
 import { SO_STATUS } from './SalesOrders'
+import { PrintDoc, PrintItems, PrintNote, PrintSignatures, PrintSummary, useCompany } from '../components/PrintDoc'
+import { Printer, Truck } from 'lucide-react'
 import type { Contact, Invoice, Item, Product, PurchaseOrder, SalesOrder, WorkOrder } from '../lib/types'
 import { CreatePurchaseOrder } from './PurchaseOrders'
 
@@ -30,6 +32,8 @@ export default function SalesOrderDetail() {
   const [creatingWo, setCreatingWo] = useState(false)
   const [creatingPo, setCreatingPo] = useState(false)
   const [pos, setPos] = useState<PurchaseOrder[]>([])
+  const company = useCompany()
+  const [printKind, setPrintKind] = useState<'so' | 'sj'>('so')
   const [hpp, setHpp] = useState<{ material_cost: number; maklun_cost: number; goods_cost: number; total_hpp: number; po_open: number } | null>(null)
 
   const load = useCallback(async () => {
@@ -116,6 +120,10 @@ export default function SalesOrderDetail() {
     load()
   }
 
+  const doPrint = (k: 'so' | 'sj') => { setPrintKind(k); setTimeout(() => window.print(), 80) }
+  const customer = { name: contact?.organization_name || contact?.name, lines: [contact?.organization_name ? `u.p. ${contact.name}` : null, contact?.address, [contact?.phone, contact?.email].filter(Boolean).join(' · ')] }
+  const signer = { name: company?.signer_name, title: company?.signer_title ? `${company.signer_title} · ${company.name}` : company?.name }
+
   return (
     <div>
       <PageHeader
@@ -126,6 +134,8 @@ export default function SalesOrderDetail() {
           {so.delivered_at ? <Badge cls="bg-ink text-lime self-center">Terkirim {tanggal(so.delivered_at)}</Badge>
             : so.dp_reconciled ? <Badge cls="bg-lime text-ink self-center">DP Lunas · siap produksi</Badge>
             : <Badge cls="bg-slate-100 text-ink self-center">Menunggu pembayaran DP</Badge>}
+          <button className="btn btn-ghost" onClick={() => doPrint('so')}><Printer size={16} />Cetak SO</button>
+          {so.dp_reconciled && <button className="btn btn-ghost" onClick={() => doPrint('sj')}><Truck size={16} />Surat Jalan</button>}
           {editable && <button className="btn btn-primary" disabled={busy} onClick={save}>{saved ? 'Tersimpan ✓' : 'Simpan'}</button>}
           {editable && !so.dp_reconciled && <button className="btn btn-danger" onClick={cancel}>Batalkan SO</button>}
         </>}
@@ -212,6 +222,52 @@ export default function SalesOrderDetail() {
           )}
         </div>
       </div>
+      {printKind === 'so' ? (
+        <PrintDoc
+          title="Sales Order"
+          number={so.so_number}
+          parties={[{ label: 'Pemesan', ...customer }]}
+          meta={[
+            ['Tanggal', tanggal(so.created_at)],
+            ['Tanggal event', tanggal(so.event_date)],
+            ...(quotationNo ? [['Dari penawaran', quotationNo] as [string, string]] : []),
+            ['Status DP', so.dp_reconciled ? 'Lunas' : 'Menunggu'],
+          ]}
+        >
+          <PrintItems rows={items.map((it) => ({ desc: it.description, qty: Number(it.qty), price: Number(it.unit_price), total: Number(it.qty) * Number(it.unit_price) }))} />
+          <PrintSummary
+            rows={[['Subtotal', subtotal], ...(discount > 0 ? [['Diskon', -discount] as [string, number]] : [])]}
+            grand={['Total', Number(so.total)]}
+            notes={<>
+              <PrintNote title="Termin pembayaran" text={invoices.map((i) => `${i.invoice_type === 'dp' ? 'DP' : 'Pelunasan'} ${rupiah(i.amount)} · ${i.invoice_number} · ${INVOICE_STATUS[i.status].label}`).join('\n')} />
+              {so.drive_link && <PrintNote title="File desain" text={so.drive_link} />}
+            </>}
+          />
+          <PrintSignatures blocks={[{ label: 'Hormat kami,', ...signer }, { label: 'Pemesan,', name: contact?.name, title: contact?.organization_name }]} />
+        </PrintDoc>
+      ) : (
+        <PrintDoc
+          title="Surat Jalan"
+          number={so.so_number.replace(/^SO/, 'SJ')}
+          footnote="Barang telah diterima dalam keadaan baik dan jumlah sesuai."
+          parties={[{ label: 'Dikirim kepada', ...customer }, { label: 'Dari', name: company?.name, lines: [company?.address, company?.phone] }]}
+          meta={[
+            ['Tanggal kirim', tanggal(so.delivered_at ?? new Date().toISOString())],
+            ['Sales Order', so.so_number],
+            ['Tanggal event', tanggal(so.event_date)],
+            ['Jumlah koli', '…………'],
+          ]}
+        >
+          <PrintItems prices={false} rows={items.map((it) => ({ desc: it.description, qty: Number(it.qty), unit: 'pcs' }))}
+            extra={{ label: 'Diterima ✓', render: () => <span className="inline-block h-[4.5mm] w-[4.5mm] rounded-sm border border-ink align-middle" /> }} />
+          <div className="mt-6"><PrintNote title="Catatan" text="Mohon periksa jumlah dan kondisi barang saat diterima. Keluhan paling lambat 2×24 jam setelah barang diterima." /></div>
+          <PrintSignatures blocks={[
+            { label: 'Pengirim,', name: null, title: company?.name },
+            { label: 'Kurir / ekspedisi,', name: null, title: 'Nama & no. resi' },
+            { label: 'Penerima,', name: null, title: contact?.organization_name || contact?.name },
+          ]} />
+        </PrintDoc>
+      )}
       <CreateWorkOrder open={creatingWo} onClose={() => setCreatingWo(false)} presetSo={so} />
       <CreatePurchaseOrder open={creatingPo} onClose={() => setCreatingPo(false)} presetSo={so} />
     </div>

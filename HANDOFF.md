@@ -46,6 +46,7 @@ supabase/
   7. `20261216210000_project_po_hpp.sql`: project PO cost becomes the HPP of its SO. It adds COA 1-1410, rewrites `po_after` and `deliver_sales_order`, and adds `maklun_cost`/`po_open` to `v_sales_order_hpp`.
   8. `20261216220000_production_capacity.sql`: `production_staff` table (daily capacity in pcs per day), `work_orders.staff_id`, and `app_settings.work_days_per_week` = 6.
   9. `20261216230000_maklun_direct_hpp.sql`: client rule. A maklun (project) PO is **not** part of the BOM or WO material and is not held as inventory. When it is received, its cost goes straight to the HPP of its SO (Dr 5-2000 / Cr 2-1100). The old 1-1410 journals were re-posted. 1-1410 stays in the COA but is unused.
+  10. `20261216240000_company_profile.sql`: `company_profile` (single row). It holds the letterhead (name, address, phone, email, NPWP), the payment accounts printed on invoices, the terms for quotations, invoices and POs, and the signer. Everyone can read it; only the owner can edit it, on the **Pengaturan Dokumen** page (`/pengaturan`).
 - Postgres functions live in schema `private`, run as security definer with search_path `''`. Public RPCs are security invoker.
 
 ## Roles (enforced in the database by RLS and triggers, not only in the UI)
@@ -95,6 +96,8 @@ Users who are not in `app_users` see nothing.
     - Workload = remaining pcs of unfinished WOs (persiapan 100%, produksi 60%, finishing 20% of qty), plus DP-paid SOs that have no WO yet. It is spread evenly over the workdays from today to the target date (WO) or event date (SO).
     - Status: >100% Overload, >80% Hampir penuh, otherwise Aman. The page shows daily and weekly load, load per staff member, and a job queue with PIC assignment.
 11. **Dashboard.** It shows KPIs, a finance panel (owner), a "Perlu tindakan" list, sales by month (lanyard vs maklun), project profitability (material + maklun, with margin flags), top customers, production and capacity status, a lead funnel, and invoices to collect.
+12. **Search & Excel.** Every list page has a search box and a "Download Excel" button (`ListToolbar` and `matches` in `components/ui.tsx`, `lib/excel.ts`). The download uses the `write-excel-file` library, loaded only on click. Pages covered: Lead, Kontak, Quotation, SO, Invoice, WO, PO, Produk, Jurnal, Biaya. Laba Rugi and Neraca also export as statements. The file contains what is currently filtered, with real dates and numbers and a TOTAL row.
+13. **Printing.** All printed documents use one A4 template (`components/PrintDoc.tsx`): Penawaran, Invoice (with a LUNAS stamp when paid), Purchase Order, SPK Produksi (QC checkboxes and a stage checklist), Sales Order and Surat Jalan (from the SO page). While a template is on the page, `index.css` prints only that template. Laba Rugi and Neraca use the same letterhead (`DocHeader`).
 
 ## Railway
 - Project "pinnacle-event-erp", service `erp-web` (id 428ac78a-91a8-41c0-a0b6-ee06aca7af90), env production. It deploys from branch `claude/project-thread-64h63v`.

@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
-import { CheckCircle2, Printer } from 'lucide-react'
+import { CheckCircle2, FileSpreadsheet, Printer } from 'lucide-react'
 import { ErrorBox, PageHeader } from '../components/ui'
 import { OwnerOnly } from '../components/Owner'
 import { DocHeader } from '../components/DocHeader'
+import { downloadExcel } from '../lib/excel'
 import { balances, iso, type Balance } from '../lib/finance'
 import { errMsg, rupiah, tanggal } from '../lib/format'
 
@@ -49,6 +50,24 @@ export default function BalanceSheet() {
       <PageHeader title="Neraca" subtitle="Posisi keuangan (aset, kewajiban, ekuitas) per tanggal"
         actions={<>
           <input type="date" className="input w-44" value={asOf} onChange={(e) => setAsOf(e.target.value)} />
+          <button className="btn btn-ghost" onClick={() => {
+            type R = { label: string; value: number | null; strong?: boolean }
+            const L: R[] = [
+              { label: 'ASET', value: null, strong: true },
+              { label: 'Aset lancar', value: null, strong: true }, ...current.map((r) => ({ label: `   ${r.code} ${r.name}`, value: r.balance })), { label: 'Total aset lancar', value: sum(current), strong: true },
+              ...(fixed.length ? [{ label: 'Aset tetap', value: null, strong: true }, ...fixed.map((r) => ({ label: `   ${r.code} ${r.name}`, value: r.balance })), { label: 'Total aset tetap', value: sum(fixed), strong: true }] : []),
+              { label: 'TOTAL ASET', value: totalAssets, strong: true },
+              { label: '', value: null },
+              { label: 'KEWAJIBAN', value: null, strong: true }, ...liabilities.map((r) => ({ label: `   ${r.code} ${r.name}`, value: r.balance })), { label: 'Total kewajiban', value: totalLiab, strong: true },
+              { label: 'EKUITAS', value: null, strong: true }, ...equity.map((r) => ({ label: `   ${r.code} ${r.name}`, value: r.balance })),
+              { label: '   Laba ditahan (tahun lalu)', value: retained }, { label: '   Laba tahun berjalan', value: currentYear }, { label: 'Total ekuitas', value: totalEquity, strong: true },
+              { label: 'TOTAL KEWAJIBAN & EKUITAS', value: totalLiab + totalEquity, strong: true },
+            ]
+            return downloadExcel('neraca', 'Neraca', [
+              { header: 'Keterangan', value: (r: R) => r.label, width: 46 },
+              { header: 'Jumlah (Rp)', value: (r) => r.value, type: 'money', width: 18 },
+            ], L, `Neraca per ${tanggal(asOf)}`, { totals: false, bold: (r) => !!r.strong })
+          }}><FileSpreadsheet size={16} />Excel</button>
           <button className="btn btn-ghost" onClick={() => window.print()}><Printer size={16} />Cetak / PDF</button>
         </>} />
       <ErrorBox error={error} />

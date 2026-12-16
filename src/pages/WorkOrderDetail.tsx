@@ -4,7 +4,7 @@ import { ArrowLeft, ArrowRight, Check, ExternalLink, Printer, Trash2 } from 'luc
 import { supabase } from '../lib/supabase'
 import { canProduce, useAuth } from '../lib/auth'
 import { Badge, Empty, ErrorBox, Field, PageHeader } from '../components/ui'
-import { DocHeader } from '../components/DocHeader'
+import { PrintDoc, PrintItems, PrintNote, PrintSignatures } from '../components/PrintDoc'
 import { angka, errMsg, rupiah, tanggal, WO_STAGES, woStageLabel } from '../lib/format'
 import { isLate, STAGE_CLS } from './WorkOrders'
 import type { Staff } from '../lib/capacity'
@@ -142,7 +142,6 @@ export default function WorkOrderDetail() {
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
           <div className="card print-area p-6">
-            <div className="hidden print:block"><DocHeader title="Surat Perintah Kerja" number={wo.wo_number} /></div>
             <h2 className="mb-4 font-semibold">Yang harus diproduksi</h2>
             <table className="w-full">
               <thead className="bg-slate-50"><tr><th className="th">Deskripsi</th><th className="th text-right">Qty</th></tr></thead>
@@ -247,6 +246,60 @@ export default function WorkOrderDetail() {
           </div>
         </div>
       </div>
+
+      <PrintDoc
+        title="SPK Produksi"
+        number={wo.wo_number}
+        footnote="Surat Perintah Kerja · simpan bersama barang sampai QC selesai."
+        parties={[{ label: 'Pesanan', name: contact?.organization_name || contact?.name, lines: [`Sales Order ${so.so_number}`, wo.drive_link ? `Desain: ${wo.drive_link}` : 'Desain: belum ada link'] }]}
+        meta={[
+          ['Tanggal SPK', tanggal(wo.created_at)],
+          ['Target selesai', tanggal(wo.target_date)],
+          ['Tanggal event', tanggal(so.event_date)],
+          ['PIC produksi', staff.find((x) => x.id === wo.staff_id)?.name ?? '-'],
+          ['Tahap saat ini', woStageLabel(wo.stage)],
+        ]}
+      >
+        <div className="doc-label mb-2">Yang harus diproduksi</div>
+        <PrintItems prices={false} rows={items.map((it) => ({ desc: it.description, qty: Number(it.qty), unit: 'pcs' }))}
+          extra={{ label: 'QC ✓', render: () => <span className="inline-block h-[4.5mm] w-[4.5mm] rounded-sm border border-ink align-middle" /> }} />
+
+        {usage.length > 0 && (
+          <div className="doc-avoid mt-6">
+            <div className="doc-label mb-2">Bahan baku yang dipakai</div>
+            <PrintItems prices={false} qtyLabel="Dipakai" rows={usage.map((u) => ({ desc: u.products?.name ?? '-', sub: u.products?.sku, qty: Number(u.qty_used), unit: u.products?.uom }))} />
+          </div>
+        )}
+
+        <div className="doc-avoid mt-6">
+          <div className="doc-label mb-2">Checklist tahapan</div>
+          <table className="doc-table">
+            <thead><tr><th className="w-[9mm]">✓</th><th>Tahap</th><th>Yang dikerjakan</th><th className="w-[30mm]">Tanggal</th><th className="w-[34mm]">Paraf</th></tr></thead>
+            <tbody>
+              {WO_STAGES.map((st, i) => {
+                const log = enteredAt(st.key)
+                const done = i <= idx
+                return (
+                  <tr key={st.key}>
+                    <td><span className={`inline-block h-[4.5mm] w-[4.5mm] rounded-sm border border-ink text-center text-[8pt] leading-[4.5mm] ${done ? 'bg-ink text-white' : ''}`}>{done ? '✓' : ''}</span></td>
+                    <td className="font-semibold">{st.label}</td>
+                    <td className="text-slate-600">{st.hint}</td>
+                    <td>{log ? tanggal(log.changed_at) : ''}</td>
+                    <td />
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="mt-6"><PrintNote title="Catatan produksi" text={wo.notes} /></div>
+        <PrintSignatures blocks={[
+          { label: 'Dibuat oleh,', name: null, title: 'Admin / Owner' },
+          { label: 'Dikerjakan oleh,', name: staff.find((x) => x.id === wo.staff_id)?.name ?? null, title: 'PIC produksi' },
+          { label: 'Diperiksa (QC),', name: null, title: 'Quality control' },
+        ]} />
+      </PrintDoc>
     </div>
   )
 }

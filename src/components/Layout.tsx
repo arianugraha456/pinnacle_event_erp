@@ -2,7 +2,7 @@ import { NavLink, Outlet } from 'react-router-dom'
 import { isOwner, useAuth } from '../lib/auth'
 import { ROLE_LABEL } from '../lib/format'
 import { Logo } from './Logo'
-import { BookOpen, Boxes, Gauge, ClipboardList, Factory, FileText, LayoutDashboard, LogOut, Receipt, ShoppingCart, Scale, Target, TrendingUp, Users, Wallet } from 'lucide-react'
+import { BookOpen, Boxes, Gauge, ClipboardList, Factory, FileText, LayoutDashboard, LogOut, Receipt, ShoppingCart, Scale, Settings, Target, TrendingUp, Users, Wallet } from 'lucide-react'
 
 const NAV = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
@@ -23,6 +23,7 @@ const NAV = [
   { to: '/keuangan/neraca', label: 'Neraca', icon: Scale, owner: true },
   { to: '/keuangan/kas', label: 'Kas, Bank & Biaya', icon: Wallet, owner: true },
   { to: '/keuangan/jurnal', label: 'Jurnal & Akun', icon: BookOpen, owner: true },
+  { to: '/pengaturan', label: 'Pengaturan Dokumen', icon: Settings, owner: true },
 ] as const
 
 export default function Layout() {

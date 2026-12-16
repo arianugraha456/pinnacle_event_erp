@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { canSell, useAuth } from '../lib/auth'
-import { Badge, Empty, ErrorBox, Field, Modal, PageHeader } from '../components/ui'
+import { Badge, Empty, ErrorBox, Field, ListToolbar, matches, Modal, PageHeader } from '../components/ui'
+import { downloadExcel } from '../lib/excel'
 import { errMsg, QUOTATION_STATUS, rupiah, tanggal } from '../lib/format'
 import type { Contact, Quotation } from '../lib/types'
 
@@ -11,6 +12,7 @@ export default function Quotations() {
   const nav = useNavigate()
   const [rows, setRows] = useState<Quotation[]>([])
   const [status, setStatus] = useState('')
+  const [q, setQ] = useState('')
   const [creating, setCreating] = useState(false)
   const [contacts, setContacts] = useState<Contact[]>([])
   const [contactId, setContactId] = useState('')
@@ -38,6 +40,8 @@ export default function Quotations() {
     nav(`/quotation/${data.id}`)
   }
 
+  const shown = rows.filter((r) => matches(q, r.quotation_number, r.contacts?.organization_name, r.contacts?.name, r.notes))
+
   return (
     <div>
       <PageHeader
@@ -45,6 +49,19 @@ export default function Quotations() {
         subtitle="Penawaran harga ke customer. Bisa direvisi selama negosiasi."
         actions={canSell(user) && <button className="btn btn-primary" onClick={openCreate}>+ Quotation Baru</button>}
       />
+      <ListToolbar q={q} onQ={setQ} placeholder="Cari no. quotation, customer…" shown={shown.length} total={rows.length}
+        onExport={() => downloadExcel('quotation', 'Quotation', [
+          { header: 'No. Quotation', value: (r) => r.quotation_number, width: 22 },
+          { header: 'Revisi', value: (r) => r.revision, type: 'number' },
+          { header: 'Customer', value: (r) => r.contacts?.organization_name || r.contacts?.name, width: 32 },
+          { header: 'Kontak', value: (r) => r.contacts?.name },
+          { header: 'Tanggal', value: (r) => r.created_at, type: 'date' },
+          { header: 'Berlaku s/d', value: (r) => r.valid_until, type: 'date' },
+          { header: 'Subtotal', value: (r) => r.subtotal, type: 'money' },
+          { header: 'Diskon', value: (r) => r.discount, type: 'money' },
+          { header: 'Total', value: (r) => r.total, type: 'money' },
+          { header: 'Status', value: (r) => QUOTATION_STATUS[r.status].label },
+        ], shown, 'Daftar Quotation')} />
       <div className="card overflow-hidden">
         <div className="flex gap-2 border-b border-slate-100 p-4">
           {['', 'draft', 'sent', 'accepted', 'rejected'].map((s) => (
@@ -60,7 +77,7 @@ export default function Quotations() {
             <th className="th">Berlaku s/d</th><th className="th text-right">Total</th><th className="th">Status</th>
           </tr></thead>
           <tbody className="divide-y divide-slate-100">
-            {rows.map((r) => (
+            {shown.map((r) => (
               <tr key={r.id} className="hover:bg-slate-50">
                 <td className="td font-medium"><Link className="text-brand" to={`/quotation/${r.id}`}>{r.quotation_number}</Link>
                   {r.revision > 0 && <span className="ml-2 text-xs text-slate-400">rev.{r.revision}</span>}</td>
@@ -73,6 +90,7 @@ export default function Quotations() {
             ))}
           </tbody>
         </table>
+        {rows.length > 0 && shown.length === 0 && <Empty>Tidak ada quotation yang cocok.</Empty>}
         {rows.length === 0 && <Empty>Belum ada quotation. Buat dari halaman Lead atau tombol di atas.</Empty>}
       </div>
       <Modal title="Quotation Baru" open={creating} onClose={() => setCreating(false)}>

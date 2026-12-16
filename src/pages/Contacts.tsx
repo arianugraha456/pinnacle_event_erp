@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { supabase } from '../lib/supabase'
 import { canSell, useAuth } from '../lib/auth'
-import { Empty, ErrorBox, Field, Modal, PageHeader } from '../components/ui'
+import { Empty, ErrorBox, Field, ListToolbar, matches, Modal, PageHeader } from '../components/ui'
+import { downloadExcel } from '../lib/excel'
 import { errMsg, tanggal } from '../lib/format'
 import type { Contact } from '../lib/types'
 
@@ -58,6 +59,7 @@ export default function Contacts() {
   const { user } = useAuth()
   const [rows, setRows] = useState<Contact[]>([])
   const [q, setQ] = useState('')
+  const [type, setType] = useState('')
   const [editing, setEditing] = useState<Partial<Contact> | null>(null)
 
   const load = useCallback(() => {
@@ -65,8 +67,8 @@ export default function Contacts() {
   }, [])
   useEffect(load, [load])
 
-  const filtered = rows.filter((r) =>
-    [r.name, r.organization_name, r.phone, r.email].join(' ').toLowerCase().includes(q.toLowerCase()))
+  const filtered = rows.filter((r) => (!type || r.type === type || (r.type === 'both' && type !== 'both'))
+    && matches(q, r.name, r.organization_name, r.phone, r.email, r.address, r.notes))
 
   return (
     <div>
@@ -75,10 +77,24 @@ export default function Contacts() {
         subtitle="Customer (ormawa, instansi, perusahaan) dan supplier"
         actions={canSell(user) && <button className="btn btn-primary" onClick={() => setEditing({})}>+ Tambah Kontak</button>}
       />
+      <ListToolbar q={q} onQ={setQ} placeholder="Cari nama, organisasi, nomor, email, alamat…" shown={filtered.length} total={rows.length}
+        onExport={() => downloadExcel('kontak', 'Kontak', [
+          { header: 'Nama', value: (r) => r.name },
+          { header: 'Organisasi', value: (r) => r.organization_name, width: 34 },
+          { header: 'Tipe', value: (r) => TYPE_LABEL[r.type], width: 18 },
+          { header: 'Telepon', value: (r) => r.phone, width: 16 },
+          { header: 'Email', value: (r) => r.email, width: 28 },
+          { header: 'Alamat', value: (r) => r.address, width: 40 },
+          { header: 'Catatan', value: (r) => r.notes, width: 30 },
+          { header: 'Dibuat', value: (r) => r.created_at, type: 'date' },
+        ], filtered, 'Daftar Kontak / Mitra')}>
+        <select className="input w-auto" value={type} onChange={(e) => setType(e.target.value)} aria-label="Filter tipe">
+          <option value="">Semua tipe</option>
+          <option value="customer">Customer</option>
+          <option value="supplier">Supplier</option>
+        </select>
+      </ListToolbar>
       <div className="card overflow-hidden">
-        <div className="border-b border-slate-100 p-4">
-          <input className="input max-w-sm" placeholder="Cari nama, organisasi, nomor…" value={q} onChange={(e) => setQ(e.target.value)} />
-        </div>
         <table className="w-full">
           <thead className="bg-slate-50"><tr>
             <th className="th">Nama</th><th className="th">Organisasi</th><th className="th">Kontak</th><th className="th">Tipe</th><th className="th">Dibuat</th>

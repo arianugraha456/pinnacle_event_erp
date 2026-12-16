@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { isOwner, useAuth } from '../lib/auth'
 import { Badge, ErrorBox, Field, Modal, PageHeader } from '../components/ui'
-import { DocHeader } from '../components/DocHeader'
+import { PrintDoc, PrintItems, PrintNote, PrintSignatures, PrintSummary, useCompany } from '../components/PrintDoc'
 import { errMsg, INVOICE_STATUS, rupiah, tanggal } from '../lib/format'
 import type { Contact, Invoice, Item, SalesOrder } from '../lib/types'
 
@@ -23,6 +23,7 @@ export default function InvoiceDetail() {
   const [pay, setPay] = useState({ amount: '', bank_account_id: '', paid_at: new Date().toISOString().slice(0, 10), notes: '' })
   const [error, setError] = useState<string | null>(null)
   const owner = isOwner(user)
+  const company = useCompany()
 
   const load = useCallback(async () => {
     const { data } = await supabase.from('invoices').select('*').eq('id', id!).single()
@@ -79,7 +80,6 @@ export default function InvoiceDetail() {
       <ErrorBox error={error} />
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="card print-area p-8 lg:col-span-2">
-          <DocHeader title="Invoice" number={inv.invoice_number} />
           <div className="mb-6 grid grid-cols-3 gap-6 text-sm">
             <div><div className="label">Ditagihkan kepada</div>
               <div className="font-medium">{contact?.organization_name || contact?.name}</div>
@@ -118,6 +118,37 @@ export default function InvoiceDetail() {
           ))}
         </div>
       </div>
+      <PrintDoc
+        title="Invoice"
+        number={inv.invoice_number}
+        stamp={inv.status === 'paid' ? 'LUNAS' : undefined}
+        parties={[{ label: 'Ditagihkan kepada', name: contact?.organization_name || contact?.name, lines: [contact?.organization_name ? `u.p. ${contact.name}` : null, contact?.address, [contact?.phone, contact?.email].filter(Boolean).join(' · ')] }]}
+        meta={[
+          ['Tanggal', tanggal(inv.created_at)],
+          ['Jatuh tempo', tanggal(inv.due_date)],
+          ['Termin', inv.invoice_type === 'dp' ? 'Down Payment' : 'Pelunasan'],
+          ['Referensi', so.so_number],
+          ...(so.event_date ? [['Tanggal event', tanggal(so.event_date)] as [string, string]] : []),
+        ]}
+      >
+        <PrintItems rows={items.map((it) => ({ desc: it.description, qty: Number(it.qty), price: Number(it.unit_price), total: Number(it.line_total ?? Number(it.qty) * Number(it.unit_price)) }))} />
+        <PrintSummary
+          rows={[
+            ...(Number(so.discount) > 0 ? [['Diskon', -Number(so.discount)] as [string, number]] : []),
+            ['Total pesanan', Number(so.total)],
+            ...(inv.invoice_type === 'pelunasan' ? [['Dikurangi DP', -(Number(so.total) - Number(inv.amount))] as [string, number]] : []),
+            [`Tagihan ${inv.invoice_type === 'dp' ? 'DP' : 'pelunasan'}`, Number(inv.amount)],
+            ...(Number(inv.amount_paid) > 0 ? [['Sudah dibayar', -Number(inv.amount_paid)] as [string, number]] : []),
+          ]}
+          grand={['Sisa tagihan', outstanding]}
+          notes={<>
+            <PrintNote title="Pembayaran ke rekening" text={company?.bank_info} />
+            <PrintNote title="Catatan" text={company?.invoice_notes} />
+          </>}
+        />
+        <PrintSignatures blocks={[{ label: 'Hormat kami,', name: company?.signer_name, title: company?.signer_title ? `${company.signer_title} · ${company.name}` : company?.name }]} />
+      </PrintDoc>
+
       <Modal title="Catat Pembayaran" open={paying} onClose={() => setPaying(false)}>
         <div className="space-y-4">
           <Field label="Jumlah (Rp)"><input className="input" type="number" min="1" value={pay.amount} onChange={(e) => setPay({ ...pay, amount: e.target.value })} /></Field>

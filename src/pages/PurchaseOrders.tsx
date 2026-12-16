@@ -3,12 +3,13 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Plus } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { canProduce, isOwner, useAuth } from '../lib/auth'
-import { Badge, Empty, ErrorBox, Field, Modal, PageHeader, Stat } from '../components/ui'
+import { Badge, Empty, ErrorBox, Field, ListToolbar, matches, Modal, PageHeader, Stat } from '../components/ui'
+import { downloadExcel } from '../lib/excel'
 import { errMsg, PO_KIND, PO_STATUS, rupiah, tanggal } from '../lib/format'
 import type { Contact, Product, PurchaseOrder, SalesOrder } from '../lib/types'
 import { loadUsage90, stockHealth } from './Products'
 
-export const PO_SELECT = '*, contacts(name, organization_name), sales_orders(so_number)'
+export const PO_SELECT = '*, contacts(name, organization_name, phone, email, address), sales_orders(so_number)'
 
 export function CreatePurchaseOrder({ open, onClose, presetSo, reorder }: {
   open: boolean; onClose: () => void; presetSo?: SalesOrder | null; reorder?: boolean
@@ -112,6 +113,7 @@ export default function PurchaseOrders() {
   const [rows, setRows] = useState<PurchaseOrder[]>([])
   const [status, setStatus] = useState('')
   const [kind, setKind] = useState('')
+  const [q, setQ] = useState('')
   const [creating, setCreating] = useState(false)
   const reorder = params.get('reorder') === '1'
 
@@ -124,6 +126,7 @@ export default function PurchaseOrders() {
 
   const open = rows.filter((r) => r.status === 'ordered')
   const unpaid = rows.filter((r) => r.status === 'received' && !r.paid_at)
+  const shown = rows.filter((r) => matches(q, r.po_number, r.contacts?.organization_name, r.contacts?.name, r.sales_orders?.so_number, r.notes))
 
   return (
     <div>
@@ -134,6 +137,19 @@ export default function PurchaseOrders() {
         <Stat label="Nilai PO dalam pesanan" value={rupiah(open.reduce((a, r) => a + Number(r.total), 0))} />
         <Stat label="Utang ke supplier (belum dibayar)" value={rupiah(unpaid.reduce((a, r) => a + Number(r.total), 0))} accent />
       </div>
+      <ListToolbar q={q} onQ={setQ} placeholder="Cari no. PO, supplier, SO…" shown={shown.length} total={rows.length}
+        onExport={() => downloadExcel('purchase-order', 'Purchase Order', [
+          { header: 'No. PO', value: (r) => r.po_number, width: 20 },
+          { header: 'Jenis', value: (r) => PO_KIND[r.kind] },
+          { header: 'Supplier', value: (r) => r.contacts?.organization_name || r.contacts?.name, width: 30 },
+          { header: 'Sales Order', value: (r) => r.sales_orders?.so_number },
+          { header: 'Dibuat', value: (r) => r.created_at, type: 'date' },
+          { header: 'Perkiraan datang', value: (r) => r.expected_date, type: 'date' },
+          { header: 'Diterima', value: (r) => r.received_at, type: 'date' },
+          { header: 'Status', value: (r) => PO_STATUS[r.status].label },
+          { header: 'Dibayar', value: (r) => r.paid_at, type: 'date' },
+          { header: 'Total', value: (r) => r.total, type: 'money' },
+        ], shown, 'Daftar Purchase Order')} />
       <div className="card overflow-hidden">
         <div className="flex flex-wrap gap-2 border-b border-slate-100 p-4">
           {['', 'draft', 'ordered', 'received', 'cancelled'].map((s) => (
@@ -154,7 +170,7 @@ export default function PurchaseOrders() {
             <th className="th">Dibuat</th><th className="th">Diterima</th><th className="th">Status</th><th className="th">Bayar</th><th className="th text-right">Total</th>
           </tr></thead>
           <tbody className="divide-y divide-slate-100">
-            {rows.map((r) => (
+            {shown.map((r) => (
               <tr key={r.id} className="hover:bg-slate-50">
                 <td className="td font-medium"><Link className="text-brand" to={`/purchase-order/${r.id}`}>{r.po_number}</Link></td>
                 <td className="td">{PO_KIND[r.kind]}</td>
@@ -170,6 +186,7 @@ export default function PurchaseOrders() {
           </tbody>
         </table>
         {rows.length === 0 && <Empty>Belum ada purchase order.</Empty>}
+        {rows.length > 0 && shown.length === 0 && <Empty>Tidak ada PO yang cocok.</Empty>}
       </div>
       <CreatePurchaseOrder open={creating || reorder} reorder={reorder}
         onClose={() => { setCreating(false); if (reorder) setParams({}) }} />
