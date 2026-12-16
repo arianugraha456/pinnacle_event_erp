@@ -190,6 +190,11 @@ Users who are not in `app_users` see nothing.
 
 23. **Master SKU Pinnacle** (migrations `20261217150000_service_product_type`, `20261217151000_pinnacle_master_sku`): the 45 SKUs from the client's sheet "Master SKU" (LAN, TIC, MERCH, PACK, ADD). Name = "Produk · Deskripsi". Type: lanyard-strap items are Produksi sendiri (LAN001–004, LAN008–011, TIC008–011, MERCH004), ADD001–003 are the new type **Jasa** (`service`: sold on QT/SO/invoice, no stock, no WO, no PO; `move_stock` and delivery skip it), the rest Maklun. No prices in the sheet (prices are set per quotation).
 
+24. **Slimmer app and schema** (migration `20261217160000_slim_schema`):
+    - Dropped the empty legacy `expenses` table (and `private.gl_expense`), `work_orders.staff_id` (teams live in `work_order_staff`), `bank_accounts.current_balance` (never used; balances come from the GL), and 4 duplicate/unused indexes. Followed by `VACUUM FULL`: app tables went from 6,3 MB to 2,3 MB.
+    - Frontend: every page is lazy-loaded (`src/App.tsx` route table), and `src/lib/supabase.ts` is a slim client built on `@supabase/auth-js` + `@supabase/postgrest-js` (same storage key, headers and token handling as `createClient`; `functions.invoke` is a small fetch wrapper for `admin-users`). `@supabase/supabase-js` is no longer a dependency. First download: 915 KB → 425 KB (gzip 250 → 129 KB).
+    - Known gap: `supabase/migrations` cannot rebuild the database from zero. The first 4 migrations (enums and base tables) were applied to the live project but are not in the repo, and the live history (29 versions) does not match the file names here. A single baseline generated from the live catalog would fix this; it needs a temporary, token-gated export function on the live project, which was not created (blocked pending approval).
+
 ## Railway
 - Project "pinnacle-event-erp", service `erp-web` (id 428ac78a-91a8-41c0-a0b6-ee06aca7af90), env production. It deploys from branch `claude/project-thread-64h63v`.
 - Build variables: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`. They are build-time, so a change needs a rebuild.
