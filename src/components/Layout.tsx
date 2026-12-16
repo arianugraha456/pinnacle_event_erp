@@ -27,28 +27,26 @@ const NAV = [
   { to: '/keuangan/jurnal', label: 'Jurnal & Akun', icon: BookOpen, owner: true },
 ] as const
 
-const initials = (name?: string) => (name ?? '?').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('')
-
 export default function Layout() {
   const { user, signOut } = useAuth()
   return (
     <div className="flex min-h-full">
       <aside className="sidebar-gradient no-print fixed inset-y-0 left-0 flex w-60 flex-col text-white">
         <div className="flex items-end gap-2 px-6 pb-3 pt-5">
-          <Logo className="h-[64px] w-[76px]" />
+          <Logo className="h-[108px] w-[128px]" />
           <span className="mb-1 rounded-full bg-white/20 px-2 py-0.5 text-[10px] font-semibold text-white">ERP</span>
         </div>
-        <nav className="sidebar-scroll flex-1 space-y-0.5 overflow-y-auto px-3 pb-2">
+        <nav className="sidebar-scroll flex-1 space-y-0.5 overflow-y-auto px-3">
           {NAV.filter((n) => !('owner' in n) || isOwner(user)).map((n, i) =>
             'section' in n ? (
-              <div key={i} className="px-4 pb-1 pt-3 text-[10.5px] font-semibold uppercase tracking-wider text-white/55">{n.section}</div>
+              <div key={i} className="px-3 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wider text-white/60">{n.section}</div>
             ) : (
               <NavLink
                 key={n.to}
                 to={n.to}
                 end={'end' in n ? n.end : false}
                 className={({ isActive }) =>
-                  `flex items-center gap-3 rounded-full px-4 py-[5px] text-[13.5px] leading-5 transition ${
+                  `flex items-center gap-3 rounded-full px-4 py-2 text-sm transition ${
                     isActive ? 'bg-white font-medium text-brand shadow-sm' : 'text-white/85 hover:bg-white/15 hover:text-white'
                   }`
                 }
@@ -59,19 +57,15 @@ export default function Layout() {
             ),
           )}
         </nav>
-        <div className="m-3 flex items-center gap-2 rounded-2xl bg-white/10 py-2 pl-2.5 pr-1">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-lime text-[11px] font-semibold text-ink">{initials(user?.full_name)}</span>
-          <div className="min-w-0 flex-1">
-            <div className="truncate text-[13px] font-medium leading-tight">{user?.full_name}</div>
-            <div className="text-[11px] text-white/65">{ROLE_LABEL[user?.role ?? '']}</div>
+        <div className="m-3 rounded-2xl bg-white/15 p-4 backdrop-blur">
+          <div className="text-sm font-medium">{user?.full_name}</div>
+          <div className="mb-3 text-xs text-white/75">{ROLE_LABEL[user?.role ?? '']}</div>
+          <div className="flex items-center gap-4">
+            <NavLink to="/pengaturan" className={({ isActive }) => `text-xs hover:text-white ${isActive ? 'font-semibold text-white' : 'text-white/80'}`}>
+              <Settings size={13} className="mr-1 inline" />Pengaturan
+            </NavLink>
+            <button onClick={signOut} className="text-xs text-white/80 hover:text-white"><LogOut size={13} className="mr-1 inline" />Keluar</button>
           </div>
-          <NavLink to="/pengaturan" title="Pengaturan" aria-label="Pengaturan"
-            className={({ isActive }) => `flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition ${isActive ? 'bg-white text-brand' : 'text-white/80 hover:bg-white/15 hover:text-white'}`}>
-            <Settings size={15} />
-          </NavLink>
-          <button onClick={signOut} title="Keluar" aria-label="Keluar" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-white/80 transition hover:bg-white/15 hover:text-white">
-            <LogOut size={15} />
-          </button>
         </div>
       </aside>
       <main className="ml-60 flex-1 p-8 print:ml-0 print:p-0">
