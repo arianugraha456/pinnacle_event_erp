@@ -44,9 +44,10 @@
 }
 
 html, body, #root { height: 100%; }
-body { @apply bg-platinum text-ink antialiased; }
+body { @apply bg-[#F5F7FA] text-ink antialiased; }
 h1, h2 { letter-spacing: -0.03em; }
 
+.sidebar-gradient { background: linear-gradient(180deg, #0033B8 0%, #004BFF 45%, #3D8BFF 100%); }
 .brand-gradient { background: linear-gradient(180deg, #0000F0 0%, #004BFF 55%, #0080FF 100%); }
 .brand-grid {
   background-image:
@@ -62,7 +63,7 @@ h1, h2 { letter-spacing: -0.03em; }
 @utility btn-danger { @apply border border-ink bg-white text-ink hover:bg-ink hover:text-white; }
 @utility input { @apply w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/20; }
 @utility label { @apply mb-1 block text-xs font-medium text-slate-500; }
-@utility card { @apply rounded-2xl border border-slate-100 bg-white; }
+@utility card { @apply rounded-2xl border border-slate-100 bg-white shadow-[0_1px_3px_rgba(10,15,29,0.06),0_4px_16px_rgba(10,15,29,0.04)]; }
 @utility th { @apply px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500; }
 @utility td { @apply px-4 py-3 text-sm; }
 
