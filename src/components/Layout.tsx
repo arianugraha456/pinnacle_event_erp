@@ -3,7 +3,7 @@ import { isOwner, useAuth } from '../lib/auth'
 import { ROLE_LABEL } from '../lib/format'
 import { Logo } from './Logo'
 import { ExportDialog } from './ExportDialog'
-import { BookOpen, Boxes, Gauge, ClipboardList, Factory, FileText, LayoutDashboard, LogOut, Receipt, ShoppingCart, Scale, Settings, Target, TrendingUp, Users, Wallet } from 'lucide-react'
+import { ArrowLeftRight, BookOpen, Route as RouteIcon, Boxes, Gauge, ClipboardList, Factory, FileText, LayoutDashboard, LogOut, Receipt, ShoppingCart, Scale, Settings, Target, TrendingUp, Users, Wallet } from 'lucide-react'
 
 const NAV = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
@@ -14,6 +14,7 @@ const NAV = [
   { to: '/quotation', label: 'Quotation', icon: FileText },
   { to: '/sales-order', label: 'Sales Order', icon: ClipboardList },
   { to: '/invoice', label: 'Invoice', icon: Receipt },
+  { to: '/tracking', label: 'Tracking Pesanan', icon: RouteIcon },
   { section: 'Produksi' },
   { to: '/work-order', label: 'Work Order', icon: Factory },
   { to: '/kapasitas', label: 'Kapasitas & Tim', icon: Gauge },
@@ -21,6 +22,7 @@ const NAV = [
   { to: '/purchase-order', label: 'Purchase Order', icon: ShoppingCart },
   { to: '/produk', label: 'Produk & Stok', icon: Boxes },
   { section: 'Keuangan', owner: true },
+  { to: '/keuangan/mutasi', label: 'Mutasi & Rekonsiliasi', icon: ArrowLeftRight, owner: true },
   { to: '/keuangan/kas', label: 'Kas, Bank & Biaya', icon: Wallet, owner: true },
   { to: '/keuangan/laba-rugi', label: 'Laba Rugi', icon: TrendingUp, owner: true },
   { to: '/keuangan/neraca', label: 'Neraca', icon: Scale, owner: true },

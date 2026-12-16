@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { PackageCheck, Send, Wallet } from 'lucide-react'
+import { PackageCheck, Send } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { canProduce, isOwner, useAuth } from '../lib/auth'
-import { Badge, ErrorBox, Field, Modal, PageHeader } from '../components/ui'
+import { Badge, ErrorBox, PageHeader } from '../components/ui'
+import { ReconcilePanel } from '../components/ReconcilePanel'
+import { DocFlow } from '../components/DocFlow'
 import { PrintDoc, PrintItems, PrintNote, PrintSignatures, PrintSummary, useCompany } from '../components/PrintDoc'
 import { angka, errMsg, PO_KIND, PO_STATUS, PRODUCT_TYPE, rupiah, tanggal } from '../lib/format'
 import type { PoItem, Product, PurchaseOrder } from '../lib/types'
 import { PO_SELECT } from './PurchaseOrders'
-
-interface Bank { id: string; name: string; account_number: string | null }
 
 export default function PurchaseOrderDetail() {
   const { id } = useParams()
@@ -20,9 +20,6 @@ export default function PurchaseOrderDetail() {
   const [original, setOriginal] = useState<PoItem[]>([])
   const [items, setItems] = useState<PoItem[]>([])
   const [products, setProducts] = useState<Product[]>([])
-  const [banks, setBanks] = useState<Bank[]>([])
-  const [paying, setPaying] = useState(false)
-  const [pay, setPay] = useState({ bank: '', date: new Date().toISOString().slice(0, 10) })
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [dirty, setDirty] = useState(false)
@@ -42,11 +39,7 @@ export default function PurchaseOrderDetail() {
   useEffect(() => {
     load()
     supabase.from('products').select('*').neq('product_type', 'manufactured').order('product_type').order('name').then(({ data }) => setProducts((data as Product[]) ?? []))
-    if (owner) supabase.from('bank_accounts').select('*').order('name').then(({ data }) => {
-      setBanks((data as Bank[]) ?? [])
-      if (data?.[0]) setPay((p) => ({ ...p, bank: data[0].id }))
-    })
-  }, [load, owner])
+  }, [load])
 
   if (!po) return <div className="text-sm text-slate-400">Memuat…</div>
 
@@ -91,12 +84,6 @@ export default function PurchaseOrderDetail() {
     if (error) throw error
   })
 
-  const recordPayment = () => run(async () => {
-    const { error } = await supabase.rpc('pay_purchase_order', { p_po: po.id, p_bank_account: pay.bank, p_paid_at: new Date(pay.date).toISOString() })
-    if (error) throw error
-    setPaying(false)
-  })
-
   const update = (i: number, patch: Partial<PoItem>) => { setItems(items.map((it, idx) => (idx === i ? { ...it, ...patch } : it))); setDirty(true) }
 
   return (
@@ -106,16 +93,17 @@ export default function PurchaseOrderDetail() {
         subtitle={`${PO_KIND[po.kind]} · ${po.contacts?.organization_name || po.contacts?.name || ''}`}
         actions={<>
           <Badge cls={`${PO_STATUS[po.status].cls} self-center`}>{PO_STATUS[po.status].label}</Badge>
-          {po.paid_at && <Badge cls="bg-lime text-ink self-center">Dibayar {tanggal(po.paid_at)}</Badge>}
+          {po.paid_at ? <Badge cls="bg-lime text-ink self-center">Lunas {tanggal(po.paid_at)}</Badge>
+            : Number(po.amount_paid) > 0 && <Badge cls="bg-brand-20 text-brand self-center">Dibayar sebagian</Badge>}
           <button className="btn btn-ghost" onClick={() => window.print()}>Cetak / PDF</button>
           {editable && dirty && <button className="btn btn-ghost" disabled={busy} onClick={() => run(saveItems)}>Simpan</button>}
           {editable && po.status === 'draft' && <button className="btn btn-primary" disabled={busy || !items.length} onClick={() => setStatus('ordered')}><Send size={16} />Tandai Dipesan</button>}
           {editable && <button className="btn btn-lime" disabled={busy || !items.length} onClick={() => setStatus('received')}><PackageCheck size={16} />Barang Diterima</button>}
           {editable && <button className="btn btn-danger" disabled={busy} onClick={() => setStatus('cancelled')}>Batalkan</button>}
-          {owner && po.status === 'received' && !po.paid_at && <button className="btn btn-primary" onClick={() => setPaying(true)}><Wallet size={16} />Catat Pembayaran</button>}
         </>}
       />
       <ErrorBox error={error} />
+      {po.sales_order_id && <DocFlow soId={po.sales_order_id} current={po.id} />}
       {po.status === 'ordered' && <div className="no-print mb-4 rounded-lg bg-blue-50 px-4 py-3 text-sm text-brand">{po.kind === 'project'
         ? 'Saat barang datang, klik Barang Diterima. Nilai PO ini langsung dibukukan sebagai HPP pesanan tersebut (tidak masuk stok umum maupun BOM) dan sebagai utang supplier.'
         : 'Saat barang datang, klik Barang Diterima. Stok bertambah, harga pokok dihitung ulang (rata-rata bergerak), dan nilai PO masuk sebagai persediaan dan utang supplier.'}</div>}
@@ -163,6 +151,14 @@ export default function PurchaseOrderDetail() {
         </div>
       </div>
 
+      {po.status !== 'draft' && po.status !== 'cancelled' && (owner || Number(po.amount_paid) > 0) && (
+        <div className="card no-print mt-6 max-w-xl p-6">
+          <ReconcilePanel kind="po" docId={po.id} contactId={po.supplier_id} owner={owner} onChanged={load}
+            outstanding={Number(po.total) - Number(po.amount_paid ?? 0)}
+            blocked={po.status !== 'received' ? 'Rekonsiliasi bisa dilakukan setelah barang diterima. Uang muka ke supplier dicatat dulu sebagai kartu Dana Keluar; dananya tercatat sebagai belum dialokasikan sampai PO ini diterima.' : null} />
+        </div>
+      )}
+
       <PrintDoc
         title="Purchase Order"
         number={po.po_number}
@@ -192,21 +188,6 @@ export default function PurchaseOrderDetail() {
         ]} />
       </PrintDoc>
 
-      <Modal title="Catat pembayaran ke supplier" open={paying} onClose={() => setPaying(false)}>
-        <p className="mb-4 text-sm text-slate-500">Melunasi {po.po_number} sebesar {rupiah(po.total)}. Utang usaha berkurang dan saldo kas/bank berkurang.</p>
-        <div className="grid grid-cols-2 gap-4">
-          <Field label="Tanggal bayar"><input className="input" type="date" value={pay.date} onChange={(e) => setPay({ ...pay, date: e.target.value })} /></Field>
-          <Field label="Dari rekening">
-            <select className="input" value={pay.bank} onChange={(e) => setPay({ ...pay, bank: e.target.value })}>
-              {banks.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-            </select>
-          </Field>
-        </div>
-        <div className="mt-6 flex justify-end gap-2">
-          <button className="btn btn-ghost" onClick={() => setPaying(false)}>Batal</button>
-          <button className="btn btn-primary" disabled={busy || !pay.bank} onClick={recordPayment}>Simpan pembayaran</button>
-        </div>
-      </Modal>
     </div>
   )
 }

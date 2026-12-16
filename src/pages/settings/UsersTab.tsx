@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { KeyRound, Pencil, UserPlus } from 'lucide-react'
+import { AccessMatrix } from '../../components/AccessMatrix'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../lib/auth'
 import { Badge, Empty, ErrorBox, Field, Modal } from '../../components/ui'
@@ -12,9 +13,9 @@ interface UserRow {
 interface Req { id: string; email: string; full_name: string | null; phone: string | null; note: string | null; status: string; created_at: string }
 
 const ROLE_DESC: Record<string, string> = {
-  owner: 'Semua menu, termasuk keuangan, pembayaran, pengaturan dan pengguna.',
-  sales: 'Lead, kontak, quotation, sales order, invoice (lihat). Tidak bisa mencatat pembayaran.',
-  production: 'Work order, kapasitas & tim, purchase order, produk & stok.',
+  owner: 'Semua menu, termasuk keuangan, rekonsiliasi dana, pengaturan dan pengguna.',
+  sales: 'Kontak, lead, quotation, sales order, pengiriman; invoice hanya lihat.',
+  production: 'Work order, kapasitas & tim, PO stok, produk & stok.',
 }
 const when = (d: string | null) => (d ? new Date(d).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) : '-')
 const genPass = () => Array.from(crypto.getRandomValues(new Uint8Array(9))).map((b) => 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b % 56]).join('') + '!7'
@@ -108,10 +109,9 @@ export default function UsersTab() {
           </tbody>
         </table>
         {rows.length === 0 && <Empty>Belum ada pengguna.</Empty>}
-        <div className="grid gap-3 border-t border-slate-100 p-6 text-xs text-slate-500 md:grid-cols-3">
-          {Object.entries(ROLE_DESC).map(([k, d]) => <div key={k}><b className="text-ink">{ROLE_LABEL[k]}</b>: {d}</div>)}
-        </div>
       </section>
+
+      <AccessMatrix />
 
       <CreateUser open={creating} onClose={() => setCreating(false)} onDone={() => { setCreating(false); load() }} />
       <EditUser row={editing} onClose={() => setEditing(null)} onDone={() => { setEditing(null); load(); refresh() }} />

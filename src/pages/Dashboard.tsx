@@ -60,10 +60,13 @@ export default function Dashboard() {
   const [cap, setCap] = useState<CapacityData | null>(null)
   const [loading, setLoading] = useState(true)
   const [idleDays, setIdleDays] = useState(3)
+  const [openCards, setOpenCards] = useState({ n: 0, amt: 0 })
   const [fin, setFin] = useState<{ months: MonthRow[]; cash: number; inventory: number } | null>(null)
 
   useEffect(() => {
     if (owner) {
+      supabase.from('v_cash_transactions').select('remaining').gt('remaining', 0)
+        .then(({ data }) => setOpenCards({ n: data?.length ?? 0, amt: (data ?? []).reduce((a, r) => a + Number(r.remaining), 0) }))
       Promise.all([monthlyProfit(6), balances(null, null)]).then(([m, b]) => {
         const s = (f: (c: string) => boolean) => b.filter((x) => f(x.code)).reduce((a, x) => a + x.balance, 0)
         setFin({ months: m, cash: s((c) => c.startsWith('1-11') || c.startsWith('1-12')), inventory: s((c) => c.startsWith('1-14')) })
@@ -194,6 +197,7 @@ export default function Dashboard() {
     { n: readyToShip.length, label: 'Pesanan siap dikirim', sub: 'tandai terkirim agar Pelunasan terbit', to: '/sales-order' },
     { n: lowStock.length, label: 'Stok di bawah titik pesan ulang', sub: lowStock.slice(0, 2).map((p) => p.name).join(', '), to: '/produk' },
     ...(owner ? [{ n: unpaidPo.length, label: 'Utang supplier belum dibayar', sub: rupiah(payable), to: '/purchase-order' }] : []),
+    ...(owner ? [{ n: openCards.n, label: 'Dana belum direkonsiliasi', sub: `${rupiah(openCards.amt)} di kartu kas`, to: '/keuangan/mutasi' }] : []),
     ...(capView && capView.unassigned ? [{ n: capView.unassigned, label: 'WO belum ada PIC', sub: 'tentukan di Kapasitas & Tim', to: '/kapasitas' }] : []),
   ].filter((a) => a.n > 0)
 

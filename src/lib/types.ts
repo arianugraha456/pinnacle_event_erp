@@ -66,8 +66,18 @@ export interface PurchaseOrder {
   id: string; po_number: string; kind: 'stock' | 'project'; sales_order_id: string | null; supplier_id: string
   status: PoStatus; total: number; notes: string | null; expected_date: string | null; ordered_at: string | null
   received_at: string | null; cancelled_at: string | null; paid_at: string | null; paid_bank_account_id: string | null
-  created_at: string
+  amount_paid?: number; created_at: string
   contacts?: Pick<Contact, 'name' | 'organization_name' | 'phone' | 'email' | 'address'> | null
   sales_orders?: Pick<SalesOrder, 'so_number'> | null
 }
 export interface PoItem { id?: string; product_id: string; qty: number; unit_cost: number; line_total?: number; received?: boolean }
+
+export interface CashCard {
+  id: string; trx_number: string; direction: 'in' | 'out'; bank_account_id: string; contact_id: string | null
+  trx_date: string; amount: number; reference: string | null; description: string | null; created_at: string
+  allocated: number; remaining: number; allocation_count: number
+}
+export interface Allocation {
+  id: string; kind: 'invoice' | 'po'; cash_transaction_id: string; doc_id: string; amount: number; created_at: string
+  doc_number?: string; trx_number?: string; trx_date?: string; bank_account_id?: string
+}

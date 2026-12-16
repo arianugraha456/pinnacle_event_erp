@@ -3,14 +3,14 @@
 -- settings and the Kas Tunai account), then for each lead walks the same functions the app uses:
 --   lead -> quotation (some revised via revise_quotation) -> create_so_from_quotation (DP invoice auto)
 --   -> DP payment (owner) -> Work Order (production) + material usage + stages
---   -> project PO for maklun items (owner): ordered -> received -> paid via pay_purchase_order
+--   -> project PO for maklun items (owner): ordered -> received -> paid via pay_purchase_order (creates a Dana Keluar card + reconciliation)
 --   -> private.deliver_sales_order (stock issue, project PO cost to HPP, Pelunasan invoice auto)
 --   -> Pelunasan payment
 -- Raw materials and the stocked ID card holder are bought through monthly stock POs (production).
 -- Afterwards documents are renumbered chronologically and all automatic journals are rebuilt.
 
 -- 0. wipe ------------------------------------------------------------------------------
-truncate public.journal_lines, public.journal_entries, public.payments, public.so_stock_issues,
+truncate public.journal_lines, public.journal_entries, public.payments, public.so_stock_issues, public.purchase_payments, public.cash_transactions,
   public.purchase_order_items, public.purchase_orders, public.wo_material_usage, public.wo_stage_logs,
   public.work_orders, public.invoices, public.sales_order_items, public.sales_orders, public.quotation_items,
   public.quotations, public.lead_activities, public.leads, public.audit_log, public.stock_adjustments, public.expenses, public.work_order_staff, public.staff_product_capacity, public.production_staff;
@@ -229,8 +229,8 @@ begin
       perform set_config('request.jwt.claims', j_owner, true);
       d_dp := least(d_so + (1 + floor(random() * 4)) * interval '1 day', now_ts - interval '1 hour');
       bank := (array[v_bca, v_bca, v_bca, v_mdr, v_kas])[1 + floor(random() * 5)::int];
-      insert into public.payments (invoice_id, bank_account_id, amount, paid_at, recorded_by, notes)
-      select id, bank, amount, d_dp, u_owner, 'Transfer DP' from public.invoices where sales_order_id = so and invoice_type = 'dp';
+      perform public.receive_invoice_payment(id, bank, amount, d_dp, 'Transfer DP')
+      from public.invoices where sales_order_id = so and invoice_type = 'dp';
 
       -- project PO per supplier for maklun items without stock (owner)
       d_ship := null;
@@ -325,8 +325,7 @@ begin
 
       -- Pelunasan payment
       if inv is not null and (extract(day from now_ts - d_ship) > 8 or random() < 0.3) then
-        insert into public.payments (invoice_id, bank_account_id, amount, paid_at, recorded_by, notes)
-        select inv, bank, amount, least(d_ship + (1 + floor(random() * 6)) * interval '1 day', now_ts - interval '1 hour'), u_owner, 'Pelunasan'
+        perform public.receive_invoice_payment(inv, bank, amount, least(d_ship + (1 + floor(random() * 6)) * interval '1 day', now_ts - interval '1 hour'), 'Pelunasan')
         from public.invoices where id = inv;
       end if;
     end loop;
@@ -400,12 +399,19 @@ with r as (
 update public.purchase_orders p set po_number = r.n from r where r.id = p.id;
 update public.purchase_orders p set notes = 'Maklun untuk ' || s.so_number from public.sales_orders s where s.id = p.sales_order_id;
 
+update public.cash_transactions set trx_number = 'tmp-' || id;
+with r as (
+  select id, case direction when 'in' then 'KM/' else 'KK/' end || to_char(trx_date, 'YYYY/MM') || '/' ||
+         lpad(row_number() over (partition by direction, to_char(trx_date, 'YYYY/MM') order by trx_date, created_at)::text, 4, '0') n
+  from public.cash_transactions)
+update public.cash_transactions t set trx_number = r.n from r where r.id = t.id;
+
 delete from private.doc_counters;
 insert into private.doc_counters (prefix, period, last_value)
 select split_part(n, '/', 1), split_part(n, '/', 2) || '/' || split_part(n, '/', 3), max(split_part(split_part(n, '/', 4), '-', 1)::int)
 from (select quotation_number n from public.quotations union all select so_number from public.sales_orders
       union all select invoice_number from public.invoices union all select wo_number from public.work_orders
-      union all select po_number from public.purchase_orders) x
+      union all select po_number from public.purchase_orders union all select trx_number from public.cash_transactions) x
 group by 1, 2;
 
 -- rebuild automatic journals with final numbers ------------------------------------------
@@ -431,10 +437,6 @@ begin
         case when r.kind = 'stock' then private.coa('1-1400') else private.coa('5-2000') end,
         private.coa('2-1100'), r.total);
     end if;
-    if r.paid_at is not null then
-      perform private.post_journal('po_payment', r.id, (r.paid_at at time zone 'Asia/Jakarta')::date,
-        'Bayar ' || r.po_number || ' · ' || r.sup, private.coa('2-1100'), private.cash_coa(r.paid_bank_account_id), r.total);
-    end if;
   end loop;
   for r in select i.*, p.name pname, s.so_number from public.so_stock_issues i join public.products p on p.id = i.product_id
            join public.sales_orders s on s.id = i.sales_order_id loop
@@ -442,5 +444,7 @@ begin
       'Pengiriman ' || r.pname || ' · ' || r.so_number, private.coa('5-2000'), private.coa('1-1400'), r.line_cost);
   end loop;
 end $$;
+update public.cash_transactions set amount = amount;
 update public.payments set amount = amount;
+update public.purchase_payments set amount = amount;
 update public.expenses set amount = amount;

@@ -24,6 +24,8 @@ import PurchaseOrders from './pages/PurchaseOrders'
 import PurchaseOrderDetail from './pages/PurchaseOrderDetail'
 import Capacity from './pages/Capacity'
 import Settings from './pages/Settings'
+import CashCards from './pages/CashCards'
+import Tracking from './pages/Tracking'
 
 function Protected() {
   const { session, user, loading, signOut } = useAuth()
@@ -72,6 +74,8 @@ export default function App() {
             <Route path="keuangan/laba-rugi" element={<ProfitLoss />} />
             <Route path="keuangan/neraca" element={<BalanceSheet />} />
             <Route path="keuangan/kas" element={<CashExpenses />} />
+            <Route path="keuangan/mutasi" element={<CashCards />} />
+            <Route path="tracking" element={<Tracking />} />
             <Route path="keuangan/jurnal" element={<Journal />} />
             <Route path="pengaturan" element={<Settings />} />
             <Route path="pengaturan/:tab" element={<Settings />} />

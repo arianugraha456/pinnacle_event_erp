@@ -54,6 +54,27 @@ supabase/
       - **Lead history** `lead_activities` + `leads.last_activity_at`, `stage_changed_at`, `next_follow_up`. Triggers log "Lead dibuat" and every stage change, and keep last-activity and next follow-up up to date. Settings `lead_idle_days` (3) and `allow_registration` (0).
       - **Audit log** `audit_log`, filled by `private.audit_row()` triggers on the main tables (diff of changed fields; system-maintained columns ignored; only manual journals). `public.log_event('login'|'logout')`. Owner sees everything, others only their own rows.
       - **Users** `app_users` gains email, phone, preferences (jsonb, holds appearance), last_seen_at. Guards: at least one active owner; no one changes their own role or deactivates themselves. RPCs `update_my_profile`, `admin_users` (owner), `registration_open` (anon), `decide_account_request`. Self sign-up goes to `account_requests` via a trigger on `auth.users` (refused when registration is closed; skipped for accounts made by the owner).
+  14. `20261217090000_cash_cards_reconciliation.sql` (applied as `cash_cards_reconciliation_part1`/`part2`): **cash cards and reconciliation.**
+      - New table `cash_transactions` holds one row per card. Direction `in` is numbered `KM/YYYY/MM/0001` and direction `out` is numbered `KK/...`, both by card date (`private.next_doc_number_at`). The owner writes; all roles read. View `v_cash_transactions` adds `allocated`, `remaining` and `allocation_count`.
+      - Allocations:
+        - `payments` is now an allocation of an in-card to an invoice. `cash_transaction_id` is NOT NULL, and bank and date come from the card.
+        - New `purchase_payments` is an allocation of an out-card to a PO, and only to a **received** PO. It sets `purchase_orders.amount_paid`. `paid_at` is set only when the PO is fully paid.
+      - New accounts:
+        - **1-1500** Dana Keluar Belum Dialokasikan
+        - **2-1300** Dana Masuk Belum Dialokasikan
+      - Journals:
+        - in-card: Dr Kas/Bank / Cr 2-1300
+        - invoice allocation: Dr 2-1300 / Cr 4-1000, dated on the card date
+        - out-card: Dr 1-1500 / Cr Kas/Bank
+        - PO allocation: Dr 2-1100 / Cr 1-1500
+      - Guards:
+        - A card cannot be deleted while it is allocated.
+        - A card cannot be shrunk below what is allocated.
+        - A card's direction cannot change once it is allocated.
+        - An allocation cannot exceed the card's remaining amount or the document's outstanding amount.
+      - Changing a card's date, bank or number re-posts its allocations.
+      - `receive_invoice_payment` and `pay_purchase_order` still exist as owner-only helpers, used by the seed. Each one creates a card and an allocation.
+      - Legacy data: the existing 153 payments and 58 paid POs were converted into cards. The trial balance is unchanged, and 1-1500 and 2-1300 are both 0.
 - **Edge Function** `admin-users` (`supabase/functions/admin-users`, verify_jwt on): owner-only `create` (email, password ≥ 8, name, role, phone) and `reset_password`. It uses the service role key from the function's own environment; the key is never in the frontend or repo.
 - Postgres functions live in schema `private`, run as security definer with search_path `''`. Public RPCs are security invoker.
 
@@ -85,7 +106,7 @@ Users who are not in `app_users` see nothing.
    - Status flow: draft → ordered → received, or cancelled.
    - **Stock PO** received: stock goes up, `unit_cost` is recalculated as a moving average, and the journal posts Dr Persediaan (1-1400) / Cr Utang Usaha (2-1100).
    - **Project PO** (maklun for one SO) received: general stock and the BOM are **not** touched. The journal posts Dr **HPP 5-2000** / Cr Utang Usaha right away, so the cost is the HPP of that sale.
-   - Supplier payment uses `pay_purchase_order` (owner only) and posts Dr Utang Usaha / Cr Kas or Bank.
+   - Supplier payment: record a **Dana Keluar** card and reconcile it to the received PO (rule 19). An advance paid before receipt stays as an unallocated out-card (1-1500).
 6. **Stock.** Every product except `manufactured` (lanyards, made to order) is tracked and cannot go negative. `is_stocked` means "regular stock, watch the reorder point". `reorder_point` is set per SKU. The Products page shows reorder, overstock and idle-for-90-days items and can create a stock PO for low items.
 7. **Work Order.** Stages are persiapan → produksi → finishing → selesai. Material usage reduces stock and posts HPP bahan baku (5-1000).
 8. **Delivery.** `deliver_sales_order` requires the DP paid and the WO selesai if the SO contains lanyards. A project PO that is still draft or ordered **blocks delivery**: the maklun goods must arrive first. It then:
@@ -95,7 +116,7 @@ Users who are not in `app_users` see nothing.
 
    There are only two payment terms: DP and Pelunasan.
 9. **Accounting.**
-   - Revenue is recognised when an invoice is **paid**: a payment posts Dr Kas/Bank, Cr Pendapatan 4-1000. Invoices themselves are not journalled.
+   - Revenue is recognised when money is **reconciled to an invoice**: Dr 2-1300 / Cr Pendapatan 4-1000. Money received but not yet reconciled sits in 2-1300. Invoices themselves are not journalled.
    - P&L = revenue − HPP (5-xxxx) − expenses (6-xxxx).
    - The balance sheet comes from `account_balances`.
    - `v_sales_order_hpp` = material cost (WO) + maklun cost (project PO, not cancelled) + goods issued from stock. `po_open` = number of project POs not yet received.
@@ -122,6 +143,29 @@ Users who are not in `app_users` see nothing.
 16. **Settings** (`/pengaturan/:tab`, `pages/settings/*`): Perusahaan & Dokumen, Umum & Bisnis (DP %, due days, lead idle days, workdays, open registration), Tahapan, Pengguna & Akses (approve sign-ups, create accounts, edit role/active, reset password), Riwayat Aktivitas (audit log with filters and Excel), Tampilan (light/dark/system theme, text size, table density; saved per user), Akun Saya (name, phone, password). The first four are owner-only.
 17. **Excel column picker.** Every "Download Excel" opens a dialog to choose columns, title and TOTAL row; the choice is remembered per file in localStorage. Date filters now have a basis choice where it matters (e.g. Quotation created/valid, Invoice created/due, PO created/expected/received/paid, SO date/event/delivery, Lead entry/event/update/follow-up, WO target/start/finish/created) and more presets (today, this week, 7 days, 30 days, next month, quarter, last year).
 18. **Master data template** `docs/Template_Master_Data_Pinnacle_ERP.xlsx`: for the client to fill (company & business settings, users, products, contacts, production team, bank/cash, COA with opening balances, stages). When it comes back, import it into the matching tables.
+
+19. **Cash cards & reconciliation** (`/keuangan/mutasi`, owner only; `pages/CashCards.tsx`, `lib/cash.ts`, `components/ReconcilePanel.tsx`).
+    - Payments are **not** recorded on an invoice or PO. Every incoming or outgoing amount is a card (Dana Masuk or Dana Keluar) with a bank, date, contact and reference.
+    - A card is then reconciled to one or more invoices (in) or received POs (out). One document can also be paid from several cards.
+    - The page has:
+      - KPIs: unallocated in, unallocated out, receivables, payables
+      - filters and Excel export
+      - a reconcile dialog with "only this contact" and an "Isi otomatis" button that fills oldest first
+    - Invoice and PO detail pages have a **Pembayaran** panel. It lists the reconciled cards and lets you pick an open card or create one through the deep link `?new=in|out&contact=&amount=`.
+    - The Dashboard lists "Dana belum direkonsiliasi".
+20. **Journal deletion** (`pages/Journal.tsx`, `REMOVE` map).
+    - Deletable:
+      - manual entries
+      - card entries, by deleting the card
+      - reconciliation entries, by undoing the allocation
+      - expenses, by deleting the expense
+    - Locked by design, because they follow stock or HPP: PO receipt, WO material, SO stock issue, stock adjustment. Change their source document instead.
+21. **Order tracking** (`/tracking`, `lib/flow.ts`, `components/DocFlow.tsx`).
+    - One chain per deal: Lead → Quotation → SO → Invoice DP → Produksi (WO) → PO maklun → Pengiriman → Pelunasan → Selesai.
+    - Each step links to its document and is flagged when late.
+    - The page lists every SO plus open quotations, with filters on status, current step and period.
+    - The same "Tracking pesanan" strip is on the Quotation, SO, Invoice, WO and project PO pages.
+22. **Access matrix** (`components/AccessMatrix.tsx`, under Pengaturan → Pengguna & Akses). It is a per-area, per-role table of what each role can manage or view, plus the flow and account rules. It **documents** the rules that RLS and triggers enforce; it is not editable per user.
 
 ## Railway
 - Project "pinnacle-event-erp", service `erp-web` (id 428ac78a-91a8-41c0-a0b6-ee06aca7af90), env production. It deploys from branch `claude/project-thread-64h63v`.

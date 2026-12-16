@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { DocFlow } from '../components/DocFlow'
 import { canProduce, canSell, isOwner, useAuth } from '../lib/auth'
 import { CreateWorkOrder, STAGE_CLS } from './WorkOrders'
 import { Badge, ErrorBox, Field, PageHeader } from '../components/ui'
@@ -141,6 +142,7 @@ export default function SalesOrderDetail() {
         </>}
       />
       <ErrorBox error={error} />
+      <DocFlow soId={so.id} current={so.id} />
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="card p-6 lg:col-span-2">
           <div className="mb-6 grid gap-4 md:grid-cols-2">

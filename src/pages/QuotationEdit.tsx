@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { DocFlow } from '../components/DocFlow'
 import { canSell, useAuth } from '../lib/auth'
 import { Badge, ErrorBox, Field, Modal, PageHeader } from '../components/ui'
 import { ItemsEditor, saveItems } from '../components/ItemsEditor'
@@ -147,6 +148,7 @@ export default function QuotationEdit() {
         </>}
       />
       <ErrorBox error={error} />
+      <DocFlow quotationId={q.id} current={q.id} />
       {q.status === 'sent' && canSell(user) && (
         <div className="no-print mb-4 rounded-lg bg-blue-50 px-4 py-3 text-sm text-brand">Quotation ini sudah dikirim ke customer. Untuk mengubah harga atau item, klik Buat Revisi. Versi lama tetap tersimpan sebagai histori.</div>
       )}

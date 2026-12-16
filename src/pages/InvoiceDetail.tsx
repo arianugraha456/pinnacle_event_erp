@@ -2,13 +2,13 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { isOwner, useAuth } from '../lib/auth'
-import { Badge, ErrorBox, Field, Modal, PageHeader } from '../components/ui'
+import { Badge, PageHeader } from '../components/ui'
+import { ReconcilePanel } from '../components/ReconcilePanel'
+import { DocFlow } from '../components/DocFlow'
 import { PrintDoc, PrintItems, PrintNote, PrintSignatures, PrintSummary, useCompany } from '../components/PrintDoc'
-import { errMsg, INVOICE_STATUS, rupiah, tanggal } from '../lib/format'
+import { INVOICE_STATUS, rupiah, tanggal } from '../lib/format'
 import type { Contact, Invoice, Item, SalesOrder } from '../lib/types'
 
-interface Payment { id: string; amount: number; paid_at: string; notes: string | null; bank_account_id: string | null }
-interface Bank { id: string; name: string; bank_name: string | null; account_number: string | null }
 
 export default function InvoiceDetail() {
   const { id } = useParams()
@@ -17,11 +17,6 @@ export default function InvoiceDetail() {
   const [so, setSo] = useState<SalesOrder | null>(null)
   const [contact, setContact] = useState<Contact | null>(null)
   const [items, setItems] = useState<Item[]>([])
-  const [payments, setPayments] = useState<Payment[]>([])
-  const [banks, setBanks] = useState<Bank[]>([])
-  const [paying, setPaying] = useState(false)
-  const [pay, setPay] = useState({ amount: '', bank_account_id: '', paid_at: new Date().toISOString().slice(0, 10), notes: '' })
-  const [error, setError] = useState<string | null>(null)
   const owner = isOwner(user)
   const company = useCompany()
 
@@ -37,31 +32,13 @@ export default function InvoiceDetail() {
     ])
     setContact(c as Contact)
     setItems((its as Item[]) ?? [])
-    if (owner) {
-      const { data: p } = await supabase.from('payments').select('*').eq('invoice_id', i.id).order('paid_at')
-      setPayments((p as Payment[]) ?? [])
-    }
     setInv(i)
-  }, [id, owner])
+  }, [id])
 
-  useEffect(() => {
-    load()
-    if (owner) supabase.from('bank_accounts').select('*').order('name').then(({ data }) => setBanks((data as Bank[]) ?? []))
-  }, [load, owner])
+  useEffect(() => { load() }, [load])
 
   if (!inv || !so) return <div className="text-sm text-slate-400">Memuat…</div>
   const outstanding = Number(inv.amount) - Number(inv.amount_paid)
-
-  const recordPayment = async () => {
-    setError(null)
-    const { error } = await supabase.from('payments').insert({
-      invoice_id: inv.id, amount: Number(pay.amount), bank_account_id: pay.bank_account_id || null,
-      paid_at: new Date(pay.paid_at).toISOString(), notes: pay.notes || null, recorded_by: user!.id,
-    })
-    if (error) return setError(errMsg(error))
-    setPaying(false)
-    load()
-  }
 
   return (
     <div>
@@ -72,12 +49,9 @@ export default function InvoiceDetail() {
           <Badge cls={`${INVOICE_STATUS[inv.status].cls} self-center`}>{INVOICE_STATUS[inv.status].label}</Badge>
           <Link className="btn btn-ghost" to={`/sales-order/${so.id}`}>Lihat SO</Link>
           <button className="btn btn-ghost" onClick={() => window.print()}>Cetak / PDF</button>
-          {owner && inv.status !== 'paid' && (
-            <button className="btn btn-lime" onClick={() => { setPay((p) => ({ ...p, amount: String(outstanding) })); setPaying(true) }}>Catat Pembayaran</button>
-          )}
         </>}
       />
-      <ErrorBox error={error} />
+      <DocFlow soId={so.id} current={inv.id} />
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="card print-area p-8 lg:col-span-2">
           <div className="mb-6 grid grid-cols-3 gap-6 text-sm">
@@ -107,15 +81,7 @@ export default function InvoiceDetail() {
           </div>
         </div>
         <div className="card no-print h-fit p-6">
-          <h2 className="mb-4 font-semibold">Pembayaran</h2>
-          {!owner && <p className="text-sm text-slate-500">Rekonsiliasi pembayaran hanya bisa dilakukan oleh Owner.</p>}
-          {owner && payments.length === 0 && <p className="text-sm text-slate-400">Belum ada pembayaran.</p>}
-          {payments.map((p) => (
-            <div key={p.id} className="mb-2 flex justify-between border-b border-slate-100 pb-2 text-sm">
-              <div><div>{tanggal(p.paid_at)}</div><div className="text-xs text-slate-500">{banks.find((b) => b.id === p.bank_account_id)?.name ?? '-'} {p.notes && `· ${p.notes}`}</div></div>
-              <div className="font-medium">{rupiah(p.amount)}</div>
-            </div>
-          ))}
+          <ReconcilePanel kind="invoice" docId={inv.id} contactId={so.contact_id} outstanding={outstanding} owner={owner} onChanged={load} />
         </div>
       </div>
       <PrintDoc
@@ -149,23 +115,6 @@ export default function InvoiceDetail() {
         <PrintSignatures blocks={[{ label: 'Hormat kami,', name: company?.signer_name, title: company?.signer_title ? `${company.signer_title} · ${company.name}` : company?.name }]} />
       </PrintDoc>
 
-      <Modal title="Catat Pembayaran" open={paying} onClose={() => setPaying(false)}>
-        <div className="space-y-4">
-          <Field label="Jumlah (Rp)"><input className="input" type="number" min="1" value={pay.amount} onChange={(e) => setPay({ ...pay, amount: e.target.value })} /></Field>
-          <Field label="Tanggal bayar"><input className="input" type="date" value={pay.paid_at} onChange={(e) => setPay({ ...pay, paid_at: e.target.value })} /></Field>
-          <Field label="Rekening tujuan">
-            <select className="input" value={pay.bank_account_id} onChange={(e) => setPay({ ...pay, bank_account_id: e.target.value })}>
-              <option value="">{banks.length ? 'Pilih rekening…' : 'Belum ada rekening (opsional)'}</option>
-              {banks.map((b) => <option key={b.id} value={b.id}>{b.name} {b.account_number && `· ${b.account_number}`}</option>)}
-            </select>
-          </Field>
-          <Field label="Catatan"><input className="input" placeholder="mis. transfer BCA a.n. bendahara BEM" value={pay.notes} onChange={(e) => setPay({ ...pay, notes: e.target.value })} /></Field>
-        </div>
-        <div className="mt-6 flex justify-end gap-2">
-          <button className="btn btn-ghost" onClick={() => setPaying(false)}>Batal</button>
-          <button className="btn btn-primary" disabled={!Number(pay.amount)} onClick={recordPayment}>Simpan Pembayaran</button>
-        </div>
-      </Modal>
     </div>
   )
 }

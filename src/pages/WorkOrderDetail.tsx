@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, Check, ExternalLink, Printer, Trash2 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
+import { DocFlow } from '../components/DocFlow'
 import { canProduce, useAuth } from '../lib/auth'
 import { Badge, Empty, ErrorBox, Field, PageHeader } from '../components/ui'
 import { TeamPicker } from '../components/TeamPicker'
@@ -117,6 +118,7 @@ export default function WorkOrderDetail() {
         </>}
       />
       <ErrorBox error={error} />
+      <DocFlow soId={so.id} current={wo.id} />
 
       {/* stepper */}
       <div className="card no-print mb-6 p-6">

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import { FileSpreadsheet, Plus, Trash2 } from 'lucide-react'
+import { FileSpreadsheet, Lock, Plus, Trash2 } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { Badge, Empty, ErrorBox, Field, ListToolbar, matches, Modal, PageHeader } from '../components/ui'
 import { PeriodFilter, Pick } from '../components/filters'
@@ -11,9 +12,25 @@ import { errMsg, rupiah, tanggal } from '../lib/format'
 
 interface Coa { id: string; code: string; name: string; type: string; is_system: boolean }
 interface Line { id: string; account_id: string; debit: number; credit: number; memo: string | null }
-interface Entry { id: string; entry_date: string; description: string; source_type: string; journal_lines: Line[] }
+interface Entry { id: string; entry_date: string; description: string; source_type: string; source_id: string | null; journal_lines: Line[] }
 
-const SOURCE: Record<string, string> = { invoice: 'Invoice', payment: 'Pembayaran', wo_material: 'Bahan WO', stock_adjustment: 'Stok', expense: 'Biaya', manual: 'Manual', po_receipt: 'Terima PO', po_payment: 'Bayar PO', so_issue: 'Kirim barang' }
+const SOURCE: Record<string, string> = { invoice: 'Invoice', payment: 'Rekonsiliasi invoice', cash: 'Kartu kas', po_alloc: 'Rekonsiliasi PO', wo_material: 'Bahan WO', stock_adjustment: 'Stok', expense: 'Biaya', manual: 'Manual', po_receipt: 'Terima PO', po_payment: 'Bayar PO', so_issue: 'Kirim barang' }
+
+/** How a journal can be removed: directly (manual), by deleting its source record, or only from its document. */
+const REMOVE: Record<string, { table?: string; confirm?: string; locked?: string }> = {
+  manual: { table: 'journal_entries', confirm: 'Hapus jurnal manual ini?' },
+  cash: { table: 'cash_transactions', confirm: 'Jurnal ini berasal dari kartu kas. Menghapusnya akan menghapus kartu tersebut (hanya bisa bila kartu belum direkonsiliasi). Lanjutkan?' },
+  payment: { table: 'payments', confirm: 'Jurnal ini adalah rekonsiliasi kartu ke invoice. Menghapusnya membatalkan rekonsiliasi: invoice kembali belum lunas, dananya kembali menjadi "belum dialokasikan" di kartunya. Lanjutkan?' },
+  po_alloc: { table: 'purchase_payments', confirm: 'Jurnal ini adalah rekonsiliasi kartu ke PO. Menghapusnya membatalkan rekonsiliasi: PO kembali belum lunas, dananya kembali menjadi "belum dialokasikan" di kartunya. Lanjutkan?' },
+  expense: { table: 'expenses', confirm: 'Jurnal ini berasal dari catatan biaya. Menghapusnya akan menghapus catatan biaya tersebut. Lanjutkan?' },
+  po_receipt: { locked: 'Jurnal penerimaan barang mengikuti stok dan HPP. Tidak bisa dihapus terpisah agar buku dan stok tetap cocok.' },
+  wo_material: { locked: 'Jurnal pemakaian bahan. Hapus pemakaian bahannya di halaman Work Order; jurnal ikut terhapus dan stok dikembalikan.' },
+  so_issue: { locked: 'Jurnal barang keluar saat pengiriman SO. Mengikuti stok dan HPP, tidak bisa dihapus terpisah.' },
+  stock_adjustment: { locked: 'Jurnal penyesuaian stok. Koreksi dengan penyesuaian stok baru di halaman Produk & Stok.' },
+}
+const sourceLink = (e: Entry) => !e.source_id ? null
+  : e.source_type === 'po_receipt' ? `/purchase-order/${e.source_id}`
+  : e.source_type === 'cash' ? `/keuangan/mutasi?card=${e.source_id}` : null
 const TYPE: Record<string, string> = { asset: 'Aset', liability: 'Kewajiban', equity: 'Ekuitas', revenue: 'Pendapatan', expense: 'Beban' }
 
 export default function Journal() {
@@ -61,8 +78,12 @@ export default function Journal() {
   }
 
   const remove = async (e: Entry) => {
-    if (!window.confirm('Hapus jurnal manual ini?')) return
-    const { error } = await supabase.from('journal_entries').delete().eq('id', e.id)
+    const r = REMOVE[e.source_type]
+    if (!r?.table || !window.confirm(r.confirm)) return
+    setError(null)
+    const { error } = r.table === 'journal_entries'
+      ? await supabase.from('journal_entries').delete().eq('id', e.id)
+      : await supabase.from(r.table).delete().eq('id', e.source_id!)
     if (error) setError(errMsg(error))
     load()
   }
@@ -131,7 +152,13 @@ export default function Journal() {
                   <td className="td align-top text-slate-500">{tanggal(e.entry_date)}</td>
                   <td className="td font-semibold">{e.description} <Badge cls="bg-slate-100 text-slate-600 ml-2">{SOURCE[e.source_type] ?? e.source_type}</Badge></td>
                   <td /><td />
-                  <td className="td">{e.source_type === 'manual' && <button className="text-slate-400 hover:text-ink" aria-label="Hapus" onClick={() => remove(e)}><Trash2 size={15} /></button>}</td>
+                  <td className="td">
+                    {REMOVE[e.source_type]?.table && (e.source_type === 'manual' || e.source_id)
+                      ? <button className="text-slate-400 hover:text-ink" aria-label="Hapus" title="Hapus jurnal" onClick={() => remove(e)}><Trash2 size={15} /></button>
+                      : sourceLink(e)
+                        ? <Link to={sourceLink(e)!} className="text-slate-300 hover:text-ink" title={REMOVE[e.source_type]?.locked}><Lock size={14} /></Link>
+                        : <span className="text-slate-300" title={REMOVE[e.source_type]?.locked ?? 'Jurnal otomatis'}><Lock size={14} /></span>}
+                  </td>
                 </tr>
                 {e.journal_lines.map((l) => (
                   <tr key={l.id} className="text-slate-600">
