@@ -24,9 +24,9 @@ declare
   m integer; i integer; n integer; k integer;
   d timestamptz; d_so timestamptz; d_dp timestamptz; d_pl timestamptz; age_days integer;
   stage public.lead_stage; wstage public.wo_stage;
-  qty integer; price numeric; tot numeric; product_name text; pid uuid;
+  price numeric; product_name text; pid uuid;
   lanyard_qty integer; gelang_qty integer;
-  bank uuid;
+  bank uuid; v_je uuid; sk text;
   now_ts timestamptz := now();
 begin
   perform setseed(0.2026);
@@ -37,12 +37,13 @@ begin
   insert into public.bank_accounts (name, bank_name, account_number) values ('Mandiri', 'Mandiri', '137 00 1928 4455') returning id into v_mdr;
 
   -- opening capital
-  perform public.create_manual_journal('2026-07-01', 'Setoran modal awal', jsonb_build_array(
-    jsonb_build_object('account_id', (select coa_id from public.bank_accounts where id = v_bca), 'debit', 45000000, 'credit', 0),
-    jsonb_build_object('account_id', private.coa('1-1100'), 'debit', 5000000, 'credit', 0),
-    jsonb_build_object('account_id', private.coa('1-2100'), 'debit', 18000000, 'credit', 0),
-    jsonb_build_object('account_id', private.coa('3-1000'), 'debit', 0, 'credit', 68000000)));
-  update public.journal_entries set created_by = v_owner where description = 'Setoran modal awal';
+  insert into public.journal_entries (entry_date, description, source_type, created_by)
+  values ('2026-07-01', 'Setoran modal awal', 'manual', v_owner) returning id into v_je;
+  insert into public.journal_lines (entry_id, account_id, debit, credit) values
+    (v_je, (select coa_id from public.bank_accounts where id = v_bca), 45000000, 0),
+    (v_je, private.coa('1-1100'), 5000000, 0),
+    (v_je, private.coa('1-2100'), 18000000, 0),
+    (v_je, private.coa('3-1000'), 0, 68000000);
 
   -- products
   insert into public.products (sku, name, product_type, uom, is_stocked, unit_cost) values
@@ -64,11 +65,13 @@ begin
 
   -- opening stock + monthly restock
   insert into public.stock_adjustments (product_id, qty_change, reason, recorded_by, created_at)
-  select id, case uom when 'meter' then 6000 when 'gram' then 20000 else 6000 end, 'Stok awal', v_owner, '2026-07-01 09:00+07'
+  select id, case sku when 'BB-TT20' then 8000 when 'BB-KOV' then 8000 when 'BB-STP' then 8000 when 'BB-TNT' then 6000
+                   when 'BB-KSB' then 600 when 'BB-PLS' then 500 else 1000 end, 'Stok awal', v_owner, '2026-07-01 09:00+07'
   from public.products where product_type = 'raw_material';
   for m in 8..12 loop
     insert into public.stock_adjustments (product_id, qty_change, reason, recorded_by, created_at)
-    select id, case uom when 'meter' then 3500 when 'gram' then 9000 else 3500 end, 'Pembelian stok bulanan', v_prod,
+    select id, case sku when 'BB-TT20' then 7000 when 'BB-KOV' then 7000 when 'BB-STP' then 7000 when 'BB-TNT' then 3000
+                   when 'BB-KSB' then 400 when 'BB-PLS' then 300 else 400 end, 'Pembelian stok bulanan', v_prod,
            make_timestamptz(2026, m, 2, 10, 0, 0, 'Asia/Jakarta')
     from public.products where product_type = 'raw_material';
   end loop;
@@ -129,19 +132,21 @@ begin
               case when random() < 0.3 then 1 else 0 end, d + interval '1 day')
       returning id into q;
 
-      select id, name into pid, product_name from public.products
-        where sku = (array['LY-SB20', 'LY-SB25', 'LY-SL20', 'LY-SB20'])[1 + floor(random() * 4)::int];
+      sk := (array['LY-SB20', 'LY-SB25', 'LY-SL20', 'LY-SB20'])[1 + floor(random() * 4)::int];
+      select id, name into pid, product_name from public.products where sku = sk;
       price := case when product_name like '%sablon%' then 7500 when product_name like '%2,5%' then 13500 else 11500 end
                + case when lanyard_qty >= 500 then -1000 else 0 end;
       insert into public.quotation_items (quotation_id, product_id, description, qty, unit_price)
       values (q, pid, product_name || ' + kait', lanyard_qty, price);
       if gelang_qty > 0 then
-        select id, name into pid, product_name from public.products where sku = (array['GL-TYV', 'GL-WVN'])[1 + floor(random() * 2)::int];
+        sk := (array['GL-TYV', 'GL-WVN'])[1 + floor(random() * 2)::int];
+        select id, name into pid, product_name from public.products where sku = sk;
         insert into public.quotation_items (quotation_id, product_id, description, qty, unit_price)
         values (q, pid, product_name, gelang_qty, case when product_name like '%tyvek%' then 3500 else 6500 end);
       end if;
       if random() < 0.25 then
-        select id, name into pid, product_name from public.products where sku = (array['ID-PVC', 'PN-PNT'])[1 + floor(random() * 2)::int];
+        sk := (array['ID-PVC', 'PN-PNT'])[1 + floor(random() * 2)::int];
+        select id, name into pid, product_name from public.products where sku = sk;
         insert into public.quotation_items (quotation_id, product_id, description, qty, unit_price)
         values (q, pid, product_name, least(lanyard_qty, 300), case when product_name like 'ID%' then 6000 else 5000 end);
       end if;
@@ -180,7 +185,7 @@ begin
 
       if wstage <> 'persiapan' then
         -- material usage
-        k := (select coalesce(sum(qty), 0) from public.sales_order_items soi join public.products pp on pp.id = soi.product_id
+        k := (select coalesce(sum(soi.qty), 0) from public.sales_order_items soi join public.products pp on pp.id = soi.product_id
               where soi.sales_order_id = so and pp.product_type = 'manufactured')::int;
         insert into public.wo_material_usage (work_order_id, product_id, qty_used, unit_cost, line_cost, recorded_at)
         select wo, pp.id, round(k * x.factor * (0.95 + random() * 0.1)), 0, 0, d_dp + interval '2 days'
@@ -291,7 +296,10 @@ declare r record;
 begin
   for r in select s.*, p.unit_cost, p.name pname from public.stock_adjustments s join public.products p on p.id = s.product_id loop
     perform private.post_journal('stock_adjustment', r.id, (r.created_at at time zone 'Asia/Jakarta')::date,
-      'Stok ' || r.pname || ' · ' || r.reason, private.coa('1-1400'), private.coa('3-1000'), round(r.qty_change * r.unit_cost, 2));
+      'Stok ' || r.pname || ' · ' || r.reason, private.coa('1-1400'),
+      case when r.reason = 'Pembelian stok bulanan'
+           then (select coa_id from public.bank_accounts where name = 'BCA Operasional') else private.coa('3-1000') end,
+      round(r.qty_change * r.unit_cost, 2));
   end loop;
 end $$;
 update public.expenses set amount = amount;
