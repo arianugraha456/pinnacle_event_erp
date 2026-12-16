@@ -29,6 +29,7 @@ export default function QuotationEdit() {
   const [eventDate, setEventDate] = useState('')
   const [driveLink, setDriveLink] = useState('')
   const [dpPercent, setDpPercent] = useState(50)
+  const [versions, setVersions] = useState<Pick<Quotation, 'id' | 'quotation_number' | 'revision' | 'status' | 'total' | 'created_at'>[]>([])
 
   const load = useCallback(async () => {
     const { data } = await supabase.from('quotations').select('*').eq('id', id!).single()
@@ -47,6 +48,10 @@ export default function QuotationEdit() {
     setItems(mapped)
     setContact(c as Contact)
     setSoId(so?.id ?? null)
+    const root = qq.parent_id ?? qq.id
+    const { data: vs } = await supabase.from('quotations').select('id, quotation_number, revision, status, total, created_at')
+      .or(`id.eq.${root},parent_id.eq.${root}`).order('revision')
+    setVersions((vs as typeof versions) ?? [])
     if (qq.lead_id) {
       const { data: l } = await supabase.from('leads').select('*').eq('id', qq.lead_id).single()
       setLead(l as Lead)
@@ -64,7 +69,9 @@ export default function QuotationEdit() {
 
   if (!q) return <div className="text-sm text-slate-400">Memuat…</div>
 
-  const editable = canSell(user) && (q.status === 'draft' || q.status === 'sent')
+  // only a draft can be edited; a quotation already sent to the customer is revised as a new version
+  const editable = canSell(user) && q.status === 'draft'
+  const decidable = canSell(user) && (q.status === 'draft' || q.status === 'sent')
   const subtotal = items.reduce((a, i) => a + i.qty * i.unit_price, 0)
   const total = Math.max(subtotal - discount, 0)
 
@@ -72,11 +79,9 @@ export default function QuotationEdit() {
     setBusy(true)
     setError(null)
     try {
-      await saveItems(supabase, 'quotation_items', 'quotation_id', q.id, original, items)
-      // editing a quotation that was already sent to the customer = a new revision
-      const revision = dirty && q.status === 'sent' ? q.revision + 1 : q.revision
+      if (editable) await saveItems(supabase, 'quotation_items', 'quotation_id', q.id, original, items)
       const { error } = await supabase.from('quotations').update({
-        discount, valid_until: validUntil || null, notes: notes || null, revision, ...(status ? { status } : {}),
+        ...(editable ? { discount, valid_until: validUntil || null, notes: notes || null } : {}), ...(status ? { status } : {}),
       }).eq('id', q.id)
       if (error) throw error
       await load()
@@ -92,6 +97,15 @@ export default function QuotationEdit() {
       const reason = window.prompt('Tandai lead sebagai Lost? Isi alasannya (kosongkan bila lead masih berjalan):')
       if (reason) await supabase.from('leads').update({ stage: 'lost', lost_reason: reason, updated_at: new Date().toISOString() }).eq('id', lead.id)
     }
+  }
+
+  const revise = async () => {
+    setBusy(true)
+    setError(null)
+    const { data, error } = await supabase.rpc('revise_quotation', { p_quotation_id: q.id })
+    setBusy(false)
+    if (error) return setError(errMsg(error))
+    nav(`/quotation/${data}`)
   }
 
   const accept = async () => {
@@ -121,7 +135,10 @@ export default function QuotationEdit() {
           <button className="btn btn-ghost" onClick={() => window.print()}>Cetak / PDF</button>
           {editable && <>
             <button className="btn btn-ghost" disabled={busy} onClick={() => save()}>Simpan</button>
-            {q.status === 'draft' && <button className="btn btn-primary" disabled={busy || !items.length} onClick={() => save('sent')}>Tandai Terkirim</button>}
+            <button className="btn btn-primary" disabled={busy || !items.length} onClick={() => save('sent')}>Tandai Terkirim</button>
+          </>}
+          {decidable && <>
+            {q.status === 'sent' && <button className="btn btn-ghost" disabled={busy} onClick={revise}>Buat Revisi</button>}
             <button className="btn btn-danger" disabled={busy} onClick={reject}>Ditolak</button>
             <button className="btn btn-lime" disabled={busy || !items.length} onClick={() => setAccepting(true)}>Diterima → Buat SO</button>
           </>}
@@ -129,8 +146,11 @@ export default function QuotationEdit() {
         </>}
       />
       <ErrorBox error={error} />
-      {q.status === 'sent' && dirty && (
-        <div className="no-print mb-4 rounded-lg bg-blue-50 px-4 py-3 text-sm text-brand">Perubahan pada quotation yang sudah terkirim akan disimpan sebagai revisi {q.revision + 1}.</div>
+      {q.status === 'sent' && canSell(user) && (
+        <div className="no-print mb-4 rounded-lg bg-blue-50 px-4 py-3 text-sm text-brand">Quotation ini sudah dikirim ke customer. Untuk mengubah harga atau item, klik Buat Revisi. Versi lama tetap tersimpan sebagai histori.</div>
+      )}
+      {q.status === 'revised' && (
+        <div className="no-print mb-4 rounded-lg bg-slate-100 px-4 py-3 text-sm">Versi ini sudah direvisi. Lihat versi terbaru di histori di bawah.</div>
       )}
 
       <div className="card print-area p-8">
@@ -173,6 +193,26 @@ export default function QuotationEdit() {
           </div>
         </div>
       </div>
+
+      {versions.length > 1 && (
+        <div className="card no-print mt-6 p-6">
+          <h2 className="mb-3 font-semibold">Histori penawaran</h2>
+          <table className="w-full">
+            <thead className="bg-slate-50"><tr><th className="th">Versi</th><th className="th">Nomor</th><th className="th">Tanggal</th><th className="th">Status</th><th className="th text-right">Total</th></tr></thead>
+            <tbody className="divide-y divide-slate-100">
+              {versions.map((v) => (
+                <tr key={v.id} className={v.id === q.id ? 'bg-blue-50' : ''}>
+                  <td className="td">{v.revision === 0 ? 'Awal' : `Revisi ${v.revision}`}</td>
+                  <td className="td"><Link className="text-brand" to={`/quotation/${v.id}`}>{v.quotation_number}</Link></td>
+                  <td className="td">{tanggal(v.created_at)}</td>
+                  <td className="td"><Badge cls={QUOTATION_STATUS[v.status].cls}>{QUOTATION_STATUS[v.status].label}</Badge></td>
+                  <td className="td text-right">{rupiah(v.total)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
 
       <Modal title="Quotation diterima: buat Sales Order" open={accepting} onClose={() => setAccepting(false)}>
         <p className="mb-4 text-sm text-slate-500">

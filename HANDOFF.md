@@ -1,0 +1,103 @@
+# HANDOFF: Pinnacle Event ERP
+
+This file is for continuing work in a normal Claude Code session (outside the Claude Project).
+Last updated 2026-12-16.
+
+## What it is
+ERP for Pinnacle Event (event merchandise). Lanyards are made in-house. Wristbands and other items are
+maklun: bought from suppliers and resold with a markup. There are three roles: Owner, Sales, Produksi.
+Revenue is about Rp75 to 100 juta per month, with roughly 100 leads/SO/WO/invoices per month.
+
+- **Live app:** https://erp-web-production-d07584ef.up.railway.app
+- **Repo:** arianugraha456/pinnacle_event_erp. The branch `claude/project-thread-64h63v` is the default branch. There is no `main` yet.
+
+## Stack
+- React 19, Vite, TypeScript, Tailwind v4 (`@utility` classes in `src/index.css`), react-router-dom v7, lucide-react.
+- Supabase (Postgres, Auth, RLS). The frontend uses only the publishable key.
+- Hosted on Railway and served by `serve -s dist` (`npm start`).
+
+## Folder layout
+```
+src/
+  lib/          supabase client, auth (role helpers), types, format (labels/enums), finance (RPC wrappers)
+  components/   Layout (navy sidebar), ui (PageHeader, Modal, Badge, Stat…), ItemsEditor, DocHeader (print), Logo
+  pages/        Dashboard, Leads, Contacts, Quotations, QuotationEdit, SalesOrders, SalesOrderDetail,
+                Invoices, InvoiceDetail, WorkOrders, WorkOrderDetail, PurchaseOrders, PurchaseOrderDetail,
+                Products, ProfitLoss, BalanceSheet, CashExpenses, Journal
+supabase/
+  migrations/   SQL migrations, all already applied to the live project
+  seed/demo_seed.sql   demo data generator (Jul to Dec 2026)
+```
+
+## Supabase
+- **Project:** "pinnacle-event-erp", ref `auvllqxfeycbzacvoiop`, region ap-southeast-1, URL https://auvllqxfeycbzacvoiop.supabase.co.
+- **Keys:** `.env.local` (gitignored) holds `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`. See `.env.example`. Never commit secrets.
+- **Migrations** (applied, in order):
+  1. `20261216_rls_roles_and_dp_gating.sql`: roles from `app_users`, RLS, DP gating for WO and project PO, payment recompute.
+  2. `20261216120000_crm_sales_automation.sql`: quotation status/revision, `app_settings` (dp_percent 50, due days 7), auto numbering QT/SO/INV-DP/INV-PL as `PREFIX/YYYY/MM/0001`, totals from items, automatic DP invoice on SO insert, RPC `create_so_from_quotation`.
+  3. `20261216140000_work_order_production.sql`: WO fields, `wo_stage_logs`, `stock_adjustments`, WO/PO numbering, material cost snapshot and stock deduction (no negative stock).
+  4. `20261216160000_accounting_core.sql`:
+     - chart of accounts seeded
+     - `journal_entries` and `journal_lines` (owner only)
+     - auto-posting triggers
+     - RPCs `create_manual_journal`, `account_balances`, `monthly_profit`
+  5. `20261216180000_business_flow_v2.sql`: the client's "ALUR BISNIS DETAIL" spec. See Business rules below.
+- Postgres functions live in schema `private`, run as security definer with search_path `''`. Public RPCs are security invoker.
+
+## Roles (enforced in the database by RLS and triggers, not only in the UI)
+| Action | Owner | Sales | Produksi |
+|---|---|---|---|
+| See all data | yes | yes | yes |
+| Leads, quotations, SO, invoices | yes | yes | no |
+| Record payments (reconcile), bank, expenses, journals | yes | no | no |
+| Work Order and material usage | yes | no | yes |
+| PO stok | yes | no | yes |
+| PO proyek | yes | no | no |
+| Pay supplier (PO) | yes | no | no |
+
+Users who are not in `app_users` see nothing.
+
+**Demo accounts** (dummy emails): owner@example.com, sales@example.com, produksi@example.com. aria has the passwords. They are not stored in the repo.
+
+## Business rules (as implemented)
+1. **Leads.** A lead moves new → follow_up → negotiation → won/lost. Lost requires a reason. It records source, `customer_category`, priority and event date. A Won lead (set manually, or automatically when its quotation is accepted) is ready for a quotation.
+2. **Quotations.**
+   - Only a draft can be edited.
+   - A sent quotation is changed through `revise_quotation`, which creates a new version numbered `-R1`, `-R2`, and so on. The old version is marked `revised`, so the history is kept.
+   - Accepting a quotation calls `create_so_from_quotation`.
+3. **Sales Order.** Inserting an SO creates the DP invoice (`dp_percent` in `app_settings`). `dp_reconciled` turns true when the DP invoice is fully paid. Only the owner records payments.
+4. **Gate.** A Work Order and a project PO need the DP to be paid. A stock PO is never gated.
+5. **Purchase Order.**
+   - Status flow: draft → ordered → received, or cancelled.
+   - On received: stock goes up, `unit_cost` is recalculated as a moving average, and the journal posts Dr Persediaan (1-1400) / Cr Utang Usaha (2-1100).
+   - Supplier payment uses `pay_purchase_order` (owner only) and posts Dr Utang Usaha / Cr Kas or Bank.
+6. **Stock.** Every product except `manufactured` (lanyards, made to order) is tracked and cannot go negative. `is_stocked` means "regular stock, watch the reorder point". `reorder_point` is set per SKU. The Products page shows reorder, overstock and idle-for-90-days items and can create a stock PO for low items.
+7. **Work Order.** Stages are persiapan → produksi → finishing → selesai. Material usage reduces stock and posts HPP bahan baku (5-1000).
+8. **Delivery.** `deliver_sales_order` requires the DP paid and the WO selesai if the SO contains lanyards. It then:
+   - issues the non-manufactured items from stock (`so_stock_issues`, HPP 5-2000)
+   - sets `delivered_at`
+   - creates the Pelunasan invoice automatically
+
+   There are only two payment terms: DP and Pelunasan.
+9. **Accounting.**
+   - Revenue is recognised when an invoice is **paid**: a payment posts Dr Kas/Bank, Cr Pendapatan 4-1000. Invoices themselves are not journalled.
+   - P&L = revenue − HPP (5-xxxx) − expenses (6-xxxx).
+   - The balance sheet comes from `account_balances`.
+   - `v_sales_order_hpp` = material cost + goods issued.
+
+## Railway
+- Project "pinnacle-event-erp", service `erp-web` (id 428ac78a-91a8-41c0-a0b6-ee06aca7af90), env production. It deploys from branch `claude/project-thread-64h63v`.
+- Build variables: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`. They are build-time, so a change needs a rebuild.
+- **Note:** a push did not always auto-deploy. Reconnecting the service source to the same branch (Railway MCP `connect-service-source`), or a manual redeploy in the dashboard, triggers the build.
+
+## Demo data
+All current data is dummy data. aria asked to wipe everything and seed Jul to Dec 2026: about 139 leads, 85 SO, 83 WO, 163 invoices, 35 expenses. The seed predates the PO module: raw material restocks are stock adjustments, and maklun goods have no PO, so HPP for wristbands is not in the history yet. **Re-seeding with stock POs and project POs is the next step.** Deleting data through Supabase asks for user confirmation.
+
+## Open items
+- DP percentage is not confirmed by the client. 50% is a placeholder in `app_settings.dp_percent`.
+- Create a `main` branch so PRs have a base (waiting for aria's OK).
+- Create a separate read-only or demo account for the client.
+- Re-seed demo data using POs (see above). End-to-end test of the new PO and delivery UI by role.
+- Supabase Auth: enable leaked password protection (dashboard setting).
+- Swap demo emails for real staff emails before go-live.
+- Project rules: no data migration from old systems; design documents are stored as Google Drive links (SO `drive_link`), not uploads; do not add paid services without asking.

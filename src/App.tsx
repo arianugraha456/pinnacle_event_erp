@@ -18,6 +18,8 @@ import ProfitLoss from './pages/ProfitLoss'
 import BalanceSheet from './pages/BalanceSheet'
 import CashExpenses from './pages/CashExpenses'
 import Journal from './pages/Journal'
+import PurchaseOrders from './pages/PurchaseOrders'
+import PurchaseOrderDetail from './pages/PurchaseOrderDetail'
 
 function Protected() {
   const { session, user, loading, signOut } = useAuth()
@@ -56,6 +58,8 @@ export default function App() {
             <Route path="invoice" element={<Invoices />} />
             <Route path="invoice/:id" element={<InvoiceDetail />} />
             <Route path="produk" element={<Products />} />
+            <Route path="purchase-order" element={<PurchaseOrders />} />
+            <Route path="purchase-order/:id" element={<PurchaseOrderDetail />} />
             <Route path="work-order" element={<WorkOrders />} />
             <Route path="work-order/:id" element={<WorkOrderDetail />} />
             <Route path="keuangan/laba-rugi" element={<ProfitLoss />} />

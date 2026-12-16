@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
-import { canProduce, canSell, useAuth } from '../lib/auth'
+import { canProduce, canSell, isOwner, useAuth } from '../lib/auth'
 import { CreateWorkOrder, STAGE_CLS } from './WorkOrders'
 import { Badge, ErrorBox, Field, PageHeader } from '../components/ui'
 import { ItemsEditor, saveItems } from '../components/ItemsEditor'
-import { errMsg, INVOICE_STATUS, rupiah, tanggal, woStageLabel } from '../lib/format'
+import { errMsg, INVOICE_STATUS, PO_STATUS, rupiah, tanggal, woStageLabel } from '../lib/format'
 import { SO_STATUS } from './SalesOrders'
-import type { Contact, Invoice, Item, Product, SalesOrder, WorkOrder } from '../lib/types'
+import type { Contact, Invoice, Item, Product, PurchaseOrder, SalesOrder, WorkOrder } from '../lib/types'
+import { CreatePurchaseOrder } from './PurchaseOrders'
 
 export default function SalesOrderDetail() {
   const { id } = useParams()
@@ -27,6 +28,9 @@ export default function SalesOrderDetail() {
   const [saved, setSaved] = useState(false)
   const [wos, setWos] = useState<WorkOrder[]>([])
   const [creatingWo, setCreatingWo] = useState(false)
+  const [creatingPo, setCreatingPo] = useState(false)
+  const [pos, setPos] = useState<PurchaseOrder[]>([])
+  const [hpp, setHpp] = useState<{ material_cost: number; goods_cost: number; total_hpp: number } | null>(null)
 
   const load = useCallback(async () => {
     const { data } = await supabase.from('sales_orders').select('*').eq('id', id!).single()
@@ -37,6 +41,12 @@ export default function SalesOrderDetail() {
     setDiscount(Number(s.discount))
     const { data: w } = await supabase.from('work_orders').select('*').eq('sales_order_id', id!)
     setWos((w as WorkOrder[]) ?? [])
+    const [{ data: p }, { data: h }] = await Promise.all([
+      supabase.from('purchase_orders').select('*').eq('sales_order_id', id!).order('created_at'),
+      supabase.from('v_sales_order_hpp').select('material_cost, goods_cost, total_hpp').eq('sales_order_id', id!).maybeSingle(),
+    ])
+    setPos((p as PurchaseOrder[]) ?? [])
+    setHpp(h as typeof hpp)
     const [{ data: its }, { data: c }, { data: inv }, { data: qt }] = await Promise.all([
       supabase.from('sales_order_items').select('*').eq('sales_order_id', id!).order('id'),
       supabase.from('contacts').select('*').eq('id', s.contact_id).single(),
@@ -84,19 +94,15 @@ export default function SalesOrderDetail() {
     setBusy(false)
   }
 
-  const issuePelunasan = async () => {
+  const needsWo = items.some((i) => products.find((p) => p.id === i.product_id)?.product_type === 'manufactured')
+  const woDone = wos.some((w) => w.stage === 'selesai')
+  const readyToShip = so.dp_reconciled && !so.delivered_at && so.status !== 'cancelled' && (!needsWo || woDone)
+
+  const deliver = async () => {
+    if (!window.confirm('Tandai barang sudah dikirim? Stok barang maklun berkurang dan Invoice Pelunasan terbit otomatis.')) return
     setBusy(true)
     setError(null)
-    const [{ data: setting }, { data: dpRow }] = await Promise.all([
-      supabase.from('app_settings').select('value').eq('key', 'pelunasan_due_days').maybeSingle(),
-      supabase.from('invoices').select('amount').eq('sales_order_id', so.id).eq('invoice_type', 'dp').maybeSingle(),
-    ])
-    const due = new Date()
-    due.setDate(due.getDate() + Number(setting?.value ?? 7))
-    const { error } = await supabase.from('invoices').insert({
-      sales_order_id: so.id, invoice_type: 'pelunasan', invoice_number: '',
-      amount: Math.max(Number(so.total) - Number(dpRow?.amount ?? 0), 0), due_date: due.toISOString().slice(0, 10),
-    })
+    const { error } = await supabase.rpc('deliver_sales_order', { p_so: so.id })
     if (error) setError(errMsg(error))
     await load()
     setBusy(false)
@@ -116,7 +122,8 @@ export default function SalesOrderDetail() {
         subtitle={`${contact?.organization_name || contact?.name || ''}${quotationNo ? ` · dari ${quotationNo}` : ''}`}
         actions={<>
           <Badge cls={`${SO_STATUS[so.status].cls} self-center`}>{SO_STATUS[so.status].label}</Badge>
-          {so.dp_reconciled ? <Badge cls="bg-lime text-ink self-center">DP Lunas · siap produksi</Badge>
+          {so.delivered_at ? <Badge cls="bg-ink text-lime self-center">Terkirim {tanggal(so.delivered_at)}</Badge>
+            : so.dp_reconciled ? <Badge cls="bg-lime text-ink self-center">DP Lunas · siap produksi</Badge>
             : <Badge cls="bg-slate-100 text-ink self-center">Menunggu pembayaran DP</Badge>}
           {editable && <button className="btn btn-primary" disabled={busy} onClick={save}>{saved ? 'Tersimpan ✓' : 'Simpan'}</button>}
           {editable && !so.dp_reconciled && <button className="btn btn-danger" onClick={cancel}>Batalkan SO</button>}
@@ -158,11 +165,13 @@ export default function SalesOrderDetail() {
               <div className="mt-1 flex justify-between text-sm"><span>{rupiah(i.amount)}</span><span className="text-slate-500">jatuh tempo {tanggal(i.due_date)}</span></div>
             </Link>
           ))}
-          {editable && !pelunasan && (
-            <button className="btn btn-ghost w-full" disabled={busy || !so.dp_reconciled} onClick={issuePelunasan}
-              title={so.dp_reconciled ? '' : 'Tersedia setelah DP lunas'}>
-              Terbitkan Invoice Pelunasan
-            </button>
+          {!pelunasan && !so.delivered_at && so.status !== 'cancelled' && (
+            <>
+              <button className="btn btn-lime w-full" disabled={busy || !readyToShip} onClick={deliver}>Tandai Barang Terkirim</button>
+              <p className="mt-2 text-xs text-slate-500">
+                {!so.dp_reconciled ? 'Tersedia setelah DP lunas.' : needsWo && !woDone ? 'Tersedia setelah Work Order selesai.' : 'Invoice Pelunasan terbit otomatis saat barang ditandai terkirim.'}
+              </p>
+            </>
           )}
           {!so.dp_reconciled && <p className="mt-3 text-xs text-slate-500">Purchase Order proyek dan Work Order baru bisa dibuat setelah DP direkonsiliasi oleh Owner.</p>}
           <h2 className="mb-4 mt-8 font-semibold">Produksi</h2>
@@ -176,9 +185,32 @@ export default function SalesOrderDetail() {
             ? (canProduce(user) ? <button className="btn btn-primary w-full" onClick={() => setCreatingWo(true)}>Buat Work Order</button>
               : <p className="text-xs text-slate-500">DP lunas. Menunggu tim produksi membuat Work Order.</p>)
             : <p className="text-xs text-slate-500">Belum bisa dibuat: menunggu DP lunas.</p>)}
+
+          <h2 className="mb-4 mt-8 font-semibold">PO Proyek</h2>
+          {pos.map((p) => (
+            <Link key={p.id} to={`/purchase-order/${p.id}`} className="mb-3 flex items-center justify-between rounded-xl border border-slate-200 p-4 hover:border-brand">
+              <div><div className="text-sm font-semibold">{p.po_number}</div><div className="text-xs text-slate-500">{rupiah(p.total)}</div></div>
+              <Badge cls={PO_STATUS[p.status].cls}>{PO_STATUS[p.status].label}</Badge>
+            </Link>
+          ))}
+          {pos.length === 0 && <p className="mb-3 text-xs text-slate-500">Belum ada PO khusus untuk pesanan ini.</p>}
+          {isOwner(user) && so.dp_reconciled && !so.delivered_at && <button className="btn btn-ghost w-full" onClick={() => setCreatingPo(true)}>Buat PO Proyek</button>}
+
+          {hpp && Number(hpp.total_hpp) > 0 && (
+            <>
+              <h2 className="mb-3 mt-8 font-semibold">HPP & Margin</h2>
+              <div className="space-y-1 text-sm">
+                <div className="flex justify-between"><span className="text-slate-500">Bahan baku (WO)</span><span>{rupiah(hpp.material_cost)}</span></div>
+                <div className="flex justify-between"><span className="text-slate-500">Barang maklun dikirim</span><span>{rupiah(hpp.goods_cost)}</span></div>
+                <div className="flex justify-between border-t border-slate-200 pt-1 font-semibold"><span>Total HPP</span><span>{rupiah(hpp.total_hpp)}</span></div>
+                <div className="flex justify-between"><span className="text-slate-500">Margin kotor</span><span className="font-semibold">{rupiah(Number(so.total) - Number(hpp.total_hpp))} ({Math.round(((Number(so.total) - Number(hpp.total_hpp)) / Math.max(Number(so.total), 1)) * 100)}%)</span></div>
+              </div>
+            </>
+          )}
         </div>
       </div>
       <CreateWorkOrder open={creatingWo} onClose={() => setCreatingWo(false)} presetSo={so} />
+      <CreatePurchaseOrder open={creatingPo} onClose={() => setCreatingPo(false)} presetSo={so} />
     </div>
   )
 }

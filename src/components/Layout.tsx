@@ -2,7 +2,7 @@ import { NavLink, Outlet } from 'react-router-dom'
 import { isOwner, useAuth } from '../lib/auth'
 import { ROLE_LABEL } from '../lib/format'
 import { Logo } from './Logo'
-import { BookOpen, Boxes, ClipboardList, Factory, FileText, LayoutDashboard, LogOut, Receipt, Scale, Target, TrendingUp, Users, Wallet } from 'lucide-react'
+import { BookOpen, Boxes, ClipboardList, Factory, FileText, LayoutDashboard, LogOut, Receipt, ShoppingCart, Scale, Target, TrendingUp, Users, Wallet } from 'lucide-react'
 
 const NAV = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
@@ -13,8 +13,9 @@ const NAV = [
   { to: '/quotation', label: 'Quotation', icon: FileText },
   { to: '/sales-order', label: 'Sales Order', icon: ClipboardList },
   { to: '/invoice', label: 'Invoice', icon: Receipt },
-  { section: 'Produksi' },
+  { section: 'Produksi & Stok' },
   { to: '/work-order', label: 'Work Order', icon: Factory },
+  { to: '/purchase-order', label: 'Purchase Order', icon: ShoppingCart },
   { to: '/produk', label: 'Produk & Stok', icon: Boxes },
   { section: 'Keuangan', owner: true },
   { to: '/keuangan/laba-rugi', label: 'Laba Rugi', icon: TrendingUp, owner: true },

@@ -4,7 +4,7 @@ import { supabase } from '../lib/supabase'
 import { canSell, useAuth } from '../lib/auth'
 import { Badge, Empty, ErrorBox, Field, Modal, PageHeader } from '../components/ui'
 import { ContactForm } from './Contacts'
-import { errMsg, PRIORITIES, QUOTATION_STATUS, rupiah, SOURCES, STAGES, stageLabel, tanggal } from '../lib/format'
+import { CUSTOMER_CATEGORIES, errMsg, PRIORITIES, QUOTATION_STATUS, rupiah, SOURCES, STAGES, stageLabel, tanggal } from '../lib/format'
 import type { AppUser, Contact, Lead, LeadStage, Quotation } from '../lib/types'
 
 const PRIORITY_CLS = { low: 'bg-slate-100 text-slate-600', medium: 'bg-brand-20 text-brand', high: 'bg-ink text-lime' }
@@ -21,6 +21,7 @@ function LeadForm({ lead, contacts, users, onSaved, onClose, reloadContacts }: {
     source: lead.source ?? 'instagram', priority: lead.priority ?? 'medium', stage: lead.stage ?? 'new',
     event_date: lead.event_date ?? '', product_interest: lead.product_interest ?? '',
     estimated_value: lead.estimated_value?.toString() ?? '', lost_reason: lead.lost_reason ?? '', notes: lead.notes ?? '',
+    customer_category: lead.customer_category ?? '',
   })
   const [newContact, setNewContact] = useState(false)
   const [quotes, setQuotes] = useState<Quotation[]>([])
@@ -42,7 +43,7 @@ function LeadForm({ lead, contacts, users, onSaved, onClose, reloadContacts }: {
       contact_id: f.contact_id, sales_id: f.sales_id || null, source: f.source, priority: f.priority, stage: f.stage,
       event_date: f.event_date || null, product_interest: f.product_interest || null,
       estimated_value: f.estimated_value ? Number(f.estimated_value) : null,
-      lost_reason: f.stage === 'lost' ? f.lost_reason : null, notes: f.notes || null, updated_at: new Date().toISOString(),
+      lost_reason: f.stage === 'lost' ? f.lost_reason : null, notes: f.notes || null, customer_category: f.customer_category || null, updated_at: new Date().toISOString(),
     }
     const { data, error } = lead.id
       ? await supabase.from('leads').update(payload).eq('id', lead.id).select().single()
@@ -102,6 +103,12 @@ function LeadForm({ lead, contacts, users, onSaved, onClose, reloadContacts }: {
           {SOURCES.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
         </select>
       </Field>
+      <Field label="Kategori customer">
+        <select className="input" value={f.customer_category} onChange={(e) => set('customer_category', e.target.value)}>
+          <option value="">-</option>
+          {CUSTOMER_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+        </select>
+      </Field>
       <Field label="Prioritas">
         <select className="input" value={f.priority} onChange={(e) => set('priority', e.target.value)}>
           {PRIORITIES.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
@@ -118,7 +125,7 @@ function LeadForm({ lead, contacts, users, onSaved, onClose, reloadContacts }: {
       </Field>
       <Field label="Tahap">
         <select className="input" value={f.stage} onChange={(e) => set('stage', e.target.value)}>
-          {STAGES.filter((s) => s.key !== 'won' || f.stage === 'won').map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
+          {STAGES.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
         </select>
       </Field>
       {f.stage === 'lost' && (
@@ -141,7 +148,7 @@ function LeadForm({ lead, contacts, users, onSaved, onClose, reloadContacts }: {
 
       {editable && (
         <div className="col-span-2 flex justify-between gap-2">
-          <button type="button" className="btn btn-lime" disabled={busy || f.stage === 'won' || f.stage === 'lost'} onClick={makeQuotation}>+ Buat Quotation</button>
+          <button type="button" className="btn btn-lime" disabled={busy || f.stage === 'lost'} onClick={makeQuotation}>+ Buat Quotation</button>
           <div className="flex gap-2">
             <button type="button" className="btn btn-ghost" onClick={onClose}>Batal</button>
             <button className="btn btn-primary" disabled={busy}>Simpan</button>
@@ -181,7 +188,6 @@ export default function Leads() {
   const moveTo = async (lead: Lead, stage: LeadStage, reason?: string) => {
     setError(null)
     if (stage === lead.stage) return
-    if (stage === 'won') return setError('Lead menjadi Won otomatis saat quotation diterima dan Sales Order dibuat. Buka lead lalu buat quotation.')
     if (stage === 'lost' && !reason) { setLostFor(lead); setLostReason(''); return }
     setLeads((p) => p.map((l) => (l.id === lead.id ? { ...l, stage } : l)))
     const { error } = await supabase.from('leads')
@@ -204,7 +210,7 @@ export default function Leads() {
     <div>
       <PageHeader
         title="Lead"
-        subtitle="Geser kartu untuk mengubah tahap. Won terjadi otomatis saat quotation diterima."
+        subtitle="Geser kartu untuk mengubah tahap. Lead Won siap dibuatkan quotation. Lead juga otomatis Won saat quotation diterima."
         actions={<>
           <div className="flex rounded-lg border border-slate-200 bg-white p-1 text-sm">
             {(['kanban', 'table'] as const).map((v) => (
@@ -262,13 +268,14 @@ export default function Leads() {
         <div className="card overflow-hidden">
           <table className="w-full">
             <thead className="bg-slate-50"><tr>
-              <th className="th">Customer</th><th className="th">Produk</th><th className="th">Sumber</th><th className="th">Estimasi</th>
+              <th className="th">Customer</th><th className="th">Kategori</th><th className="th">Produk</th><th className="th">Sumber</th><th className="th">Estimasi</th>
               <th className="th">Event</th><th className="th">Sales</th><th className="th">Tahap</th>
             </tr></thead>
             <tbody className="divide-y divide-slate-100">
               {filtered.map((l) => (
                 <tr key={l.id} className="cursor-pointer hover:bg-slate-50" onClick={() => setEditing(l)}>
                   <td className="td font-medium">{l.contacts?.organization_name || l.contacts?.name}</td>
+                  <td className="td">{l.customer_category ?? '-'}</td>
                   <td className="td">{l.product_interest ?? '-'}</td>
                   <td className="td">{SOURCES.find((s) => s.key === l.source)?.label}</td>
                   <td className="td">{rupiah(l.estimated_value)}</td>

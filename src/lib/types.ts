@@ -2,7 +2,7 @@ export type Role = 'owner' | 'sales' | 'production'
 export type LeadStage = 'new' | 'follow_up' | 'negotiation' | 'won' | 'lost'
 export type LeadSource = 'instagram' | 'referral' | 'website' | 'whatsapp' | 'other'
 export type Priority = 'low' | 'medium' | 'high'
-export type QuotationStatus = 'draft' | 'sent' | 'accepted' | 'rejected'
+export type QuotationStatus = 'draft' | 'sent' | 'accepted' | 'rejected' | 'revised'
 export type InvoiceStatus = 'unpaid' | 'partial' | 'paid'
 
 export interface AppUser { id: string; auth_user_id: string; full_name: string; role: Role; is_active: boolean }
@@ -12,12 +12,13 @@ export interface Contact {
 }
 export interface Product {
   id: string; sku: string; name: string; product_type: 'manufactured' | 'maklun' | 'raw_material'
-  uom: string; is_stocked: boolean; current_stock: number; unit_cost: number
+  uom: string; is_stocked: boolean; current_stock: number; unit_cost: number; reorder_point: number
 }
 export interface Lead {
   id: string; contact_id: string | null; sales_id: string | null; source: LeadSource; priority: Priority
   stage: LeadStage; event_date: string | null; product_interest: string | null; estimated_value: number | null
   lost_reason: string | null; notes: string | null; created_at: string; updated_at: string
+  customer_category: string | null
   contacts?: Pick<Contact, 'name' | 'organization_name' | 'phone'> | null
   app_users?: Pick<AppUser, 'full_name'> | null
 }
@@ -27,13 +28,13 @@ export interface Item {
 export interface Quotation {
   id: string; lead_id: string | null; contact_id: string; quotation_number: string; valid_until: string | null
   subtotal: number; discount: number; total: number; notes: string | null; status: QuotationStatus
-  revision: number; created_at: string; updated_at: string
+  revision: number; parent_id: string | null; created_at: string; updated_at: string
   contacts?: Pick<Contact, 'name' | 'organization_name'> | null
 }
 export interface SalesOrder {
   id: string; quotation_id: string | null; lead_id: string | null; contact_id: string; so_number: string
   status: 'draft' | 'confirmed' | 'cancelled'; event_date: string | null; drive_link: string | null
-  total: number; discount: number; dp_reconciled: boolean; created_at: string
+  total: number; discount: number; dp_reconciled: boolean; created_at: string; delivered_at: string | null
   contacts?: Pick<Contact, 'name' | 'organization_name'> | null
 }
 export interface Invoice {
@@ -54,3 +55,14 @@ export interface MaterialUsage {
   id: string; work_order_id: string; product_id: string; qty_used: number; unit_cost: number; line_cost: number; recorded_at: string
   products?: Pick<Product, 'name' | 'sku' | 'uom'> | null
 }
+
+export type PoStatus = 'draft' | 'ordered' | 'received' | 'cancelled'
+export interface PurchaseOrder {
+  id: string; po_number: string; kind: 'stock' | 'project'; sales_order_id: string | null; supplier_id: string
+  status: PoStatus; total: number; notes: string | null; expected_date: string | null; ordered_at: string | null
+  received_at: string | null; cancelled_at: string | null; paid_at: string | null; paid_bank_account_id: string | null
+  created_at: string
+  contacts?: Pick<Contact, 'name' | 'organization_name'> | null
+  sales_orders?: Pick<SalesOrder, 'so_number'> | null
+}
+export interface PoItem { id?: string; product_id: string; qty: number; unit_cost: number; line_total?: number; received?: boolean }

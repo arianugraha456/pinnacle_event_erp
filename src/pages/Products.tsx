@@ -1,12 +1,42 @@
 import { useCallback, useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { PackagePlus, Plus, SlidersHorizontal } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { canProduce, useAuth } from '../lib/auth'
-import { Empty, ErrorBox, Field, Modal, PageHeader, Stat } from '../components/ui'
+import { Badge, Empty, ErrorBox, Field, Modal, PageHeader, Stat } from '../components/ui'
 import { angka, errMsg, PRODUCT_TYPE, rupiah } from '../lib/format'
 import type { Product } from '../lib/types'
 
 const UOM = ['pcs', 'meter', 'roll', 'kg', 'gram', 'lusin', 'set', 'unit']
+
+// stock is tracked for every product except lanyard (made to order)
+export const tracked = (p: Pick<Product, 'product_type'>) => p.product_type !== 'manufactured'
+export type StockHealth = 'reorder' | 'over' | 'idle' | 'ok'
+export function stockHealth(p: Product, usage90: number): StockHealth {
+  const stock = Number(p.current_stock)
+  if (!tracked(p) || !p.is_stocked) return 'ok'
+  if (stock <= Number(p.reorder_point)) return 'reorder'
+  if (stock > 0 && usage90 <= 0) return 'idle'
+  if (usage90 > 0 && stock > usage90) return 'over' // more than ~3 months of usage
+  return 'ok'
+}
+export const HEALTH: Record<StockHealth, { label: string; cls: string } | null> = {
+  reorder: { label: 'Perlu reorder', cls: 'bg-ink text-lime' },
+  over: { label: 'Overstock', cls: 'bg-brand-20 text-brand' },
+  idle: { label: 'Tidak bergerak 90 hari', cls: 'bg-slate-100 text-slate-600' },
+  ok: null,
+}
+export async function loadUsage90() {
+  const since = new Date(Date.now() - 90 * 864e5).toISOString()
+  const [{ data: u }, { data: g }] = await Promise.all([
+    supabase.from('wo_material_usage').select('product_id, qty_used').gte('recorded_at', since),
+    supabase.from('so_stock_issues').select('product_id, qty').gte('issued_at', since),
+  ])
+  const m: Record<string, number> = {}
+  for (const r of (u as { product_id: string; qty_used: number }[]) ?? []) m[r.product_id] = (m[r.product_id] ?? 0) + Number(r.qty_used)
+  for (const r of (g as { product_id: string; qty: number }[]) ?? []) m[r.product_id] = (m[r.product_id] ?? 0) + Number(r.qty)
+  return m
+}
 
 export default function Products() {
   const { user } = useAuth()
@@ -16,10 +46,12 @@ export default function Products() {
   const [adjusting, setAdjusting] = useState<Product | null>(null)
   const [adj, setAdj] = useState({ qty: '', reason: 'Stok awal' })
   const [error, setError] = useState<string | null>(null)
+  const [usage, setUsage] = useState<Record<string, number>>({})
   const canEdit = canProduce(user)
 
   const load = useCallback(() => {
     supabase.from('products').select('*').order('product_type').order('name').then(({ data }) => setRows((data as Product[]) ?? []))
+    loadUsage90().then(setUsage)
   }, [])
   useEffect(load, [load])
 
@@ -28,7 +60,7 @@ export default function Products() {
     setError(null)
     const payload = {
       sku: editing.sku, name: editing.name, product_type: editing.product_type ?? 'manufactured', uom: editing.uom ?? 'pcs',
-      is_stocked: editing.is_stocked ?? true, unit_cost: Number(editing.unit_cost ?? 0), updated_at: new Date().toISOString(),
+      is_stocked: editing.is_stocked ?? true, unit_cost: Number(editing.unit_cost ?? 0), reorder_point: Number(editing.reorder_point ?? 0), updated_at: new Date().toISOString(),
     }
     const { error } = editing.id
       ? await supabase.from('products').update(payload).eq('id', editing.id)
@@ -50,18 +82,23 @@ export default function Products() {
   }
 
   const filtered = rows.filter((r) => !type || r.product_type === type)
-  const raw = rows.filter((r) => r.product_type === 'raw_material')
-  const stockValue = rows.filter((r) => r.is_stocked).reduce((a, r) => a + Number(r.current_stock) * Number(r.unit_cost), 0)
-  const empty = raw.filter((r) => r.is_stocked && Number(r.current_stock) <= 0).length
+  const stockValue = rows.filter(tracked).reduce((a, r) => a + Number(r.current_stock) * Number(r.unit_cost), 0)
+  const health = (r: Product) => stockHealth(r, usage[r.id] ?? 0)
+  const reorder = rows.filter((r) => health(r) === 'reorder').length
+  const over = rows.filter((r) => ['over', 'idle'].includes(health(r))).length
 
   return (
     <div>
-      <PageHeader title="Produk & Stok" subtitle="Produk jadi, barang maklun, dan bahan baku produksi"
-        actions={canEdit && <button className="btn btn-primary" onClick={() => setEditing({ product_type: 'raw_material', uom: 'pcs', is_stocked: true })}><Plus size={16} />Produk</button>} />
-      <div className="mb-6 grid gap-4 md:grid-cols-3">
+      <PageHeader title="Produk & Stok" subtitle="Stok bertambah dari PO yang diterima dan berkurang saat dipakai produksi atau dikirim. Harga pokok memakai rata-rata bergerak."
+        actions={canEdit && <>
+          {reorder > 0 && <Link className="btn btn-ghost" to="/purchase-order?reorder=1">Buat PO stok untuk barang menipis</Link>}
+          <button className="btn btn-primary" onClick={() => setEditing({ product_type: 'raw_material', uom: 'pcs', is_stocked: true, reorder_point: 0 })}><Plus size={16} />Produk</button>
+        </>} />
+      <div className="mb-6 grid gap-4 md:grid-cols-4">
         <Stat label="Jumlah produk" value={rows.length} />
-        <Stat label="Nilai persediaan" value={rupiah(stockValue)} />
-        <Stat label="Bahan baku stok habis" value={empty} />
+        <Stat label="Nilai persediaan (aset)" value={rupiah(stockValue)} accent />
+        <Stat label="Perlu reorder" value={reorder} />
+        <Stat label="Overstock / tidak bergerak" value={over} />
       </div>
       <div className="card overflow-hidden">
         <div className="flex gap-2 border-b border-slate-100 p-4">
@@ -72,17 +109,20 @@ export default function Products() {
           ))}
         </div>
         <table className="w-full">
-          <thead className="bg-slate-50"><tr><th className="th">SKU</th><th className="th">Nama</th><th className="th">Tipe</th><th className="th text-right">Stok</th><th className="th text-right">Harga pokok</th><th className="th text-right">Nilai</th>{canEdit && <th className="th" />}</tr></thead>
+          <thead className="bg-slate-50"><tr><th className="th">SKU</th><th className="th">Nama</th><th className="th">Tipe</th><th className="th text-right">Stok</th><th className="th text-right">Reorder di</th><th className="th text-right">Pakai 90 hari</th><th className="th text-right">Harga pokok</th><th className="th text-right">Nilai</th><th className="th">Status</th>{canEdit && <th className="th" />}</tr></thead>
           <tbody className="divide-y divide-slate-100">
             {filtered.map((r) => (
               <tr key={r.id} className="hover:bg-slate-50">
                 <td className="td font-mono text-xs">{r.sku}</td>
                 <td className={`td font-semibold ${canEdit ? 'cursor-pointer hover:text-brand' : ''}`} onClick={() => canEdit && setEditing(r)}>{r.name}</td>
                 <td className="td">{PRODUCT_TYPE[r.product_type]}</td>
-                <td className={`td text-right ${r.is_stocked && Number(r.current_stock) <= 0 ? 'font-semibold text-brand' : ''}`}>{r.is_stocked ? `${angka(r.current_stock)} ${r.uom}` : '-'}</td>
+                <td className={`td text-right ${health(r) === 'reorder' ? 'font-semibold text-brand' : ''}`}>{tracked(r) ? `${angka(r.current_stock)} ${r.uom}` : 'dibuat per pesanan'}</td>
+                <td className="td text-right">{tracked(r) && r.is_stocked ? angka(r.reorder_point) : '-'}</td>
+                <td className="td text-right">{tracked(r) ? angka(usage[r.id] ?? 0) : '-'}</td>
                 <td className="td text-right">{rupiah(r.unit_cost)}</td>
-                <td className="td text-right">{r.is_stocked ? rupiah(Number(r.current_stock) * Number(r.unit_cost)) : '-'}</td>
-                {canEdit && <td className="td text-right">{r.is_stocked && (
+                <td className="td text-right">{tracked(r) ? rupiah(Number(r.current_stock) * Number(r.unit_cost)) : '-'}</td>
+                <td className="td">{HEALTH[health(r)] && <Badge cls={HEALTH[health(r)]!.cls}>{HEALTH[health(r)]!.label}</Badge>}</td>
+                {canEdit && <td className="td text-right">{tracked(r) && (
                   <button className="inline-flex items-center gap-1 text-xs text-brand" onClick={() => { setAdj({ qty: '', reason: Number(r.current_stock) ? 'Penyesuaian stok opname' : 'Stok awal' }); setAdjusting(r) }}>
                     <SlidersHorizontal size={13} />Sesuaikan
                   </button>)}</td>}
@@ -103,7 +143,9 @@ export default function Products() {
             <Field label="Satuan"><select className="input" value={editing.uom} onChange={(e) => setEditing({ ...editing, uom: e.target.value })}>
               {UOM.map((u) => <option key={u}>{u}</option>)}</select></Field>
             <Field label="Harga pokok / satuan"><input className="input" type="number" min="0" value={editing.unit_cost ?? 0} onChange={(e) => setEditing({ ...editing, unit_cost: Number(e.target.value) })} /></Field>
-            <label className="flex items-center gap-2 self-end pb-2 text-sm"><input type="checkbox" checked={editing.is_stocked ?? true} onChange={(e) => setEditing({ ...editing, is_stocked: e.target.checked })} />Kelola stok</label>
+            <Field label="Reorder point (stok minimum)"><input className="input" type="number" min="0" value={editing.reorder_point ?? 0} onChange={(e) => setEditing({ ...editing, reorder_point: Number(e.target.value) })} /></Field>
+            <label className="flex items-center gap-2 self-end pb-2 text-sm"><input type="checkbox" checked={editing.is_stocked ?? true} onChange={(e) => setEditing({ ...editing, is_stocked: e.target.checked })} />Stok reguler (pantau reorder)</label>
+            <p className="col-span-2 text-xs text-slate-500">Matikan "stok reguler" untuk barang ad-hoc yang hanya dibeli per pesanan lewat PO proyek.</p>
             <div className="col-span-2 flex justify-end gap-2">
               <button className="btn btn-ghost" onClick={() => setEditing(null)}>Batal</button>
               <button className="btn btn-primary" disabled={!editing.sku || !editing.name} onClick={save}>Simpan</button>

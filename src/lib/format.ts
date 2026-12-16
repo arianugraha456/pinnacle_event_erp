@@ -38,6 +38,7 @@ export const QUOTATION_STATUS: Record<string, { label: string; cls: string }> = 
   sent: { label: 'Terkirim', cls: 'bg-brand-20 text-brand' },
   accepted: { label: 'Diterima', cls: 'bg-lime text-ink' },
   rejected: { label: 'Ditolak', cls: 'bg-ink text-white' },
+  revised: { label: 'Direvisi', cls: 'bg-slate-100 text-slate-500' },
 }
 
 export const INVOICE_STATUS: Record<string, { label: string; cls: string }> = {
@@ -60,3 +61,13 @@ export const woStageLabel = (s: string) => WO_STAGES.find((x) => x.key === s)?.l
 export const angka = (n: number | null | undefined) => new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }).format(Number(n ?? 0))
 
 export const PRODUCT_TYPE: Record<string, string> = { manufactured: 'Produksi sendiri', maklun: 'Maklun', raw_material: 'Bahan baku' }
+
+export const PO_STATUS: Record<string, { label: string; cls: string }> = {
+  draft: { label: 'Draft', cls: 'bg-slate-100 text-slate-600' },
+  ordered: { label: 'Dipesan', cls: 'bg-brand-20 text-brand' },
+  received: { label: 'Diterima', cls: 'bg-lime text-ink' },
+  cancelled: { label: 'Dibatalkan', cls: 'bg-ink text-white' },
+}
+export const PO_KIND: Record<string, string> = { stock: 'PO Stok', project: 'PO Proyek' }
+
+export const CUSTOMER_CATEGORIES = ['Organisasi kampus', 'Sekolah', 'Perusahaan', 'Event organizer', 'Komunitas', 'Instansi / yayasan', 'Lainnya'] as const

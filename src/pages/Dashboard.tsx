@@ -131,7 +131,7 @@ export default function Dashboard() {
         <Kpi accent label="Penjualan bulan ini" value={rupiah(thisMonth.total)}
           sub={growth === null ? `${thisMonth.count} sales order` : <span className="inline-flex items-center gap-1">
             {growth >= 0 ? <ArrowUpRight size={13} /> : <ArrowDownRight size={13} />}{angka(Math.abs(growth))}% dari bulan lalu · {thisMonth.count} SO</span>} />
-        <Kpi label="Piutang belum dibayar" value={rupiah(outstanding)} sub={overdue.length ? `${overdue.length} invoice lewat jatuh tempo (${rupiah(overdueAmt)})` : `${openInv.length} invoice terbuka`} />
+        <Kpi label="Tagihan belum dibayar" value={rupiah(outstanding)} sub={overdue.length ? `${overdue.length} invoice lewat jatuh tempo (${rupiah(overdueAmt)})` : `${openInv.length} invoice terbuka`} />
         <Kpi label="Win rate lead" value={`${angka(winRate)}%`} sub={`${won} won dari ${closed.length} lead yang sudah closing`} />
         <Kpi label="Work Order aktif" value={activeWo.length} sub={lateWo.length ? `${lateWo.length} terlambat dari target` : `${readyNoWo.length} SO siap produksi belum dibuat WO`} />
       </div>
@@ -149,7 +149,7 @@ export default function Dashboard() {
               </div>
               <div className="mt-5 grid grid-cols-3 gap-2 border-t border-slate-100 pt-4 text-xs">
                 <Link to="/keuangan/kas" className="hover:text-brand"><div className="text-slate-500">Kas & bank</div><div className="mt-1 text-sm font-semibold">{short(fin.cash)}</div></Link>
-                <Link to="/keuangan/neraca" className="hover:text-brand"><div className="text-slate-500">Piutang</div><div className="mt-1 text-sm font-semibold">{short(fin.receivable)}</div></Link>
+                <Link to="/invoice" className="hover:text-brand"><div className="text-slate-500">Tagihan terbuka</div><div className="mt-1 text-sm font-semibold">{short(outstanding)}</div></Link>
                 <Link to="/produk" className="hover:text-brand"><div className="text-slate-500">Persediaan</div><div className="mt-1 text-sm font-semibold">{short(fin.inventory)}</div></Link>
               </div>
             </Panel>
