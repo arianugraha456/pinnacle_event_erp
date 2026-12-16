@@ -42,7 +42,7 @@ export function ItemsEditor({ items, onChange, products, readOnly }: {
               <td className="px-4 py-2 text-right text-sm font-medium">{rupiah(it.qty * it.unit_price)}</td>
               {!readOnly && (
                 <td className="px-2 py-2 text-center">
-                  <button type="button" className="text-slate-400 hover:text-red-600" onClick={() => onChange(items.filter((_, idx) => idx !== i))} aria-label="Hapus baris">✕</button>
+                  <button type="button" className="text-slate-400 hover:text-ink" onClick={() => onChange(items.filter((_, idx) => idx !== i))} aria-label="Hapus baris">✕</button>
                 </td>
               )}
             </tr>

@@ -111,8 +111,8 @@ export default function SalesOrderDetail() {
         subtitle={`${contact?.organization_name || contact?.name || ''}${quotationNo ? ` · dari ${quotationNo}` : ''}`}
         actions={<>
           <Badge cls={`${SO_STATUS[so.status].cls} self-center`}>{SO_STATUS[so.status].label}</Badge>
-          {so.dp_reconciled ? <Badge cls="bg-lime/30 text-green-800 self-center">DP Lunas · siap produksi</Badge>
-            : <Badge cls="bg-amber-50 text-amber-700 self-center">Menunggu pembayaran DP</Badge>}
+          {so.dp_reconciled ? <Badge cls="bg-lime text-ink self-center">DP Lunas · siap produksi</Badge>
+            : <Badge cls="bg-slate-100 text-ink self-center">Menunggu pembayaran DP</Badge>}
           {editable && <button className="btn btn-primary" disabled={busy} onClick={save}>{saved ? 'Tersimpan ✓' : 'Simpan'}</button>}
           {editable && !so.dp_reconciled && <button className="btn btn-danger" onClick={cancel}>Batalkan SO</button>}
         </>}

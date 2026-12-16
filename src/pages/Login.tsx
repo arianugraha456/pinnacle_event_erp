@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { supabase } from '../lib/supabase'
+import { Logo } from '../components/Logo'
 
 export default function Login() {
   const [email, setEmail] = useState('')
@@ -18,28 +19,26 @@ export default function Login() {
 
   return (
     <div className="grid min-h-full lg:grid-cols-2">
-      <div className="relative hidden flex-col justify-between overflow-hidden bg-ink p-12 text-white lg:flex">
-        <div className="flex items-center gap-3">
-          <img src="/favicon.svg" className="h-10 w-10" alt="" />
-          <span className="text-lg font-semibold">Pinnacle Event</span>
-        </div>
-        <div>
-          <h1 className="text-4xl font-semibold leading-tight">
-            Lead sampai invoice,<br />
-            <span className="text-lime">dalam satu tempat.</span>
+      <div className="brand-gradient relative hidden flex-col justify-between overflow-hidden p-12 text-white lg:flex">
+        <div className="brand-grid pointer-events-none absolute inset-0 [mask-image:linear-gradient(to_bottom,black,transparent_85%)]" />
+        <Logo className="relative h-[126px] w-[150px]" />
+        <div className="relative">
+          <p className="mb-4 text-sm font-semibold uppercase tracking-wide text-lime">Pinnacle Event ERP</p>
+          <h1 className="text-5xl font-semibold leading-[1.1]">
+            Lead sampai invoice,<br />dalam satu tempat.
           </h1>
-          <p className="mt-4 max-w-md text-white/60">
-            ERP untuk lanyard, gelang, dan merchandise event: CRM, quotation, sales order, dan invoice DP otomatis.
+          <p className="mt-6 max-w-md text-white/80">
+            CRM, quotation, sales order, dan invoice DP otomatis untuk lanyard, gelang, dan merchandise event.
           </p>
         </div>
-        <div className="absolute -bottom-24 -right-24 h-72 w-72 rounded-full bg-brand/40 blur-3xl" />
-        <p className="text-xs text-white/40">© {new Date().getFullYear()} Pinnacle Event</p>
+        <p className="relative text-xs text-white/60">© {new Date().getFullYear()} Pinnacle Event</p>
       </div>
       <div className="flex items-center justify-center p-8">
         <form onSubmit={submit} className="w-full max-w-sm">
+          <Logo className="mb-10 h-[108px] w-[128px] text-ink lg:hidden" />
           <h2 className="text-2xl font-semibold">Masuk</h2>
           <p className="mb-8 mt-1 text-sm text-slate-500">Gunakan akun yang didaftarkan oleh Owner.</p>
-          {error && <div className="mb-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
+          {error && <div role="alert" className="mb-4 rounded-xl border-l-4 border-lime bg-ink px-4 py-3 text-sm text-white">{error}</div>}
           <label className="label" htmlFor="email">Email</label>
           <input id="email" className="input mb-4" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
           <label className="label" htmlFor="password">Password</label>

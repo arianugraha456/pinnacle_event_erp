@@ -1,24 +1,68 @@
 @import "tailwindcss";
 
+/* Pinnacle Event Brand Visual Guideline:
+   - Poppins Regular + SemiBold only (fallback Arial / Helvetica)
+   - Only Electric Blue, Neon Lime, Midnight Black, White and their 80/60/40/20% shades
+   - Light mode background: Platinum */
 @theme {
   --font-sans: "Poppins", Arial, Helvetica, sans-serif;
+  --font-weight-medium: 600;
+  --font-weight-bold: 600;
+
   --color-brand: #004BFF;
-  --color-brand-dark: #003BCC;
+  --color-brand-dark: #0000F0;
+  --color-brand-80: #336FFF;
+  --color-brand-60: #6693FF;
+  --color-brand-40: #99B7FF;
+  --color-brand-20: #CCDBFF;
   --color-lime: #A3FF00;
+  --color-lime-60: #C8FF66;
+  --color-lime-20: #EDFFCC;
   --color-ink: #0A0F1D;
+  --color-platinum: #F2F2F2;
+
+  /* neutral greys = Midnight Black shades (replaces Tailwind slate) */
+  --color-slate-50: #F7F7F8;
+  --color-slate-100: #EBEBEC;
+  --color-slate-200: #CECFD2;
+  --color-slate-300: #B6B7BB;
+  --color-slate-400: #9D9FA5;
+  --color-slate-500: #6C6F77;
+  --color-slate-600: #3B3F4A;
+  --color-slate-700: #3B3F4A;
+
+  /* status colours mapped onto the brand palette (no off-brand red/amber/green) */
+  --color-red-50: #EBEBEC;
+  --color-red-200: #CECFD2;
+  --color-red-500: #3B3F4A;
+  --color-red-600: #0A0F1D;
+  --color-red-700: #0A0F1D;
+  --color-amber-50: #EBEBEC;
+  --color-amber-700: #3B3F4A;
+  --color-green-800: #0A0F1D;
+  --color-blue-50: #CCDBFF;
 }
 
 html, body, #root { height: 100%; }
-body { @apply bg-slate-50 text-ink antialiased; }
+body { @apply bg-platinum text-ink antialiased; }
+h1, h2 { letter-spacing: -0.03em; }
 
-@utility btn { @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition disabled:opacity-50 disabled:cursor-not-allowed; }
+.brand-gradient { background: linear-gradient(180deg, #0000F0 0%, #004BFF 55%, #0080FF 100%); }
+.brand-grid {
+  background-image:
+    linear-gradient(rgba(255,255,255,.10) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,.10) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+@utility btn { @apply inline-flex items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition disabled:opacity-50 disabled:cursor-not-allowed; }
 @utility btn-primary { @apply bg-brand text-white hover:bg-brand-dark; }
 @utility btn-lime { @apply bg-lime text-ink hover:brightness-95; }
-@utility btn-ghost { @apply border border-slate-200 bg-white text-ink hover:bg-slate-50; }
-@utility btn-danger { @apply border border-red-200 bg-white text-red-600 hover:bg-red-50; }
-@utility input { @apply w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/20; }
+@utility btn-ghost { @apply border border-slate-200 bg-white text-ink hover:border-ink; }
+@utility btn-danger { @apply border border-ink bg-white text-ink hover:bg-ink hover:text-white; }
+@utility input { @apply w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/20; }
 @utility label { @apply mb-1 block text-xs font-medium text-slate-500; }
-@utility card { @apply rounded-xl border border-slate-200 bg-white; }
+@utility card { @apply rounded-2xl border border-slate-100 bg-white; }
 @utility th { @apply px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500; }
 @utility td { @apply px-4 py-3 text-sm; }
 

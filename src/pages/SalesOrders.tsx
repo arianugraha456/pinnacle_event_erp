@@ -7,8 +7,8 @@ import type { SalesOrder } from '../lib/types'
 
 export const SO_STATUS: Record<string, { label: string; cls: string }> = {
   draft: { label: 'Draft', cls: 'bg-slate-100 text-slate-600' },
-  confirmed: { label: 'Confirmed', cls: 'bg-blue-50 text-brand' },
-  cancelled: { label: 'Batal', cls: 'bg-red-50 text-red-600' },
+  confirmed: { label: 'Confirmed', cls: 'bg-brand-20 text-brand' },
+  cancelled: { label: 'Batal', cls: 'bg-ink text-white' },
 }
 
 export default function SalesOrders() {
@@ -34,7 +34,7 @@ export default function SalesOrders() {
                 <td className="td">{tanggal(r.created_at)}</td>
                 <td className="td">{tanggal(r.event_date)}</td>
                 <td className="td text-right font-medium">{rupiah(r.total)}</td>
-                <td className="td">{r.dp_reconciled ? <Badge cls="bg-lime/30 text-green-800">DP Lunas</Badge> : <Badge cls="bg-amber-50 text-amber-700">Menunggu DP</Badge>}</td>
+                <td className="td">{r.dp_reconciled ? <Badge cls="bg-lime text-ink">DP Lunas</Badge> : <Badge cls="bg-slate-100 text-ink">Menunggu DP</Badge>}</td>
                 <td className="td"><Badge cls={SO_STATUS[r.status].cls}>{SO_STATUS[r.status].label}</Badge></td>
               </tr>
             ))}

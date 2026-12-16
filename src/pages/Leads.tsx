@@ -7,7 +7,7 @@ import { ContactForm } from './Contacts'
 import { errMsg, PRIORITIES, QUOTATION_STATUS, rupiah, SOURCES, STAGES, stageLabel, tanggal } from '../lib/format'
 import type { AppUser, Contact, Lead, LeadStage, Quotation } from '../lib/types'
 
-const PRIORITY_CLS = { low: 'bg-slate-100 text-slate-600', medium: 'bg-blue-50 text-brand', high: 'bg-red-50 text-red-600' }
+const PRIORITY_CLS = { low: 'bg-slate-100 text-slate-600', medium: 'bg-brand-20 text-brand', high: 'bg-ink text-lime' }
 const SELECT = '*, contacts(name, organization_name, phone), app_users(full_name)'
 
 function LeadForm({ lead, contacts, users, onSaved, onClose, reloadContacts }: {
@@ -250,7 +250,7 @@ export default function Leads() {
                         <Badge cls={PRIORITY_CLS[l.priority]}>{PRIORITIES.find((p) => p.key === l.priority)?.label}</Badge>
                       </div>
                       {l.event_date && <div className="mt-1 text-xs text-slate-400">Event {tanggal(l.event_date)}</div>}
-                      {l.stage === 'lost' && l.lost_reason && <div className="mt-1 text-xs text-red-500">{l.lost_reason}</div>}
+                      {l.stage === 'lost' && l.lost_reason && <div className="mt-1 text-xs text-slate-500">Alasan: {l.lost_reason}</div>}
                     </div>
                   ))}
                 </div>

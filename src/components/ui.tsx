@@ -41,7 +41,7 @@ export function Modal({ title, open, onClose, children, wide }: {
 
 export function ErrorBox({ error }: { error: string | null }) {
   if (!error) return null
-  return <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>
+  return <div role="alert" className="mb-4 rounded-xl border-l-4 border-lime bg-ink px-4 py-3 text-sm text-white">{error}</div>
 }
 
 export function Empty({ children }: { children: ReactNode }) {
@@ -59,7 +59,7 @@ export function Field({ label, children, className }: { label: string; children:
 
 export function Stat({ label, value, accent }: { label: string; value: ReactNode; accent?: boolean }) {
   return (
-    <div className={`card p-5 ${accent ? 'border-brand bg-brand text-white' : ''}`}>
+    <div className={`card p-5 ${accent ? 'brand-gradient border-transparent text-white' : ''}`}>
       <div className={`text-xs font-medium ${accent ? 'text-white/70' : 'text-slate-500'}`}>{label}</div>
       <div className="mt-2 text-2xl font-semibold">{value}</div>
     </div>

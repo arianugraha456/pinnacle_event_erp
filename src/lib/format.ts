@@ -35,15 +35,15 @@ export const PRIORITIES = [
 
 export const QUOTATION_STATUS: Record<string, { label: string; cls: string }> = {
   draft: { label: 'Draft', cls: 'bg-slate-100 text-slate-600' },
-  sent: { label: 'Terkirim', cls: 'bg-blue-50 text-brand' },
-  accepted: { label: 'Diterima', cls: 'bg-lime/30 text-green-800' },
-  rejected: { label: 'Ditolak', cls: 'bg-red-50 text-red-600' },
+  sent: { label: 'Terkirim', cls: 'bg-brand-20 text-brand' },
+  accepted: { label: 'Diterima', cls: 'bg-lime text-ink' },
+  rejected: { label: 'Ditolak', cls: 'bg-ink text-white' },
 }
 
 export const INVOICE_STATUS: Record<string, { label: string; cls: string }> = {
-  unpaid: { label: 'Belum Dibayar', cls: 'bg-amber-50 text-amber-700' },
-  partial: { label: 'Dibayar Sebagian', cls: 'bg-blue-50 text-brand' },
-  paid: { label: 'Lunas', cls: 'bg-lime/30 text-green-800' },
+  unpaid: { label: 'Belum Dibayar', cls: 'bg-slate-100 text-ink' },
+  partial: { label: 'Dibayar Sebagian', cls: 'bg-brand-20 text-brand' },
+  paid: { label: 'Lunas', cls: 'bg-lime text-ink' },
 }
 
 export const ROLE_LABEL: Record<string, string> = { owner: 'Owner', sales: 'Sales', production: 'Produksi' }

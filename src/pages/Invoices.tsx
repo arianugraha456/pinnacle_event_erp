@@ -37,7 +37,7 @@ export default function Invoices() {
                 <td className="td">{r.invoice_type === 'dp' ? 'DP' : 'Pelunasan'}</td>
                 <td className="td">{r.sales_orders?.contacts?.organization_name || r.sales_orders?.contacts?.name}</td>
                 <td className="td"><Link className="text-slate-600 hover:text-brand" to={`/sales-order/${r.sales_order_id}`}>{r.sales_orders?.so_number}</Link></td>
-                <td className={`td ${r.status !== 'paid' && r.due_date && r.due_date < today ? 'font-medium text-red-600' : ''}`}>{tanggal(r.due_date)}</td>
+                <td className={`td ${r.status !== 'paid' && r.due_date && r.due_date < today ? 'font-semibold text-brand underline decoration-2 underline-offset-4' : ''}`}>{tanggal(r.due_date)}</td>
                 <td className="td text-right">{rupiah(r.amount)}</td>
                 <td className="td text-right font-medium">{rupiah(Number(r.amount) - Number(r.amount_paid))}</td>
                 <td className="td"><Badge cls={INVOICE_STATUS[r.status].cls}>{INVOICE_STATUS[r.status].label}</Badge></td>
