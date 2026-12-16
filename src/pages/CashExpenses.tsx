@@ -1,57 +1,117 @@
-import { useCallback, useEffect, useState } from 'react'
-import { Landmark, Plus, Trash2 } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { AlertTriangle, ArrowLeftRight, CheckCircle2, Landmark, Pencil, Undo2 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
-import { useAuth } from '../lib/auth'
-import { Empty, ErrorBox, Field, ListToolbar, matches, Modal, PageHeader } from '../components/ui'
-import { PeriodFilter, Pick } from '../components/filters'
-import { ALL_TIME, inPeriod } from '../lib/period'
-import { downloadExcel } from '../lib/excel'
+import { Empty, ErrorBox, Field, Modal, PageHeader } from '../components/ui'
+import { PeriodFilter } from '../components/filters'
 import { OwnerOnly } from '../components/Owner'
+import { periodRange, type Period } from '../lib/period'
+import { downloadExcel } from '../lib/excel'
 import { balances, iso, type Balance } from '../lib/finance'
+import { loadAllocations } from '../lib/cash'
 import { errMsg, rupiah, tanggal } from '../lib/format'
+import type { Allocation, CashCard } from '../lib/types'
 
-interface Bank { id: string; name: string; bank_name: string | null; account_number: string | null; coa_id: string }
+interface Bank { id: string; name: string; bank_name: string | null; account_number: string | null; coa_id: string; statement_balance: number | null; statement_date: string | null }
 interface Coa { id: string; code: string; name: string; type: string }
-interface Expense { id: string; description: string; amount: number; expense_date: string; coa_id: string | null; bank_account_id: string | null }
+type Line = CashCard & { transfer_id: string | null }
+
+const dayBefore = (d: string) => { const x = new Date(`${d}T00:00:00`); x.setDate(x.getDate() - 1); return iso(x) }
+const THIS_MONTH: Period = { preset: 'bulan', from: '', to: '' }
+
+/** Flow categories, in display order. */
+const IN_ROWS = [['customer', 'Pembayaran customer (invoice)'], ['in_other', 'Pendapatan lain / modal / akun lain'], ['in_transfer', 'Transfer masuk'], ['in_open', 'Belum dicocokkan']] as const
+const OUT_ROWS = [['supplier', 'Pembayaran supplier (PO)'], ['expense', 'Biaya operasional'], ['out_other', 'Akun lain (aset, prive, dll.)'], ['out_transfer', 'Transfer keluar'], ['out_open', 'Belum dicocokkan']] as const
+type Cat = (typeof IN_ROWS)[number][0] | (typeof OUT_ROWS)[number][0]
 
 export default function CashExpenses() {
-  const { user } = useAuth()
   const [banks, setBanks] = useState<Bank[]>([])
-  const [bal, setBal] = useState<Balance[]>([])
   const [coa, setCoa] = useState<Coa[]>([])
-  const [expenses, setExpenses] = useState<Expense[]>([])
+  const [lines, setLines] = useState<Line[]>([])
+  const [allocs, setAllocs] = useState<Allocation[]>([])
+  const [now, setNow] = useState<Balance[]>([])
+  const [open, setOpen] = useState<Balance[]>([])
+  const [close, setClose] = useState<Balance[]>([])
+  const [atStatement, setAtStatement] = useState<Record<string, number>>({})
+  const [period, setPeriod] = useState<Period>(THIS_MONTH)
+  const [error, setError] = useState<string | null>(null)
   const [addBank, setAddBank] = useState(false)
   const [bankForm, setBankForm] = useState({ name: '', bank_name: '', account_number: '', opening: '' })
-  const [addExp, setAddExp] = useState(false)
-  const [exp, setExp] = useState({ expense_date: iso(new Date()), description: '', coa_id: '', bank_account_id: '', amount: '' })
-  const [error, setError] = useState<string | null>(null)
-  const [q, setQ] = useState('')
-  const [period, setPeriod] = useState(ALL_TIME)
-  const [fCoa, setFCoa] = useState('')
-  const [fBank, setFBank] = useState('')
+  const [stmt, setStmt] = useState<{ bank: Bank; balance: string; date: string } | null>(null)
+  const [tf, setTf] = useState<{ from: string; to: string; date: string; amount: string; note: string } | null>(null)
 
+  const range = periodRange(period)
   const load = useCallback(async () => {
-    const [{ data: b }, { data: c }, { data: e }, bl] = await Promise.all([
+    const r = periodRange(period)
+    const [{ data: b }, { data: c }, { data: l }, a, bn, bo, bc] = await Promise.all([
       supabase.from('bank_accounts').select('*').order('created_at'),
-      supabase.from('chart_of_accounts').select('*').order('code'),
-      supabase.from('expenses').select('*').order('expense_date', { ascending: false }).limit(2000),
+      supabase.from('chart_of_accounts').select('id, code, name, type').order('code'),
+      supabase.from('v_cash_transactions').select('*').order('trx_date', { ascending: false }).limit(10000),
+      loadAllocations(),
       balances(null, null),
+      r ? balances(null, dayBefore(r[0])) : Promise.resolve([] as Balance[]),
+      r ? balances(null, r[1]) : balances(null, null),
     ])
-    setBanks((b as Bank[]) ?? [])
-    setCoa((c as Coa[]) ?? [])
-    setExpenses((e as Expense[]) ?? [])
-    setBal(bl)
-  }, [])
+    const bk = ((b as Bank[]) ?? []).map((x) => ({ ...x, statement_balance: x.statement_balance === null ? null : Number(x.statement_balance) }))
+    setBanks(bk); setCoa((c as Coa[]) ?? [])
+    setLines(((l as Line[]) ?? []).map((x) => ({ ...x, amount: Number(x.amount), allocated: Number(x.allocated), remaining: Number(x.remaining) })))
+    setAllocs(a); setNow(bn); setOpen(bo); setClose(bc)
+    // book balance on each statement date, to compare with what the bank says
+    const dates = [...new Set(bk.map((x) => x.statement_date).filter((x): x is string => !!x))]
+    const per = await Promise.all(dates.map(async (d) => [d, await balances(null, d)] as const))
+    const m: Record<string, number> = {}
+    for (const x of bk) { const hit = per.find(([d]) => d === x.statement_date); if (hit) m[x.id] = hit[1].find((y) => y.account_id === x.coa_id)?.balance ?? 0 }
+    setAtStatement(m)
+  }, [period])
   useEffect(() => { load().catch((e) => setError(errMsg(e))) }, [load])
 
-  const balanceOf = (coaId: string) => bal.find((b) => b.account_id === coaId)?.balance ?? 0
-  const unassignedBank = bal.find((b) => b.code === '1-1200')?.balance ?? 0
-  const totalCash = banks.reduce((a, b) => a + balanceOf(b.coa_id), 0) + unassignedBank
-  const expenseAccounts = coa.filter((c) => c.type === 'expense' && !c.code.startsWith('5-'))
-  const coaName = (id: string | null) => coa.find((c) => c.id === id)?.name ?? 'Beban Lain-lain'
-  const bankName = (id: string | null) => banks.find((b) => b.id === id)?.name ?? 'Bank'
-  const monthStart = iso(new Date(new Date().getFullYear(), new Date().getMonth(), 1))
-  const monthExp = expenses.filter((e) => e.expense_date >= monthStart).reduce((a, e) => a + Number(e.amount), 0)
+  const bal = (list: Balance[], coaId: string) => list.find((b) => b.account_id === coaId)?.balance ?? 0
+  const totalNow = banks.reduce((s, b) => s + bal(now, b.coa_id), 0) + bal(now, coa.find((c) => c.code === '1-1200')?.id ?? '')
+  const unmatched = (bankId: string) => lines.filter((l) => l.bank_account_id === bankId && l.remaining > 0)
+  const coaById = useMemo(() => new Map(coa.map((c) => [c.id, c])), [coa])
+
+  // classify every movement in the period by bank and category
+  const flows = useMemo(() => {
+    const inP = (d: string) => !range || (d >= range[0] && d <= range[1])
+    const byLine = new Map<string, Allocation[]>()
+    for (const a of allocs) byLine.set(a.cash_transaction_id, [...(byLine.get(a.cash_transaction_id) ?? []), a])
+    const f: Record<string, Partial<Record<Cat, number>>> = {}
+    const expenses = new Map<string, { amount: number; n: number }>()
+    const add = (bank: string, cat: Cat, v: number) => { f[bank] = f[bank] ?? {}; f[bank][cat] = (f[bank][cat] ?? 0) + v }
+    for (const l of lines) {
+      if (!inP(l.trx_date)) continue
+      for (const a of byLine.get(l.id) ?? []) {
+        if (a.kind === 'invoice') add(l.bank_account_id, 'customer', a.amount)
+        else if (a.kind === 'po') add(l.bank_account_id, 'supplier', a.amount)
+        else {
+          const acc = coaById.get(a.doc_id)
+          if (acc?.code === '1-1900') add(l.bank_account_id, l.direction === 'in' ? 'in_transfer' : 'out_transfer', a.amount)
+          else if (l.direction === 'out' && acc?.type === 'expense') {
+            add(l.bank_account_id, 'expense', a.amount)
+            const e = expenses.get(a.doc_id) ?? { amount: 0, n: 0 }; expenses.set(a.doc_id, { amount: e.amount + a.amount, n: e.n + 1 })
+          } else add(l.bank_account_id, l.direction === 'in' ? 'in_other' : 'out_other', a.amount)
+        }
+      }
+      if (l.remaining > 0) add(l.bank_account_id, l.direction === 'in' ? 'in_open' : 'out_open', l.remaining)
+    }
+    return { f, expenses }
+  }, [lines, allocs, coaById, range])
+
+  const sumIn = (b: string) => IN_ROWS.reduce((s, [k]) => s + (flows.f[b]?.[k] ?? 0), 0)
+  const sumOut = (b: string) => OUT_ROWS.reduce((s, [k]) => s + (flows.f[b]?.[k] ?? 0), 0)
+  // anything that moved the book balance without a bank statement line (opening balances, manual journals)
+  const other = (b: Bank) => bal(close, b.coa_id) - bal(open, b.coa_id) - sumIn(b.id) + sumOut(b.id)
+  const transfers = useMemo(() => {
+    const m = new Map<string, { id: string; date: string; amount: number; from?: string; to?: string; note: string }>()
+    for (const l of lines) {
+      if (!l.transfer_id) continue
+      const t = m.get(l.transfer_id) ?? { id: l.transfer_id, date: l.trx_date, amount: l.amount, note: (l.description ?? '').split(' · ').slice(1).join(' · ') }
+      if (l.direction === 'out') t.from = l.bank_account_id; else t.to = l.bank_account_id
+      m.set(l.transfer_id, t)
+    }
+    return [...m.values()].sort((a, b) => b.date.localeCompare(a.date))
+  }, [lines])
+  const bankName = (id?: string) => banks.find((b) => b.id === id)?.name ?? '-'
 
   const saveBank = async () => {
     setError(null)
@@ -70,103 +130,187 @@ export default function CashExpenses() {
     setBankForm({ name: '', bank_name: '', account_number: '', opening: '' })
     load()
   }
-
-  const saveExpense = async () => {
-    setError(null)
-    const { error } = await supabase.from('expenses').insert({
-      expense_date: exp.expense_date, description: exp.description, coa_id: exp.coa_id || null,
-      bank_account_id: exp.bank_account_id || null, amount: Number(exp.amount), recorded_by: user?.id,
-    })
+  const saveStmt = async () => {
+    if (!stmt) return
+    const { error } = await supabase.from('bank_accounts').update({ statement_balance: stmt.balance === '' ? null : Number(stmt.balance), statement_date: stmt.balance === '' ? null : stmt.date }).eq('id', stmt.bank.id)
     if (error) return setError(errMsg(error))
-    setAddExp(false)
-    setExp({ ...exp, description: '', amount: '' })
+    setStmt(null); load()
+  }
+  const saveTf = async () => {
+    if (!tf) return
+    setError(null)
+    const { error } = await supabase.rpc('transfer_between_accounts', { p_from: tf.from, p_to: tf.to, p_date: tf.date, p_amount: Number(tf.amount), p_note: tf.note.trim() || null })
+    if (error) return setError(errMsg(error))
+    setTf(null); load()
+  }
+  const cancelTf = async (id: string) => {
+    if (!confirm('Batalkan transfer ini? Kedua mutasinya (keluar dan masuk) ikut dihapus.')) return
+    const { error } = await supabase.rpc('cancel_transfer', { p_transfer: id })
+    if (error) return setError(errMsg(error))
     load()
   }
 
-  const removeExpense = async (e: Expense) => {
-    if (!window.confirm(`Hapus biaya "${e.description}"?`)) return
-    const { error } = await supabase.from('expenses').delete().eq('id', e.id)
-    if (error) setError(errMsg(error))
-    load()
-  }
-
-  const shownExp = expenses.filter((e) => inPeriod(e.expense_date, period) && (!fCoa || e.coa_id === fCoa) && (!fBank || e.bank_account_id === fBank) && matches(q, e.description, coaName(e.coa_id), bankName(e.bank_account_id)))
+  const expRows = [...flows.expenses.entries()].map(([id, v]) => ({ id, acc: coaById.get(id), ...v })).sort((a, b) => b.amount - a.amount)
+  const expTotal = expRows.reduce((s, r) => s + r.amount, 0)
+  const periodLabel = range ? `${tanggal(range[0])} – ${tanggal(range[1])}` : 'Semua periode'
 
   return (
     <OwnerOnly>
-      <PageHeader title="Kas, Bank & Biaya" subtitle="Saldo rekening dari jurnal; biaya operasional otomatis masuk Laba Rugi"
+      <PageHeader title="Rekening & Kas" subtitle="Saldo tiap rekening, cek dengan rekening koran, transfer antar rekening, dan ke mana uang mengalir. Transaksi dicatat di Mutasi Bank."
         actions={<>
-          <button className="btn btn-ghost" onClick={() => setAddBank(true)}><Landmark size={16} />Rekening</button>
-          <button className="btn btn-primary" onClick={() => { setExp((p) => ({ ...p, bank_account_id: p.bank_account_id || banks[0]?.id || '', coa_id: p.coa_id || expenseAccounts[0]?.id || '' })); setAddExp(true) }}><Plus size={16} />Catat Biaya</button>
+          <button className="btn btn-ghost" onClick={() => setAddBank(true)}><Landmark size={16} />Tambah rekening</button>
+          <button className="btn btn-primary" disabled={banks.length < 2} onClick={() => setTf({ from: banks[0]?.id ?? '', to: banks[1]?.id ?? '', date: iso(new Date()), amount: '', note: '' })}><ArrowLeftRight size={16} />Transfer antar rekening</button>
         </>} />
       <ErrorBox error={error} />
+
+      {/* balances and statement check */}
       <div className="mb-6 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <div className="card brand-gradient border-transparent p-5 text-white">
           <div className="text-xs font-semibold text-white/70">Total kas & bank</div>
-          <div className="mt-2 text-2xl font-semibold tracking-tight">{rupiah(totalCash)}</div>
-          <div className="mt-1 text-xs text-white/80">Biaya bulan ini {rupiah(monthExp)}</div>
+          <div className="mt-2 text-2xl font-semibold tracking-tight">{rupiah(totalNow)}</div>
+          <div className="mt-1 text-xs text-white/80">{lines.filter((l) => l.remaining > 0).length} mutasi belum dicocokkan</div>
         </div>
-        {banks.map((b) => (
-          <div key={b.id} className="card p-5">
-            <div className="text-xs font-semibold text-slate-500">{b.name}{b.bank_name ? ` · ${b.bank_name}` : ''}</div>
-            <div className="mt-2 text-2xl font-semibold tracking-tight">{rupiah(balanceOf(b.coa_id))}</div>
-            <div className="mt-1 text-xs text-slate-500">{b.account_number ?? coa.find((c) => c.id === b.coa_id)?.code}</div>
-          </div>
-        ))}
-        {unassignedBank !== 0 && (
-          <div className="card p-5">
-            <div className="text-xs font-semibold text-slate-500">Bank (belum dipilih rekening)</div>
-            <div className="mt-2 text-2xl font-semibold tracking-tight">{rupiah(unassignedBank)}</div>
-            <div className="mt-1 text-xs text-slate-500">Pembayaran tanpa rekening tujuan</div>
-          </div>
-        )}
+        {banks.map((b) => {
+          const book = bal(now, b.coa_id)
+          const n = unmatched(b.id)
+          const diff = b.statement_balance === null ? null : b.statement_balance - (atStatement[b.id] ?? 0)
+          return (
+            <div key={b.id} className="card flex flex-col p-5">
+              <div className="flex items-start justify-between gap-2">
+                <div className="text-xs font-semibold text-slate-500">{b.name}{b.bank_name ? ` · ${b.bank_name}` : ''}{b.account_number ? ` · ${b.account_number}` : ''}</div>
+              </div>
+              <div className={`mt-2 text-2xl font-semibold tracking-tight ${book < 0 ? 'text-red-600' : ''}`}>{rupiah(book)}</div>
+              <div className="mt-1 text-xs text-slate-500">Saldo menurut buku (jurnal)</div>
+              <div className="mt-3 space-y-1.5 border-t border-slate-100 pt-3 text-xs">
+                {book < 0 && <div className="flex items-center gap-1.5 font-semibold text-red-600"><AlertTriangle size={13} />Saldo minus: cek mutasi yang salah nominal</div>}
+                {diff === null ? (
+                  <button className="font-semibold text-brand hover:underline" onClick={() => setStmt({ bank: b, balance: '', date: iso(new Date()) })}>Isi saldo dari rekening koran →</button>
+                ) : (
+                  <button className="flex w-full items-center gap-1.5 text-left" onClick={() => setStmt({ bank: b, balance: String(b.statement_balance), date: b.statement_date ?? iso(new Date()) })}>
+                    {Math.abs(diff) < 1
+                      ? <><CheckCircle2 size={13} className="text-lime-600" /><span>Cocok dengan rekening koran {tanggal(b.statement_date)}</span></>
+                      : <><AlertTriangle size={13} className="text-amber-500" /><span><b className="text-amber-700">Selisih {rupiah(diff)}</b> vs rekening koran {tanggal(b.statement_date)}</span></>}
+                    <Pencil size={11} className="ml-auto text-slate-400" />
+                  </button>
+                )}
+                <Link to={`/keuangan/mutasi?bank=${b.id}`} className={`block ${n.length ? 'font-semibold text-amber-700' : 'text-slate-500'} hover:text-brand`}>
+                  {n.length ? `${n.length} mutasi belum dicocokkan (${rupiah(n.reduce((s, l) => s + l.remaining, 0))}) →` : 'Semua mutasi sudah dicocokkan →'}
+                </Link>
+              </div>
+            </div>
+          )
+        })}
       </div>
 
-      <h2 className="mb-3 text-[15px] font-semibold">Biaya operasional</h2>
-      <ListToolbar q={q} onQ={setQ} placeholder="Cari keterangan, akun beban, rekening…" shown={shownExp.length} total={expenses.length}
-        onExport={() => downloadExcel('biaya-operasional', 'Biaya', [
-          { header: 'Tanggal', value: (e) => e.expense_date, type: 'date' },
-          { header: 'Keterangan', value: (e) => e.description, width: 40 },
-          { header: 'Akun beban', value: (e) => coaName(e.coa_id), width: 30 },
-          { header: 'Dibayar dari', value: (e) => bankName(e.bank_account_id), width: 20 },
-          { header: 'Jumlah', value: (e) => e.amount, type: 'money' },
-        ], shownExp, 'Biaya Operasional')}
-        onReset={period.preset || fCoa || fBank ? () => { setPeriod(ALL_TIME); setFCoa(''); setFBank('') } : undefined}>
-        <PeriodFilter value={period} onChange={setPeriod} label="Tanggal" />
-        <Pick label="Akun beban" all="Semua akun beban" value={fCoa} onChange={setFCoa}
-          options={[...new Set(expenses.map((e) => e.coa_id).filter((x): x is string => !!x))].map((id) => [id, coaName(id)] as const)} />
-        <Pick label="Rekening" all="Semua rekening" value={fBank} onChange={setFBank} options={banks.map((b) => [b.id, b.name] as const)} />
-      </ListToolbar>
-      <div className="card overflow-hidden">
-        <table className="w-full">
-          <thead className="bg-slate-50"><tr><th className="th">Tanggal</th><th className="th">Keterangan</th><th className="th">Akun beban</th><th className="th">Dibayar dari</th><th className="th text-right">Jumlah</th><th className="th w-10" /></tr></thead>
+      {/* cash flow per account */}
+      <div className="mb-3 flex flex-wrap items-center gap-3">
+        <h2 className="text-[15px] font-semibold">Arus kas per rekening</h2>
+        <PeriodFilter value={period} onChange={setPeriod} label="Periode" />
+        <span className="text-xs text-slate-500">{periodLabel}</span>
+        <button className="btn btn-ghost ml-auto" onClick={() => downloadExcel('arus-kas', 'Arus kas', [
+          { header: 'Keterangan', value: (r: { label: string }) => r.label, width: 40 },
+          ...banks.map((b) => ({ header: b.name, value: (r: { v: Record<string, number> }) => r.v[b.id], type: 'money' as const })),
+          { header: 'Total', value: (r: { v: Record<string, number> }) => banks.reduce((s, b) => s + (r.v[b.id] ?? 0), 0), type: 'money' as const },
+        ], [
+          { label: 'Saldo awal', v: Object.fromEntries(banks.map((b) => [b.id, bal(open, b.coa_id)])) },
+          ...IN_ROWS.map(([k, label]) => ({ label: `Masuk · ${label}`, v: Object.fromEntries(banks.map((b) => [b.id, flows.f[b.id]?.[k] ?? 0])) })),
+          ...OUT_ROWS.map(([k, label]) => ({ label: `Keluar · ${label}`, v: Object.fromEntries(banks.map((b) => [b.id, -(flows.f[b.id]?.[k] ?? 0)])) })),
+          { label: 'Saldo awal rekening / jurnal manual', v: Object.fromEntries(banks.map((b) => [b.id, other(b)])) },
+          { label: 'Saldo akhir', v: Object.fromEntries(banks.map((b) => [b.id, bal(close, b.coa_id)])) },
+        ], `Arus Kas per Rekening · ${periodLabel}`, { totals: false })}>Download Excel</button>
+      </div>
+      <div className="card mb-6 overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead className="bg-slate-50"><tr><th className="th">Keterangan</th>{banks.map((b) => <th key={b.id} className="th text-right">{b.name}</th>)}<th className="th text-right">Total</th></tr></thead>
           <tbody className="divide-y divide-slate-100">
-            {shownExp.map((e) => (
-              <tr key={e.id} className="hover:bg-slate-50">
-                <td className="td">{tanggal(e.expense_date)}</td><td className="td font-semibold">{e.description}</td>
-                <td className="td">{coaName(e.coa_id)}</td><td className="td">{bankName(e.bank_account_id)}</td>
-                <td className="td text-right font-semibold">{rupiah(e.amount)}</td>
-                <td className="td"><button className="text-slate-400 hover:text-ink" aria-label="Hapus" onClick={() => removeExpense(e)}><Trash2 size={15} /></button></td>
-              </tr>
-            ))}
+            <FlowRow label="Saldo awal" strong values={banks.map((b) => bal(open, b.coa_id))} />
+            <tr><td colSpan={banks.length + 2} className="bg-slate-50/60 px-4 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">Uang masuk</td></tr>
+            {IN_ROWS.map(([k, label]) => <FlowRow key={k} label={label} warn={k === 'in_open'} values={banks.map((b) => flows.f[b.id]?.[k] ?? 0)} />)}
+            <tr><td colSpan={banks.length + 2} className="bg-slate-50/60 px-4 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">Uang keluar</td></tr>
+            {OUT_ROWS.map(([k, label]) => <FlowRow key={k} label={label} warn={k === 'out_open'} values={banks.map((b) => -(flows.f[b.id]?.[k] ?? 0))} />)}
+            {banks.some((b) => Math.abs(other(b)) >= 1) && <FlowRow label="Saldo awal rekening / jurnal manual" hint="Perubahan saldo di luar Mutasi Bank" values={banks.map((b) => other(b))} />}
+            <FlowRow label="Saldo akhir" strong values={banks.map((b) => bal(close, b.coa_id))} />
           </tbody>
         </table>
-        {expenses.length === 0 && <Empty>Belum ada biaya. Catat gaji, sewa, ongkir, iklan, dll agar Laba Rugi akurat.</Empty>}
       </div>
 
-      <Modal title="Catat Biaya" open={addExp} onClose={() => setAddExp(false)}>
-        <div className="grid grid-cols-2 gap-4">
-          <Field label="Tanggal"><input className="input" type="date" value={exp.expense_date} onChange={(e) => setExp({ ...exp, expense_date: e.target.value })} /></Field>
-          <Field label="Jumlah (Rp)"><input className="input" type="number" min="0" value={exp.amount} onChange={(e) => setExp({ ...exp, amount: e.target.value })} /></Field>
-          <Field label="Keterangan" className="col-span-2"><input className="input" placeholder="mis. Gaji operator produksi Desember" value={exp.description} onChange={(e) => setExp({ ...exp, description: e.target.value })} /></Field>
-          <Field label="Akun beban"><select className="input" value={exp.coa_id} onChange={(e) => setExp({ ...exp, coa_id: e.target.value })}>
-            {expenseAccounts.map((c) => <option key={c.id} value={c.id}>{c.code} {c.name}</option>)}</select></Field>
-          <Field label="Dibayar dari"><select className="input" value={exp.bank_account_id} onChange={(e) => setExp({ ...exp, bank_account_id: e.target.value })}>
-            {banks.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></Field>
+      <div className="grid gap-6 xl:grid-cols-2">
+        <div>
+          <h2 className="mb-3 text-[15px] font-semibold">Biaya operasional per akun <span className="font-normal text-slate-500">· {periodLabel}</span></h2>
+          <div className="card overflow-hidden">
+            {expRows.length === 0 ? <Empty>Belum ada biaya di periode ini. Biaya dicatat di Mutasi Bank: buka mutasi keluar, lalu cocokkan ke akun biaya.</Empty> : (
+              <table className="w-full text-sm">
+                <thead className="bg-slate-50"><tr><th className="th">Akun beban</th><th className="th text-right">Transaksi</th><th className="th text-right">Jumlah</th></tr></thead>
+                <tbody className="divide-y divide-slate-100">
+                  {expRows.map((r) => (
+                    <tr key={r.id}>
+                      <td className="td">
+                        <Link to={`/keuangan/mutasi?q=${encodeURIComponent(r.acc?.code ?? '')}`} className="font-semibold hover:text-brand">{r.acc?.code} {r.acc?.name}</Link>
+                        <div className="mt-1 h-1.5 rounded-full bg-slate-100"><div className="h-1.5 rounded-full bg-brand" style={{ width: `${expTotal ? (r.amount / expTotal) * 100 : 0}%` }} /></div>
+                      </td>
+                      <td className="td text-right">{r.n}</td>
+                      <td className="td text-right font-semibold">{rupiah(r.amount)}</td>
+                    </tr>
+                  ))}
+                  <tr className="bg-slate-50"><td className="td font-semibold">Total</td><td className="td text-right">{expRows.reduce((s, r) => s + r.n, 0)}</td><td className="td text-right font-semibold">{rupiah(expTotal)}</td></tr>
+                </tbody>
+              </table>
+            )}
+          </div>
+          <p className="mt-2 text-xs text-slate-500">Mencatat biaya baru: <Link to="/keuangan/mutasi?new=out" className="font-semibold text-brand">Mutasi Bank → Baru (uang keluar)</Link>, atau upload mutasi, lalu cocokkan ke akun biaya.</p>
         </div>
+
+        <div>
+          <h2 className="mb-3 text-[15px] font-semibold">Transfer antar rekening</h2>
+          <div className="card overflow-hidden">
+            {transfers.length === 0 ? <Empty>Belum ada transfer. Gunakan untuk setor tunai ke bank, tarik tunai, atau pindah dana antar bank.</Empty> : (
+              <table className="w-full text-sm">
+                <thead className="bg-slate-50"><tr><th className="th">Tanggal</th><th className="th">Dari → ke</th><th className="th text-right">Jumlah</th><th className="th w-10" /></tr></thead>
+                <tbody className="divide-y divide-slate-100">
+                  {transfers.slice(0, 30).map((t) => (
+                    <tr key={t.id}>
+                      <td className="td whitespace-nowrap">{tanggal(t.date)}</td>
+                      <td className="td"><span className="font-semibold">{bankName(t.from)}</span> → <span className="font-semibold">{bankName(t.to)}</span>{t.note && <div className="text-xs text-slate-500">{t.note}</div>}</td>
+                      <td className="td text-right font-semibold">{rupiah(t.amount)}</td>
+                      <td className="td"><button className="text-slate-400 hover:text-ink" title="Batalkan transfer" onClick={() => cancelTf(t.id)}><Undo2 size={15} /></button></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <Modal title="Transfer antar rekening" open={!!tf} onClose={() => setTf(null)}>
+        {tf && (
+          <div className="grid grid-cols-2 gap-4">
+            <Field label="Dari rekening"><select className="input" value={tf.from} onChange={(e) => setTf({ ...tf, from: e.target.value })}>{banks.map((b) => <option key={b.id} value={b.id}>{b.name} ({rupiah(bal(now, b.coa_id))})</option>)}</select></Field>
+            <Field label="Ke rekening"><select className="input" value={tf.to} onChange={(e) => setTf({ ...tf, to: e.target.value })}>{banks.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></Field>
+            <Field label="Tanggal"><input className="input" type="date" value={tf.date} onChange={(e) => setTf({ ...tf, date: e.target.value })} /></Field>
+            <Field label="Jumlah (Rp)"><input className="input" type="number" min="1" value={tf.amount} onChange={(e) => setTf({ ...tf, amount: e.target.value })} /></Field>
+            <Field label="Catatan (opsional)" className="col-span-2"><input className="input" placeholder="mis. setor tunai hasil event" value={tf.note} onChange={(e) => setTf({ ...tf, note: e.target.value })} /></Field>
+            {Number(tf.amount) > bal(now, banks.find((b) => b.id === tf.from)?.coa_id ?? '') && <p className="col-span-2 flex items-center gap-1.5 text-xs font-semibold text-amber-700"><AlertTriangle size={13} />Jumlah melebihi saldo rekening asal.</p>}
+            <p className="col-span-2 text-xs text-slate-500">Tercatat sebagai mutasi keluar di rekening asal dan mutasi masuk di rekening tujuan, keduanya langsung cocok. Bila mutasi bank yang diupload nanti berisi transfer yang sama, hapus baris duplikatnya di Mutasi Bank.</p>
+          </div>
+        )}
         <div className="mt-6 flex justify-end gap-2">
-          <button className="btn btn-ghost" onClick={() => setAddExp(false)}>Batal</button>
-          <button className="btn btn-primary" disabled={!exp.description || !Number(exp.amount)} onClick={saveExpense}>Simpan</button>
+          <button className="btn btn-ghost" onClick={() => setTf(null)}>Batal</button>
+          <button className="btn btn-primary" disabled={!tf || !Number(tf.amount) || tf.from === tf.to} onClick={saveTf}>Simpan transfer</button>
+        </div>
+      </Modal>
+
+      <Modal title={stmt ? `Saldo rekening koran · ${stmt.bank.name}` : ''} open={!!stmt} onClose={() => setStmt(null)}>
+        {stmt && (
+          <div className="grid grid-cols-2 gap-4">
+            <Field label="Per tanggal"><input className="input" type="date" value={stmt.date} onChange={(e) => setStmt({ ...stmt, date: e.target.value })} /></Field>
+            <Field label="Saldo akhir di bank (Rp)"><input className="input" type="number" value={stmt.balance} placeholder="kosongkan untuk menghapus" onChange={(e) => setStmt({ ...stmt, balance: e.target.value })} /></Field>
+            <p className="col-span-2 text-xs text-slate-500">Ambil dari rekening koran / internet banking. Sistem membandingkannya dengan saldo buku pada tanggal yang sama. Jika berbeda, biasanya ada mutasi yang belum diupload/dicatat, atau salah nominal.</p>
+          </div>
+        )}
+        <div className="mt-6 flex justify-end gap-2">
+          <button className="btn btn-ghost" onClick={() => setStmt(null)}>Batal</button>
+          <button className="btn btn-primary" onClick={saveStmt}>Simpan</button>
         </div>
       </Modal>
 
@@ -184,5 +328,18 @@ export default function CashExpenses() {
         </div>
       </Modal>
     </OwnerOnly>
+  )
+}
+
+function FlowRow({ label, values, strong, warn, hint }: { label: string; values: number[]; strong?: boolean; warn?: boolean; hint?: string }) {
+  const total = values.reduce((s, v) => s + v, 0)
+  const cls = (v: number) => `td whitespace-nowrap text-right ${strong ? 'font-semibold' : ''} ${warn && v !== 0 ? 'font-semibold text-amber-700' : v < 0 && !strong ? 'text-red-600' : ''}`
+  const fmt = (v: number) => (v === 0 && !strong ? '–' : v < 0 ? `-${rupiah(-v)}` : rupiah(v))
+  return (
+    <tr className={strong ? 'bg-slate-50' : ''}>
+      <td className={`td ${strong ? 'font-semibold' : 'pl-7'}`}>{label}{hint && <div className="text-[11px] text-slate-400">{hint}</div>}</td>
+      {values.map((v, i) => <td key={i} className={cls(v)}>{fmt(v)}</td>)}
+      <td className={cls(total)}>{fmt(total)}</td>
+    </tr>
   )
 }

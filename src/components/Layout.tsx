@@ -23,7 +23,7 @@ const NAV = [
   { to: '/produk', label: 'Produk & Stok', icon: Boxes },
   { section: 'Keuangan', owner: true },
   { to: '/keuangan/mutasi', label: 'Mutasi Bank', icon: ArrowLeftRight, owner: true },
-  { to: '/keuangan/kas', label: 'Kas, Bank & Biaya', icon: Wallet, owner: true },
+  { to: '/keuangan/kas', label: 'Rekening & Kas', icon: Wallet, owner: true },
   { to: '/keuangan/laba-rugi', label: 'Laba Rugi', icon: TrendingUp, owner: true },
   { to: '/keuangan/neraca', label: 'Neraca', icon: Scale, owner: true },
   { to: '/keuangan/jurnal', label: 'Jurnal & Akun', icon: BookOpen, owner: true },

@@ -6,11 +6,12 @@ import { DocHeader } from '../components/DocHeader'
 import { downloadExcel } from '../lib/excel'
 import { balances, iso, type Balance } from '../lib/finance'
 import { errMsg, rupiah, tanggal } from '../lib/format'
+import { ChecksPanel, LedgerModal, loadChecks, type Check, type LedgerAccount } from '../components/Ledger'
 
-function Line({ label, value, strong, indent }: { label: string; value: number; strong?: boolean; indent?: boolean }) {
+function Line({ label, value, strong, indent, onClick }: { label: string; value: number; strong?: boolean; indent?: boolean; onClick?: () => void }) {
   return (
     <div className={`flex justify-between py-2 text-sm ${strong ? 'font-semibold' : ''} ${indent ? 'pl-4' : ''}`}>
-      <span>{label}</span><span className="tabular-nums">{value < 0 ? `(${rupiah(-value)})` : rupiah(value)}</span>
+      {onClick ? <button className="text-left hover:text-brand hover:underline print:no-underline" title="Lihat buku besar" onClick={onClick}>{label}</button> : <span>{label}</span>}<span className="tabular-nums">{value < 0 ? `(${rupiah(-value)})` : rupiah(value)}</span>
     </div>
   )
 }
@@ -20,6 +21,9 @@ export default function BalanceSheet() {
   const [all, setAll] = useState<Balance[]>([])
   const [prior, setPrior] = useState<Balance[]>([])
   const [error, setError] = useState<string | null>(null)
+  const [checks, setChecks] = useState<Check[] | null>(null)
+  const [ledger, setLedger] = useState<LedgerAccount | null>(null)
+  useEffect(() => { loadChecks('balance_checks').then(setChecks).catch((e) => setError(errMsg(e))) }, [])
 
   useEffect(() => {
     const prevEnd = iso(new Date(Number(asOf.slice(0, 4)), 0, 0))
@@ -43,6 +47,8 @@ export default function BalanceSheet() {
   const totalAssets = sum(assets)
   const totalLiab = sum(liabilities)
   const totalEquity = sum(equity) + retained + currentYear
+  const open = (r: Balance) => () => setLedger(r)
+  const openCode = (code: string) => { const r = all.find((b) => b.code === code); if (r) setLedger(r) }
   const balanced = Math.abs(totalAssets - (totalLiab + totalEquity)) < 1
 
   return (
@@ -74,17 +80,18 @@ export default function BalanceSheet() {
       <div className={`no-print mb-6 flex items-center gap-2 rounded-xl px-4 py-3 text-sm ${balanced ? 'bg-lime-20 text-ink' : 'bg-night text-white'}`}>
         <CheckCircle2 size={16} />{balanced ? 'Neraca seimbang: total aset = kewajiban + ekuitas.' : 'Neraca tidak seimbang. Periksa jurnal manual.'}
       </div>
+      <ChecksPanel title="Cek saldo neraca" sub="Saldo akun saat ini dibandingkan dengan dokumen sumbernya · klik akun untuk buku besar" checks={checks} onOpen={openCode} />
       <div className="card print-area p-8">
         <div className="hidden print:block"><DocHeader title="Neraca" number={`Per ${tanggal(asOf)}`} /></div>
         <div className="grid gap-10 lg:grid-cols-2">
           <div>
             <h2 className="mb-2 text-[15px] font-semibold">Aset</h2>
             <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Aset lancar</div>
-            {current.map((r) => <Line key={r.code} indent label={`${r.code} ${r.name}`} value={r.balance} />)}
+            {current.map((r) => <Line key={r.code} indent label={`${r.code} ${r.name}`} value={r.balance} onClick={open(r)} />)}
             <div className="border-t border-slate-100"><Line strong label="Total aset lancar" value={sum(current)} /></div>
             {fixed.length > 0 && <>
               <div className="mt-4 text-xs font-semibold uppercase tracking-wide text-slate-500">Aset tetap</div>
-              {fixed.map((r) => <Line key={r.code} indent label={`${r.code} ${r.name}`} value={r.balance} />)}
+              {fixed.map((r) => <Line key={r.code} indent label={`${r.code} ${r.name}`} value={r.balance} onClick={open(r)} />)}
               <div className="border-t border-slate-100"><Line strong label="Total aset tetap" value={sum(fixed)} /></div>
             </>}
             <div className="mt-4 rounded-xl bg-night px-4 text-white"><Line strong label="TOTAL ASET" value={totalAssets} /></div>
@@ -93,10 +100,10 @@ export default function BalanceSheet() {
             <h2 className="mb-2 text-[15px] font-semibold">Kewajiban & Ekuitas</h2>
             <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Kewajiban</div>
             {liabilities.length === 0 && <Line indent label="Belum ada kewajiban" value={0} />}
-            {liabilities.map((r) => <Line key={r.code} indent label={`${r.code} ${r.name}`} value={r.balance} />)}
+            {liabilities.map((r) => <Line key={r.code} indent label={`${r.code} ${r.name}`} value={r.balance} onClick={open(r)} />)}
             <div className="border-t border-slate-100"><Line strong label="Total kewajiban" value={totalLiab} /></div>
             <div className="mt-4 text-xs font-semibold uppercase tracking-wide text-slate-500">Ekuitas</div>
-            {equity.map((r) => <Line key={r.code} indent label={`${r.code} ${r.name}`} value={r.balance} />)}
+            {equity.map((r) => <Line key={r.code} indent label={`${r.code} ${r.name}`} value={r.balance} onClick={open(r)} />)}
             <Line indent label="Laba ditahan (tahun lalu)" value={retained} />
             <Line indent label="Laba tahun berjalan" value={currentYear} />
             <div className="border-t border-slate-100"><Line strong label="Total ekuitas" value={totalEquity} /></div>
@@ -104,6 +111,7 @@ export default function BalanceSheet() {
           </div>
         </div>
       </div>
+      <LedgerModal account={ledger} from={null} to={asOf} onClose={() => setLedger(null)} />
     </OwnerOnly>
   )
 }

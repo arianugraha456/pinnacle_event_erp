@@ -224,7 +224,7 @@ export default function Dashboard() {
           <div className="mb-6 grid gap-6 xl:grid-cols-3">
             <Panel title="Keuangan bulan ini" action={more('/keuangan/laba-rugi', 'Laba Rugi')}>
               <div className="space-y-2 text-sm">
-                <div className="flex justify-between"><span className="text-slate-500">Pendapatan (kas diterima)</span><span>{rupiah(cur?.revenue)}</span></div>
+                <div className="flex justify-between"><span className="text-slate-500">Pendapatan (pesanan terkirim)</span><span>{rupiah(cur?.revenue)}</span></div>
                 <div className="flex justify-between"><span className="text-slate-500">HPP (bahan + maklun)</span><span>{rupiah(cur?.cogs)}</span></div>
                 <div className="flex justify-between"><span className="text-slate-500">Margin kotor</span><span>{angka(gm)}%</span></div>
                 <div className="flex justify-between"><span className="text-slate-500">Beban operasional</span><span>{rupiah(cur?.expense)}</span></div>

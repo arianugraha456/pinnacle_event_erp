@@ -76,6 +76,9 @@ supabase/
       - `receive_invoice_payment` and `pay_purchase_order` still exist as owner-only helpers, used by the seed. Each one creates a card and an allocation.
       - Legacy data: the existing 153 payments and 58 paid POs were converted into cards. The trial balance is unchanged, and 1-1500 and 2-1300 are both 0.
   15. `20261217100000_bank_statement_account_lines.sql`: a statement line can also be matched to a **GL account** (`cash_account_lines`: cash_transaction_id, account_id, amount, note; owner writes, all read; audited). Journal source `cash_acct`: in-line Dr 2-1300 / Cr account, out-line Dr account / Cr 1-1500, dated on the line date. Refused: cash/bank accounts, 1-1200, 1-1500, 2-1300, and 4-1000 (sales go through invoices). `cash_allocated` and `v_cash_transactions` now count these too. Changing a line's description also re-posts its matches.
+  16. `20261217110000_receivables_accrual.sql`: accounting becomes **accrual**. New account **2-1400 Uang Muka Pelanggan**. `private.post_invoice_gl` (trigger `gl_invoice`): DP invoice Dr 1-1300 Piutang / Cr 2-1400; Pelunasan invoice Dr 1-1300 / Cr 4-1000; dated at the invoice's created_at. `private.post_so_revenue` (trigger on sales_orders, source `so_revenue`): when an SO is delivered, Dr 2-1400 / Cr 4-1000 for the DP. Payment matching now credits 1-1300 (Dr 2-1300 / Cr 1-1300). A cancelled SO's unpaid invoices are unposted. All historic invoice and SO journals were rebuilt.
+  17. `20261217120000_accounts_transfers_expenses_to_statement.sql`: `bank_accounts.statement_balance` / `statement_date`; account **1-1900 Dana dalam Perjalanan** (transfer clearing); `cash_transactions.transfer_id`. RPCs `transfer_between_accounts(p_from, p_to, p_date, p_amount, p_note)` (an out line and an in line, both matched to 1-1900) and `cancel_transfer(p_transfer)`, owner only. All 35 `expenses` were moved into out-lines matched to their expense account and deleted; `expenses` is now **read-only** (insert/update/delete revoked). `v_cash_transactions` was recreated to include `transfer_id`.
+  18. `20261217130000_balance_checks_ledger.sql`: `account_ledger(p_account, p_from, p_to)` (opening-balance row, then each line with running balance on the account's normal side); `balance_checks()` (GL vs documents: 1-1300 vs unpaid invoices, 2-1400 vs DP of undelivered SOs, 2-1100 vs unpaid received POs, 1-1400 vs stock valuation, 2-1300/1-1500 vs unmatched lines, 1-1900 vs 0, each bank vs its statement balance, total debit vs credit); `pnl_checks(p_from, p_to)` (4-1000 vs invoices of SOs delivered in the period, 5-1000 vs WO material, 5-2000 vs project POs + stock issued, 6-xxxx vs lines matched to 6- accounts). Granted to authenticated only.
 - **Edge Function** `admin-users` (`supabase/functions/admin-users`, verify_jwt on): owner-only `create` (email, password ≥ 8, name, role, phone) and `reset_password`. It uses the service role key from the function's own environment; the key is never in the frontend or repo.
 - Postgres functions live in schema `private`, run as security definer with search_path `''`. Public RPCs are security invoker.
 
@@ -117,7 +120,9 @@ Users who are not in `app_users` see nothing.
 
    There are only two payment terms: DP and Pelunasan.
 9. **Accounting.**
-   - Revenue is recognised when money is **reconciled to an invoice**: Dr 2-1300 / Cr Pendapatan 4-1000. Money received but not yet reconciled sits in 2-1300. Invoices themselves are not journalled.
+   - **Accrual.** An invoice books Piutang 1-1300 when issued. A DP invoice is credited to Uang Muka Pelanggan 2-1400 (a liability) until the SO is delivered, then moved to Pendapatan 4-1000. A Pelunasan invoice (created at delivery) is credited straight to 4-1000. So revenue = the value of SOs delivered in the period.
+   - Money in sits in 2-1300 until matched; matching to an invoice clears Piutang (Dr 2-1300 / Cr 1-1300).
+   - **Cek saldo** on Neraca and Laba Rugi (`components/Ledger.tsx`, `balance_checks` / `pnl_checks`) compares each key account with its source documents and shows the difference. Clicking any account opens its **buku besar** (`account_ledger`) with running balance, source links and Excel.
    - P&L = revenue − HPP (5-xxxx) − expenses (6-xxxx).
    - The balance sheet comes from `account_balances`.
    - `v_sales_order_hpp` = material cost (WO) + maklun cost (project PO, not cancelled) + goods issued from stock. `po_open` = number of project POs not yet received.
@@ -164,7 +169,8 @@ Users who are not in `app_users` see nothing.
       - low: the contact's oldest document, or the single document anywhere with the exact amount
     - "Cocokkan otomatis (n)" applies the high and medium suggestions. Low ones are shown only, with a per-row "Cocokkan" button.
     - Invoice and PO pages have a Pembayaran panel to pick an unmatched line (`?card=` and `?new=` deep links). The Dashboard lists unmatched lines.
-    - Expenses entered on "Kas, Bank & Biaya" still post straight to the bank and do not appear as statement lines.
+    - Expenses are recorded here: an out line matched to a 6- account. The old expense form is gone.
+    - **Rekening & Kas** (`/keuangan/kas`, `pages/CashExpenses.tsx`): per-account book balance vs statement balance (enter the bank's statement balance and date), cash flow per account for a period (customer, other income, transfers, unmatched / supplier, expenses, other, transfers, unmatched), expenses per account, and transfers between accounts (with cancel). "Tambah rekening" can post an opening balance against 3-1000.
 20. **Journal deletion** (`pages/Journal.tsx`, `REMOVE` map).
     - Deletable:
       - manual entries

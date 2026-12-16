@@ -78,8 +78,12 @@ export default function CashCards() {
 
   // deep links: ?new=in&contact=..&amount=..  and  ?card=<id>
   useEffect(() => {
-    const n = params.get('new'); const card = params.get('card')
-    if (n === 'in' || n === 'out') {
+    const n = params.get('new'); const card = params.get('card'); const bk = params.get('bank'); const qq = params.get('q')
+    if (bk !== null || qq !== null) {
+      if (bk !== null) setBank(bk)
+      if (qq !== null) setQ(qq)
+      setPage(0); setParams({}, { replace: true })
+    } else if (n === 'in' || n === 'out') {
       setForm({ ...blank(n), contact_id: params.get('contact') ?? '', amount: params.get('amount') && params.get('amount') !== '0' ? params.get('amount')! : '' })
       setParams({}, { replace: true })
     } else if (card) {
@@ -127,6 +131,12 @@ export default function CashCards() {
   const save = async () => {
     if (!form) return
     setError(null)
+    if (form.direction === 'out') {
+      const b = banks.find((x) => x.id === form.bank_account_id)
+      const before = form.id ? lines.find((l) => l.id === form.id) : null
+      const avail = (bal[b?.coa_id ?? ''] ?? 0) + (before && before.direction === 'out' && before.bank_account_id === form.bank_account_id ? before.amount : 0)
+      if (Number(form.amount) > avail && !confirm(`Nominal ${rupiah(Number(form.amount))} melebihi saldo ${b?.name ?? 'rekening'} (${rupiah(avail)}). Saldo akan minus. Yakin nominalnya benar?`)) return
+    }
     const row = { direction: form.direction, bank_account_id: form.bank_account_id, contact_id: form.contact_id || null, trx_date: form.trx_date,
       amount: Number(form.amount), reference: form.reference.trim() || null, description: form.description.trim() || null }
     const res = form.id
@@ -261,7 +271,9 @@ export default function CashCards() {
                             <CheckCircle2 size={17} className={`shrink-0 ${l.remaining > 0 ? 'text-amber-500' : 'text-lime-600'}`} />
                             <span className="text-slate-600">{list.map((a, i) => <Fragment key={a.id}>{i > 0 && ', '}<Link to={docLink(a)} className="hover:text-brand hover:underline">{a.kind === 'account' ? a.doc_number?.split(' ')[0] : a.doc_number}</Link></Fragment>)}</span>
                             {l.remaining > 0 && <span className="rounded-full bg-amber-50 px-1.5 text-[11px] font-semibold text-amber-700">sisa {rupiah(l.remaining)}</span>}
-                            <button className="text-slate-400 hover:text-ink" title="Batalkan pencocokan" onClick={() => undoAll(l)}><Undo2 size={14} /></button>
+                            {l.transfer_id
+                              ? <Link to="/keuangan/kas" className="rounded-full bg-slate-100 px-1.5 text-[11px] font-semibold text-slate-600 hover:bg-brand-20">Transfer</Link>
+                              : <button className="text-slate-400 hover:text-ink" title="Batalkan pencocokan" onClick={() => undoAll(l)}><Undo2 size={14} /></button>}
                           </div>
                         ) : hint ? (
                           <div className="flex flex-wrap items-center gap-1.5">
@@ -411,10 +423,12 @@ function MatchPanel({ line, allocs, docs, accounts, hint, bankName, party, parti
         {line.description && <div><div className="label">Keterangan</div><div className="break-words">{line.description}</div></div>}
         {line.reference && <div><div className="label">Referensi</div>{line.reference}</div>}
         <div><div className="label">Belum dicocokkan</div><div className={`font-semibold ${line.remaining > 0 ? 'text-amber-600' : 'text-lime-700'}`}>{rupiah(line.remaining)}</div></div>
-        <div className="flex gap-1 pt-1">
+        {line.transfer_id ? (
+          <p className="rounded-lg bg-slate-100 px-3 py-2 text-xs text-slate-600">Transfer antar rekening. Ubah atau batalkan di <Link to="/keuangan/kas" className="font-semibold text-brand">Rekening &amp; Kas</Link>.</p>
+        ) : <div className="flex gap-1 pt-1">
           <button className="btn btn-ghost px-3 py-1.5 text-xs" onClick={onEdit}><Pencil size={13} />Ubah</button>
           {allocs.length === 0 && <button className="btn btn-ghost px-3 py-1.5 text-xs text-red-600" onClick={onDelete}><Trash2 size={13} />Hapus</button>}
-        </div>
+        </div>}
       </div>
 
       <div className="min-w-0">
@@ -429,7 +443,7 @@ function MatchPanel({ line, allocs, docs, accounts, hint, bankName, party, parti
                   <Link to={docLink(a)} className="truncate font-semibold text-brand">{a.doc_number}</Link>
                   <span className="text-xs text-slate-400">{a.kind === 'invoice' ? 'Invoice' : a.kind === 'po' ? 'PO' : a.note || 'Akun'}</span>
                 </span>
-                <span className="flex items-center gap-2 whitespace-nowrap">{rupiah(a.amount)}<button className="text-slate-400 hover:text-ink" title="Batalkan" onClick={() => undo(a)}><Undo2 size={14} /></button></span>
+                <span className="flex items-center gap-2 whitespace-nowrap">{rupiah(a.amount)}{!line.transfer_id && <button className="text-slate-400 hover:text-ink" title="Batalkan" onClick={() => undo(a)}><Undo2 size={14} /></button>}</span>
               </div>
             ))}
           </div>

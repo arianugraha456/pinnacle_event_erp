@@ -6,13 +6,14 @@ import { DocHeader } from '../components/DocHeader'
 import { downloadExcel } from '../lib/excel'
 import { balances, monthlyProfit, PERIODS, periodRange, type Balance, type MonthRow } from '../lib/finance'
 import { angka, errMsg, rupiah, tanggal } from '../lib/format'
+import { ChecksPanel, LedgerModal, loadChecks, type Check, type LedgerAccount } from '../components/Ledger'
 
 const BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
 
-function Row({ label, value, strong, indent, muted }: { label: string; value: number; strong?: boolean; indent?: boolean; muted?: boolean }) {
+function Row({ label, value, strong, indent, muted, onClick }: { label: string; value: number; strong?: boolean; indent?: boolean; muted?: boolean; onClick?: () => void }) {
   return (
     <div className={`flex justify-between py-2 text-sm ${strong ? 'font-semibold' : ''} ${indent ? 'pl-4' : ''} ${muted ? 'text-slate-500' : ''}`}>
-      <span>{label}</span><span className="tabular-nums">{value < 0 ? `(${rupiah(-value)})` : rupiah(value)}</span>
+      {onClick ? <button className="text-left hover:text-brand hover:underline print:no-underline" title="Lihat buku besar" onClick={onClick}>{label}</button> : <span>{label}</span>}<span className="tabular-nums">{value < 0 ? `(${rupiah(-value)})` : rupiah(value)}</span>
     </div>
   )
 }
@@ -55,12 +56,16 @@ export default function ProfitLoss() {
 
   useEffect(() => { if (period !== 'custom') setRange(periodRange(period)) }, [period])
   useEffect(() => { balances(from, to).then(setRows).catch((e) => setError(errMsg(e))) }, [from, to])
+  const [checks, setChecks] = useState<Check[] | null>(null)
+  const [ledger, setLedger] = useState<LedgerAccount | null>(null)
+  useEffect(() => { setChecks(null); loadChecks('pnl_checks', { p_from: from, p_to: to }).then(setChecks).catch((e) => setError(errMsg(e))) }, [from, to])
   useEffect(() => { monthlyProfit(12).then(setMonths).catch(() => {}) }, [])
 
   const revenue = rows.filter((r) => r.type === 'revenue' && r.balance !== 0)
   const cogs = rows.filter((r) => r.type === 'expense' && r.code.startsWith('5-') && r.balance !== 0)
   const opex = rows.filter((r) => r.type === 'expense' && !r.code.startsWith('5-') && r.balance !== 0)
   const sum = (a: Balance[]) => a.reduce((t, r) => t + r.balance, 0)
+  const openCode = (code: string) => { const r = rows.find((b) => b.code === code); if (r) setLedger(r) }
   const totalRev = sum(revenue), totalCogs = sum(cogs), gross = totalRev - totalCogs, totalOpex = sum(opex), net = gross - totalOpex
 
   return (
@@ -109,22 +114,23 @@ export default function ProfitLoss() {
         ))}
       </div>
 
+      <ChecksPanel title="Cek saldo laba rugi" sub={`Periode ${tanggal(from)} – ${tanggal(to)} · klik akun untuk buku besar`} checks={checks} onOpen={openCode} />
       <div className="grid gap-6 xl:grid-cols-5">
         <div className="card print-area p-8 xl:col-span-3">
           <div className="hidden print:block"><DocHeader title="Laba Rugi" number={`${tanggal(from)} – ${tanggal(to)}`} /></div>
           <div className="mb-4 text-sm text-slate-500 print:hidden">Periode {tanggal(from)} – {tanggal(to)}</div>
           <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Pendapatan</div>
-          {revenue.map((r) => <Row key={r.code} indent label={`${r.code} ${r.name}`} value={r.balance} />)}
+          {revenue.map((r) => <Row key={r.code} indent label={`${r.code} ${r.name}`} value={r.balance} onClick={() => setLedger(r)} />)}
           <div className="border-t border-slate-100"><Row strong label="Total pendapatan" value={totalRev} /></div>
 
           <div className="mt-4 text-xs font-semibold uppercase tracking-wide text-slate-500">Harga pokok penjualan</div>
-          {cogs.map((r) => <Row key={r.code} indent label={`${r.code} ${r.name}`} value={r.balance} />)}
+          {cogs.map((r) => <Row key={r.code} indent label={`${r.code} ${r.name}`} value={r.balance} onClick={() => setLedger(r)} />)}
           <div className="border-t border-slate-100"><Row strong label="Total HPP" value={totalCogs} /></div>
           <div className="my-2 rounded-xl bg-slate-50 px-3"><Row strong label="Laba kotor" value={gross} /></div>
 
           <div className="mt-4 text-xs font-semibold uppercase tracking-wide text-slate-500">Beban operasional</div>
           {opex.length === 0 && <Row indent muted label="Belum ada beban tercatat" value={0} />}
-          {opex.map((r) => <Row key={r.code} indent label={`${r.code} ${r.name}`} value={r.balance} />)}
+          {opex.map((r) => <Row key={r.code} indent label={`${r.code} ${r.name}`} value={r.balance} onClick={() => setLedger(r)} />)}
           <div className="border-t border-slate-100"><Row strong label="Total beban operasional" value={totalOpex} /></div>
 
           <div className="mt-4 rounded-xl bg-night px-4 text-white"><Row strong label="Laba (rugi) bersih" value={net} /></div>
@@ -142,6 +148,7 @@ export default function ProfitLoss() {
           </table>
         </div>
       </div>
+      <LedgerModal account={ledger} from={from} to={to} onClose={() => setLedger(null)} />
     </OwnerOnly>
   )
 }

@@ -75,7 +75,7 @@ export interface PoItem { id?: string; product_id: string; qty: number; unit_cos
 export interface CashCard {
   id: string; trx_number: string; direction: 'in' | 'out'; bank_account_id: string; contact_id: string | null
   trx_date: string; amount: number; reference: string | null; description: string | null; created_at: string
-  allocated: number; remaining: number; allocation_count: number
+  allocated: number; remaining: number; allocation_count: number; transfer_id?: string | null
 }
 export interface Allocation {
   id: string; kind: 'invoice' | 'po' | 'account'; cash_transaction_id: string; doc_id: string; amount: number; created_at: string

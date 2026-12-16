@@ -14,7 +14,7 @@ interface Coa { id: string; code: string; name: string; type: string; is_system:
 interface Line { id: string; account_id: string; debit: number; credit: number; memo: string | null }
 interface Entry { id: string; entry_date: string; description: string; source_type: string; source_id: string | null; journal_lines: Line[] }
 
-const SOURCE: Record<string, string> = { invoice: 'Invoice', payment: 'Pencocokan invoice', cash: 'Mutasi bank', po_alloc: 'Pencocokan PO', cash_acct: 'Pencocokan akun', wo_material: 'Bahan WO', stock_adjustment: 'Stok', expense: 'Biaya', manual: 'Manual', po_receipt: 'Terima PO', po_payment: 'Bayar PO', so_issue: 'Kirim barang' }
+const SOURCE: Record<string, string> = { invoice: 'Invoice (piutang)', so_revenue: 'Pendapatan DP', payment: 'Pencocokan invoice', cash: 'Mutasi bank', po_alloc: 'Pencocokan PO', cash_acct: 'Pencocokan akun', wo_material: 'Bahan WO', stock_adjustment: 'Stok', expense: 'Biaya', manual: 'Manual', po_receipt: 'Terima PO', po_payment: 'Bayar PO', so_issue: 'Kirim barang' }
 
 /** How a journal can be removed: directly (manual), by deleting its source record, or only from its document. */
 const REMOVE: Record<string, { table?: string; confirm?: string; locked?: string }> = {
@@ -24,6 +24,8 @@ const REMOVE: Record<string, { table?: string; confirm?: string; locked?: string
   po_alloc: { table: 'purchase_payments', confirm: 'Jurnal ini adalah pencocokan mutasi ke PO. Menghapusnya membatalkan pencocokan: PO kembali belum lunas, mutasinya kembali "belum dicocokkan". Lanjutkan?' },
   cash_acct: { table: 'cash_account_lines', confirm: 'Jurnal ini adalah pencocokan mutasi ke akun (biaya/pendapatan lain). Menghapusnya membatalkan pencocokan; mutasinya kembali "belum dicocokkan". Lanjutkan?' },
   expense: { table: 'expenses', confirm: 'Jurnal ini berasal dari catatan biaya. Menghapusnya akan menghapus catatan biaya tersebut. Lanjutkan?' },
+  invoice: { locked: 'Jurnal piutang dari invoice. Mengikuti invoice-nya; ubah atau batalkan Sales Order-nya bila perlu.' },
+  so_revenue: { locked: 'Pengakuan pendapatan DP saat pesanan dikirim. Mengikuti status pengiriman Sales Order.' },
   po_receipt: { locked: 'Jurnal penerimaan barang mengikuti stok dan HPP. Tidak bisa dihapus terpisah agar buku dan stok tetap cocok.' },
   wo_material: { locked: 'Jurnal pemakaian bahan. Hapus pemakaian bahannya di halaman Work Order; jurnal ikut terhapus dan stok dikembalikan.' },
   so_issue: { locked: 'Jurnal barang keluar saat pengiriman SO. Mengikuti stok dan HPP, tidak bisa dihapus terpisah.' },
@@ -31,7 +33,9 @@ const REMOVE: Record<string, { table?: string; confirm?: string; locked?: string
 }
 const sourceLink = (e: Entry) => !e.source_id ? null
   : e.source_type === 'po_receipt' ? `/purchase-order/${e.source_id}`
-  : e.source_type === 'cash' ? `/keuangan/mutasi?card=${e.source_id}` : null
+  : e.source_type === 'cash' ? `/keuangan/mutasi?card=${e.source_id}`
+  : e.source_type === 'invoice' ? `/invoice/${e.source_id}`
+  : e.source_type === 'so_revenue' ? `/sales-order/${e.source_id}` : null
 const TYPE: Record<string, string> = { asset: 'Aset', liability: 'Kewajiban', equity: 'Ekuitas', revenue: 'Pendapatan', expense: 'Beban' }
 
 export default function Journal() {
