@@ -1,0 +1,94 @@
+import { useEffect, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { supabase } from '../lib/supabase'
+import { canSell, useAuth } from '../lib/auth'
+import { Badge, Empty, ErrorBox, Field, Modal, PageHeader } from '../components/ui'
+import { errMsg, QUOTATION_STATUS, rupiah, tanggal } from '../lib/format'
+import type { Contact, Quotation } from '../lib/types'
+
+export default function Quotations() {
+  const { user } = useAuth()
+  const nav = useNavigate()
+  const [rows, setRows] = useState<Quotation[]>([])
+  const [status, setStatus] = useState('')
+  const [creating, setCreating] = useState(false)
+  const [contacts, setContacts] = useState<Contact[]>([])
+  const [contactId, setContactId] = useState('')
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    let q = supabase.from('quotations').select('*, contacts(name, organization_name)').order('created_at', { ascending: false })
+    if (status) q = q.eq('status', status)
+    q.then(({ data }) => setRows((data as Quotation[]) ?? []))
+  }, [status])
+
+  const openCreate = async () => {
+    const { data } = await supabase.from('contacts').select('*').in('type', ['customer', 'both']).order('organization_name')
+    setContacts((data as Contact[]) ?? [])
+    setCreating(true)
+  }
+
+  const create = async () => {
+    // attach to the contact's latest open lead, if any
+    const { data: lead } = await supabase.from('leads').select('id').eq('contact_id', contactId)
+      .not('stage', 'in', '(won,lost)').order('created_at', { ascending: false }).limit(1).maybeSingle()
+    const { data, error } = await supabase.from('quotations')
+      .insert({ contact_id: contactId, lead_id: lead?.id ?? null, quotation_number: '', status: 'draft' }).select().single()
+    if (error) return setError(errMsg(error))
+    nav(`/quotation/${data.id}`)
+  }
+
+  return (
+    <div>
+      <PageHeader
+        title="Quotation"
+        subtitle="Penawaran harga ke customer. Bisa direvisi selama negosiasi."
+        actions={canSell(user) && <button className="btn btn-primary" onClick={openCreate}>+ Quotation Baru</button>}
+      />
+      <div className="card">
+        <div className="flex gap-2 border-b border-slate-100 p-4">
+          {['', 'draft', 'sent', 'accepted', 'rejected'].map((s) => (
+            <button key={s} onClick={() => setStatus(s)}
+              className={`rounded-full px-3 py-1 text-sm ${status === s ? 'bg-ink text-white' : 'bg-slate-100 text-slate-600'}`}>
+              {s ? QUOTATION_STATUS[s].label : 'Semua'}
+            </button>
+          ))}
+        </div>
+        <table className="w-full">
+          <thead className="bg-slate-50"><tr>
+            <th className="th">No. Quotation</th><th className="th">Customer</th><th className="th">Tanggal</th>
+            <th className="th">Berlaku s/d</th><th className="th text-right">Total</th><th className="th">Status</th>
+          </tr></thead>
+          <tbody className="divide-y divide-slate-100">
+            {rows.map((r) => (
+              <tr key={r.id} className="hover:bg-slate-50">
+                <td className="td font-medium"><Link className="text-brand" to={`/quotation/${r.id}`}>{r.quotation_number}</Link>
+                  {r.revision > 0 && <span className="ml-2 text-xs text-slate-400">rev.{r.revision}</span>}</td>
+                <td className="td">{r.contacts?.organization_name || r.contacts?.name}</td>
+                <td className="td">{tanggal(r.created_at)}</td>
+                <td className="td">{tanggal(r.valid_until)}</td>
+                <td className="td text-right font-medium">{rupiah(r.total)}</td>
+                <td className="td"><Badge cls={QUOTATION_STATUS[r.status].cls}>{QUOTATION_STATUS[r.status].label}</Badge></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {rows.length === 0 && <Empty>Belum ada quotation. Buat dari halaman Lead atau tombol di atas.</Empty>}
+      </div>
+      <Modal title="Quotation Baru" open={creating} onClose={() => setCreating(false)}>
+        <ErrorBox error={error} />
+        <Field label="Customer">
+          <select className="input" value={contactId} onChange={(e) => setContactId(e.target.value)}>
+            <option value="">Pilih customer…</option>
+            {contacts.map((c) => <option key={c.id} value={c.id}>{c.organization_name ? `${c.organization_name} (${c.name})` : c.name}</option>)}
+          </select>
+        </Field>
+        <p className="mt-2 text-xs text-slate-500">Quotation otomatis ditautkan ke lead aktif milik customer ini, jika ada.</p>
+        <div className="mt-4 flex justify-end gap-2">
+          <button className="btn btn-ghost" onClick={() => setCreating(false)}>Batal</button>
+          <button className="btn btn-primary" disabled={!contactId} onClick={create}>Buat</button>
+        </div>
+      </Modal>
+    </div>
+  )
+}

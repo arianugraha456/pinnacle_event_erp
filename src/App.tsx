@@ -1,0 +1,59 @@
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { AuthProvider, useAuth } from './lib/auth'
+import Layout from './components/Layout'
+import Login from './pages/Login'
+import Dashboard from './pages/Dashboard'
+import Leads from './pages/Leads'
+import Contacts from './pages/Contacts'
+import Quotations from './pages/Quotations'
+import QuotationEdit from './pages/QuotationEdit'
+import SalesOrders from './pages/SalesOrders'
+import SalesOrderDetail from './pages/SalesOrderDetail'
+import Invoices from './pages/Invoices'
+import InvoiceDetail from './pages/InvoiceDetail'
+import Products from './pages/Products'
+
+function Protected() {
+  const { session, user, loading, signOut } = useAuth()
+  if (loading) return <div className="flex h-full items-center justify-center text-sm text-slate-400">Memuat…</div>
+  if (!session) return <Navigate to="/login" replace />
+  if (!user)
+    return (
+      <div className="flex h-full flex-col items-center justify-center gap-3 text-sm">
+        <p>Akun ini belum terdaftar atau tidak aktif di sistem. Hubungi Owner.</p>
+        <button className="btn btn-ghost" onClick={signOut}>Keluar</button>
+      </div>
+    )
+  return <Layout />
+}
+
+function LoginRoute() {
+  const { session, user, loading } = useAuth()
+  if (!loading && session && user) return <Navigate to="/" replace />
+  return <Login />
+}
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <BrowserRouter>
+        <Routes>
+          <Route path="/login" element={<LoginRoute />} />
+          <Route element={<Protected />}>
+            <Route index element={<Dashboard />} />
+            <Route path="leads" element={<Leads />} />
+            <Route path="kontak" element={<Contacts />} />
+            <Route path="quotation" element={<Quotations />} />
+            <Route path="quotation/:id" element={<QuotationEdit />} />
+            <Route path="sales-order" element={<SalesOrders />} />
+            <Route path="sales-order/:id" element={<SalesOrderDetail />} />
+            <Route path="invoice" element={<Invoices />} />
+            <Route path="invoice/:id" element={<InvoiceDetail />} />
+            <Route path="produk" element={<Products />} />
+          </Route>
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </BrowserRouter>
+    </AuthProvider>
+  )
+}

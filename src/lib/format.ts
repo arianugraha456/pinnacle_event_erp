@@ -1,0 +1,49 @@
+export const rupiah = (n: number | null | undefined) =>
+  'Rp' + new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 }).format(Number(n ?? 0))
+
+export const tanggal = (d: string | null | undefined) =>
+  d ? new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(d)) : '-'
+
+export const errMsg = (e: unknown) => {
+  if (e && typeof e === 'object' && 'message' in e) return String((e as { message: string }).message)
+  return String(e)
+}
+
+export const STAGES = [
+  { key: 'new', label: 'Lead Baru' },
+  { key: 'follow_up', label: 'Follow Up' },
+  { key: 'negotiation', label: 'Negosiasi' },
+  { key: 'won', label: 'Won' },
+  { key: 'lost', label: 'Lost' },
+] as const
+
+export const stageLabel = (s: string) => STAGES.find((x) => x.key === s)?.label ?? s
+
+export const SOURCES = [
+  { key: 'instagram', label: 'Instagram' },
+  { key: 'whatsapp', label: 'WhatsApp' },
+  { key: 'referral', label: 'Referral' },
+  { key: 'website', label: 'Website' },
+  { key: 'other', label: 'Lainnya' },
+] as const
+
+export const PRIORITIES = [
+  { key: 'low', label: 'Rendah' },
+  { key: 'medium', label: 'Sedang' },
+  { key: 'high', label: 'Tinggi' },
+] as const
+
+export const QUOTATION_STATUS: Record<string, { label: string; cls: string }> = {
+  draft: { label: 'Draft', cls: 'bg-slate-100 text-slate-600' },
+  sent: { label: 'Terkirim', cls: 'bg-blue-50 text-brand' },
+  accepted: { label: 'Diterima', cls: 'bg-lime/30 text-green-800' },
+  rejected: { label: 'Ditolak', cls: 'bg-red-50 text-red-600' },
+}
+
+export const INVOICE_STATUS: Record<string, { label: string; cls: string }> = {
+  unpaid: { label: 'Belum Dibayar', cls: 'bg-amber-50 text-amber-700' },
+  partial: { label: 'Dibayar Sebagian', cls: 'bg-blue-50 text-brand' },
+  paid: { label: 'Lunas', cls: 'bg-lime/30 text-green-800' },
+}
+
+export const ROLE_LABEL: Record<string, string> = { owner: 'Owner', sales: 'Sales', production: 'Produksi' }

@@ -1,0 +1,167 @@
+import { useCallback, useEffect, useState } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import { supabase } from '../lib/supabase'
+import { canSell, useAuth } from '../lib/auth'
+import { Badge, ErrorBox, Field, PageHeader } from '../components/ui'
+import { ItemsEditor, saveItems } from '../components/ItemsEditor'
+import { errMsg, INVOICE_STATUS, rupiah, tanggal } from '../lib/format'
+import { SO_STATUS } from './SalesOrders'
+import type { Contact, Invoice, Item, Product, SalesOrder } from '../lib/types'
+
+export default function SalesOrderDetail() {
+  const { id } = useParams()
+  const { user } = useAuth()
+  const [so, setSo] = useState<SalesOrder | null>(null)
+  const [contact, setContact] = useState<Contact | null>(null)
+  const [invoices, setInvoices] = useState<Invoice[]>([])
+  const [original, setOriginal] = useState<Item[]>([])
+  const [items, setItems] = useState<Item[]>([])
+  const [products, setProducts] = useState<Product[]>([])
+  const [driveLink, setDriveLink] = useState('')
+  const [eventDate, setEventDate] = useState('')
+  const [discount, setDiscount] = useState(0)
+  const [quotationNo, setQuotationNo] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [saved, setSaved] = useState(false)
+
+  const load = useCallback(async () => {
+    const { data } = await supabase.from('sales_orders').select('*').eq('id', id!).single()
+    if (!data) return
+    const s = data as SalesOrder
+    setDriveLink(s.drive_link ?? '')
+    setEventDate(s.event_date ?? '')
+    setDiscount(Number(s.discount))
+    const [{ data: its }, { data: c }, { data: inv }, { data: qt }] = await Promise.all([
+      supabase.from('sales_order_items').select('*').eq('sales_order_id', id!).order('id'),
+      supabase.from('contacts').select('*').eq('id', s.contact_id).single(),
+      supabase.from('invoices').select('*').eq('sales_order_id', id!).order('created_at'),
+      s.quotation_id ? supabase.from('quotations').select('quotation_number').eq('id', s.quotation_id).single() : Promise.resolve({ data: null }),
+    ])
+    const mapped = ((its as Item[]) ?? []).map((i) => ({ ...i, qty: Number(i.qty), unit_price: Number(i.unit_price) }))
+    setOriginal(mapped)
+    setItems(mapped)
+    setContact(c as Contact)
+    setInvoices((inv as Invoice[]) ?? [])
+    setQuotationNo((qt as { quotation_number: string } | null)?.quotation_number ?? null)
+    setSo(s)
+  }, [id])
+
+  useEffect(() => {
+    load()
+    supabase.from('products').select('*').in('product_type', ['manufactured', 'maklun']).order('name').then(({ data }) => setProducts((data as Product[]) ?? []))
+  }, [load])
+
+  if (!so) return <div className="text-sm text-slate-400">Memuat…</div>
+
+  const dp = invoices.find((i) => i.invoice_type === 'dp')
+  const pelunasan = invoices.find((i) => i.invoice_type === 'pelunasan')
+  const editable = canSell(user) && so.status !== 'cancelled'
+  // items and price are locked once the DP has been paid or the final invoice exists
+  const itemsEditable = editable && !so.dp_reconciled && !pelunasan && (!dp || dp.status === 'unpaid')
+  const subtotal = items.reduce((a, i) => a + i.qty * i.unit_price, 0)
+
+  const save = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      if (itemsEditable) await saveItems(supabase, 'sales_order_items', 'sales_order_id', so.id, original, items)
+      const { error } = await supabase.from('sales_orders').update({
+        drive_link: driveLink || null, event_date: eventDate || null, ...(itemsEditable ? { discount } : {}),
+      }).eq('id', so.id)
+      if (error) throw error
+      await load()
+      setSaved(true)
+      setTimeout(() => setSaved(false), 2000)
+    } catch (e) {
+      setError(errMsg(e))
+    }
+    setBusy(false)
+  }
+
+  const issuePelunasan = async () => {
+    setBusy(true)
+    setError(null)
+    const [{ data: setting }, { data: dpRow }] = await Promise.all([
+      supabase.from('app_settings').select('value').eq('key', 'pelunasan_due_days').maybeSingle(),
+      supabase.from('invoices').select('amount').eq('sales_order_id', so.id).eq('invoice_type', 'dp').maybeSingle(),
+    ])
+    const due = new Date()
+    due.setDate(due.getDate() + Number(setting?.value ?? 7))
+    const { error } = await supabase.from('invoices').insert({
+      sales_order_id: so.id, invoice_type: 'pelunasan', invoice_number: '',
+      amount: Math.max(Number(so.total) - Number(dpRow?.amount ?? 0), 0), due_date: due.toISOString().slice(0, 10),
+    })
+    if (error) setError(errMsg(error))
+    await load()
+    setBusy(false)
+  }
+
+  const cancel = async () => {
+    if (!window.confirm('Batalkan Sales Order ini?')) return
+    const { error } = await supabase.from('sales_orders').update({ status: 'cancelled' }).eq('id', so.id)
+    if (error) setError(errMsg(error))
+    load()
+  }
+
+  return (
+    <div>
+      <PageHeader
+        title={so.so_number}
+        subtitle={`${contact?.organization_name || contact?.name || ''}${quotationNo ? ` · dari ${quotationNo}` : ''}`}
+        actions={<>
+          <Badge cls={`${SO_STATUS[so.status].cls} self-center`}>{SO_STATUS[so.status].label}</Badge>
+          {so.dp_reconciled ? <Badge cls="bg-lime/30 text-green-800 self-center">DP Lunas · siap produksi</Badge>
+            : <Badge cls="bg-amber-50 text-amber-700 self-center">Menunggu pembayaran DP</Badge>}
+          {editable && <button className="btn btn-primary" disabled={busy} onClick={save}>{saved ? 'Tersimpan ✓' : 'Simpan'}</button>}
+          {editable && !so.dp_reconciled && <button className="btn btn-danger" onClick={cancel}>Batalkan SO</button>}
+        </>}
+      />
+      <ErrorBox error={error} />
+      <div className="grid gap-6 lg:grid-cols-3">
+        <div className="card p-6 lg:col-span-2">
+          <div className="mb-6 grid gap-4 md:grid-cols-2">
+            <Field label="Tanggal event">
+              {editable ? <input className="input" type="date" value={eventDate} onChange={(e) => setEventDate(e.target.value)} /> : <div className="text-sm">{tanggal(so.event_date)}</div>}
+            </Field>
+            <Field label="Link Google Drive (desain / kriteria)">
+              {editable ? <input className="input" type="url" placeholder="https://drive.google.com/…" value={driveLink} onChange={(e) => setDriveLink(e.target.value)} />
+                : so.drive_link ? <a className="text-sm text-brand" href={so.drive_link} target="_blank" rel="noreferrer">Buka folder desain ↗</a> : <div className="text-sm">-</div>}
+            </Field>
+            {editable && so.drive_link && <a className="text-sm text-brand md:col-span-2" href={so.drive_link} target="_blank" rel="noreferrer">Buka folder desain ↗</a>}
+          </div>
+          {!itemsEditable && editable && <p className="mb-3 text-xs text-slate-500">Item dan harga terkunci karena DP sudah dibayar atau invoice pelunasan sudah terbit.</p>}
+          <ItemsEditor items={items} products={products} readOnly={!itemsEditable} onChange={setItems} />
+          <div className="ml-auto mt-6 w-full space-y-2 text-sm md:w-72">
+            <div className="flex justify-between"><span className="text-slate-500">Subtotal</span><span>{rupiah(subtotal)}</span></div>
+            <div className="flex items-center justify-between gap-4"><span className="text-slate-500">Diskon</span>
+              {itemsEditable ? <input className="input w-36 text-right" type="number" min="0" value={discount} onChange={(e) => setDiscount(Number(e.target.value))} /> : <span>{rupiah(discount)}</span>}
+            </div>
+            <div className="flex justify-between border-t border-slate-200 pt-2 text-base font-semibold"><span>Total</span><span>{rupiah(Math.max(subtotal - discount, 0))}</span></div>
+          </div>
+        </div>
+
+        <div className="card h-fit p-6">
+          <h2 className="mb-4 font-semibold">Invoice</h2>
+          {invoices.map((i) => (
+            <Link key={i.id} to={`/invoice/${i.id}`} className="mb-3 block rounded-lg border border-slate-200 p-4 hover:border-brand">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold uppercase text-slate-500">{i.invoice_type === 'dp' ? 'Down Payment' : 'Pelunasan'}</span>
+                <Badge cls={INVOICE_STATUS[i.status].cls}>{INVOICE_STATUS[i.status].label}</Badge>
+              </div>
+              <div className="mt-1 text-sm font-medium">{i.invoice_number}</div>
+              <div className="mt-1 flex justify-between text-sm"><span>{rupiah(i.amount)}</span><span className="text-slate-500">jatuh tempo {tanggal(i.due_date)}</span></div>
+            </Link>
+          ))}
+          {editable && !pelunasan && (
+            <button className="btn btn-ghost w-full" disabled={busy || !so.dp_reconciled} onClick={issuePelunasan}
+              title={so.dp_reconciled ? '' : 'Tersedia setelah DP lunas'}>
+              Terbitkan Invoice Pelunasan
+            </button>
+          )}
+          {!so.dp_reconciled && <p className="mt-3 text-xs text-slate-500">Purchase Order proyek dan Work Order baru bisa dibuat setelah DP direkonsiliasi oleh Owner.</p>}
+        </div>
+      </div>
+    </div>
+  )
+}

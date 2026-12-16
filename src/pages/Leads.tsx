@@ -1,0 +1,303 @@
+import { useCallback, useEffect, useState, type DragEvent, type FormEvent } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { supabase } from '../lib/supabase'
+import { canSell, useAuth } from '../lib/auth'
+import { Badge, Empty, ErrorBox, Field, Modal, PageHeader } from '../components/ui'
+import { ContactForm } from './Contacts'
+import { errMsg, PRIORITIES, QUOTATION_STATUS, rupiah, SOURCES, STAGES, stageLabel, tanggal } from '../lib/format'
+import type { AppUser, Contact, Lead, LeadStage, Quotation } from '../lib/types'
+
+const PRIORITY_CLS = { low: 'bg-slate-100 text-slate-600', medium: 'bg-blue-50 text-brand', high: 'bg-red-50 text-red-600' }
+const SELECT = '*, contacts(name, organization_name, phone), app_users(full_name)'
+
+function LeadForm({ lead, contacts, users, onSaved, onClose, reloadContacts }: {
+  lead: Partial<Lead>; contacts: Contact[]; users: AppUser[]
+  onSaved: () => void; onClose: () => void; reloadContacts: () => Promise<Contact[]>
+}) {
+  const { user } = useAuth()
+  const nav = useNavigate()
+  const [f, setF] = useState({
+    contact_id: lead.contact_id ?? '', sales_id: lead.sales_id ?? (user?.role === 'sales' ? user.id : ''),
+    source: lead.source ?? 'instagram', priority: lead.priority ?? 'medium', stage: lead.stage ?? 'new',
+    event_date: lead.event_date ?? '', product_interest: lead.product_interest ?? '',
+    estimated_value: lead.estimated_value?.toString() ?? '', lost_reason: lead.lost_reason ?? '', notes: lead.notes ?? '',
+  })
+  const [newContact, setNewContact] = useState(false)
+  const [quotes, setQuotes] = useState<Quotation[]>([])
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const set = (k: string, v: string) => setF((p) => ({ ...p, [k]: v }))
+  const editable = canSell(user)
+
+  useEffect(() => {
+    if (!lead.id) return
+    supabase.from('quotations').select('*').eq('lead_id', lead.id).order('created_at').then(({ data }) => setQuotes((data as Quotation[]) ?? []))
+  }, [lead.id])
+
+  const save = async (): Promise<string | null> => {
+    if (!f.contact_id) { setError('Pilih kontak atau tambahkan kontak baru.'); return null }
+    if (f.stage === 'lost' && !f.lost_reason.trim()) { setError('Isi alasan lost.'); return null }
+    setBusy(true)
+    const payload = {
+      contact_id: f.contact_id, sales_id: f.sales_id || null, source: f.source, priority: f.priority, stage: f.stage,
+      event_date: f.event_date || null, product_interest: f.product_interest || null,
+      estimated_value: f.estimated_value ? Number(f.estimated_value) : null,
+      lost_reason: f.stage === 'lost' ? f.lost_reason : null, notes: f.notes || null, updated_at: new Date().toISOString(),
+    }
+    const { data, error } = lead.id
+      ? await supabase.from('leads').update(payload).eq('id', lead.id).select().single()
+      : await supabase.from('leads').insert(payload).select().single()
+    setBusy(false)
+    if (error) { setError(errMsg(error)); return null }
+    return (data as Lead).id
+  }
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault()
+    if (await save()) onSaved()
+  }
+
+  const makeQuotation = async () => {
+    const id = await save()
+    if (!id) return
+    setBusy(true)
+    const { data, error } = await supabase
+      .from('quotations')
+      .insert({ lead_id: id, contact_id: f.contact_id, quotation_number: '', status: 'draft' })
+      .select()
+      .single()
+    if (!error && ['new', 'follow_up'].includes(f.stage)) {
+      await supabase.from('leads').update({ stage: 'negotiation', updated_at: new Date().toISOString() }).eq('id', id)
+    }
+    setBusy(false)
+    if (error) return setError(errMsg(error))
+    nav(`/quotation/${data.id}`)
+  }
+
+  if (newContact)
+    return (
+      <div>
+        <p className="mb-4 text-sm text-slate-500">Kontak baru</p>
+        <ContactForm
+          onCancel={() => setNewContact(false)}
+          onSaved={async (c) => { await reloadContacts(); set('contact_id', c.id); setNewContact(false) }}
+        />
+      </div>
+    )
+
+  return (
+    <form onSubmit={submit} className="grid grid-cols-2 gap-4">
+      <div className="col-span-2"><ErrorBox error={error} /></div>
+      <Field label="Kontak / Customer *" className="col-span-2">
+        <div className="flex gap-2">
+          <select className="input" value={f.contact_id} onChange={(e) => set('contact_id', e.target.value)} disabled={!editable}>
+            <option value="">Pilih kontak…</option>
+            {contacts.map((c) => <option key={c.id} value={c.id}>{c.organization_name ? `${c.organization_name} (${c.name})` : c.name}</option>)}
+          </select>
+          {editable && <button type="button" className="btn btn-ghost whitespace-nowrap" onClick={() => setNewContact(true)}>+ Baru</button>}
+        </div>
+      </Field>
+      <Field label="Sumber">
+        <select className="input" value={f.source} onChange={(e) => set('source', e.target.value)}>
+          {SOURCES.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
+        </select>
+      </Field>
+      <Field label="Prioritas">
+        <select className="input" value={f.priority} onChange={(e) => set('priority', e.target.value)}>
+          {PRIORITIES.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
+        </select>
+      </Field>
+      <Field label="Produk yang diminati"><input className="input" placeholder="mis. Lanyard 2cm full print 200pcs" value={f.product_interest} onChange={(e) => set('product_interest', e.target.value)} /></Field>
+      <Field label="Estimasi nilai (Rp)"><input className="input" type="number" min="0" value={f.estimated_value} onChange={(e) => set('estimated_value', e.target.value)} /></Field>
+      <Field label="Tanggal event"><input className="input" type="date" value={f.event_date} onChange={(e) => set('event_date', e.target.value)} /></Field>
+      <Field label="Sales PIC">
+        <select className="input" value={f.sales_id} onChange={(e) => set('sales_id', e.target.value)}>
+          <option value="">-</option>
+          {users.filter((u) => u.role !== 'production').map((u) => <option key={u.id} value={u.id}>{u.full_name}</option>)}
+        </select>
+      </Field>
+      <Field label="Tahap">
+        <select className="input" value={f.stage} onChange={(e) => set('stage', e.target.value)}>
+          {STAGES.filter((s) => s.key !== 'won' || f.stage === 'won').map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
+        </select>
+      </Field>
+      {f.stage === 'lost' && (
+        <Field label="Alasan lost *"><input className="input" value={f.lost_reason} onChange={(e) => set('lost_reason', e.target.value)} /></Field>
+      )}
+      <Field label="Catatan follow up" className="col-span-2"><textarea className="input" rows={3} value={f.notes} onChange={(e) => set('notes', e.target.value)} /></Field>
+
+      {lead.id && (
+        <div className="col-span-2 rounded-lg bg-slate-50 p-4">
+          <div className="mb-2 text-xs font-semibold uppercase text-slate-500">Quotation</div>
+          {quotes.length === 0 && <p className="text-sm text-slate-400">Belum ada quotation.</p>}
+          {quotes.map((q) => (
+            <Link key={q.id} to={`/quotation/${q.id}`} className="flex items-center justify-between py-1 text-sm hover:text-brand">
+              <span>{q.quotation_number} {q.revision > 0 && <span className="text-slate-400">rev.{q.revision}</span>}</span>
+              <span className="flex items-center gap-3">{rupiah(q.total)}<Badge cls={QUOTATION_STATUS[q.status].cls}>{QUOTATION_STATUS[q.status].label}</Badge></span>
+            </Link>
+          ))}
+        </div>
+      )}
+
+      {editable && (
+        <div className="col-span-2 flex justify-between gap-2">
+          <button type="button" className="btn btn-lime" disabled={busy || f.stage === 'won' || f.stage === 'lost'} onClick={makeQuotation}>+ Buat Quotation</button>
+          <div className="flex gap-2">
+            <button type="button" className="btn btn-ghost" onClick={onClose}>Batal</button>
+            <button className="btn btn-primary" disabled={busy}>Simpan</button>
+          </div>
+        </div>
+      )}
+    </form>
+  )
+}
+
+export default function Leads() {
+  const { user } = useAuth()
+  const [leads, setLeads] = useState<Lead[]>([])
+  const [contacts, setContacts] = useState<Contact[]>([])
+  const [users, setUsers] = useState<AppUser[]>([])
+  const [view, setView] = useState<'kanban' | 'table'>('kanban')
+  const [editing, setEditing] = useState<Partial<Lead> | null>(null)
+  const [q, setQ] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [lostFor, setLostFor] = useState<Lead | null>(null)
+  const [lostReason, setLostReason] = useState('')
+
+  const load = useCallback(() => {
+    supabase.from('leads').select(SELECT).order('updated_at', { ascending: false }).then(({ data }) => setLeads((data as Lead[]) ?? []))
+  }, [])
+  const loadContacts = useCallback(async () => {
+    const { data } = await supabase.from('contacts').select('*').in('type', ['customer', 'both']).order('organization_name')
+    setContacts((data as Contact[]) ?? [])
+    return (data as Contact[]) ?? []
+  }, [])
+  useEffect(() => {
+    load()
+    loadContacts()
+    supabase.from('app_users').select('*').eq('is_active', true).then(({ data }) => setUsers((data as AppUser[]) ?? []))
+  }, [load, loadContacts])
+
+  const moveTo = async (lead: Lead, stage: LeadStage, reason?: string) => {
+    setError(null)
+    if (stage === lead.stage) return
+    if (stage === 'won') return setError('Lead menjadi Won otomatis saat quotation diterima dan Sales Order dibuat. Buka lead lalu buat quotation.')
+    if (stage === 'lost' && !reason) { setLostFor(lead); setLostReason(''); return }
+    setLeads((p) => p.map((l) => (l.id === lead.id ? { ...l, stage } : l)))
+    const { error } = await supabase.from('leads')
+      .update({ stage, lost_reason: stage === 'lost' ? reason : null, updated_at: new Date().toISOString() }).eq('id', lead.id)
+    if (error) setError(errMsg(error))
+    load()
+  }
+
+  const onDrop = (stage: LeadStage) => (e: DragEvent) => {
+    e.preventDefault()
+    const lead = leads.find((l) => l.id === e.dataTransfer.getData('text/plain'))
+    if (lead) moveTo(lead, stage)
+  }
+
+  const filtered = leads.filter((l) =>
+    [l.contacts?.name, l.contacts?.organization_name, l.product_interest].join(' ').toLowerCase().includes(q.toLowerCase()))
+  const canEdit = canSell(user)
+
+  return (
+    <div>
+      <PageHeader
+        title="Lead"
+        subtitle="Geser kartu untuk mengubah tahap. Won terjadi otomatis saat quotation diterima."
+        actions={<>
+          <div className="flex rounded-lg border border-slate-200 bg-white p-1 text-sm">
+            {(['kanban', 'table'] as const).map((v) => (
+              <button key={v} onClick={() => setView(v)} className={`rounded-md px-3 py-1 ${view === v ? 'bg-ink text-white' : 'text-slate-500'}`}>
+                {v === 'kanban' ? 'Kanban' : 'Tabel'}
+              </button>
+            ))}
+          </div>
+          {canEdit && <button className="btn btn-primary" onClick={() => setEditing({})}>+ Lead Baru</button>}
+        </>}
+      />
+      <ErrorBox error={error} />
+      <input className="input mb-4 max-w-sm" placeholder="Cari lead…" value={q} onChange={(e) => setQ(e.target.value)} />
+
+      {view === 'kanban' ? (
+        <div className="grid grid-cols-5 gap-4">
+          {STAGES.map((s) => {
+            const col = filtered.filter((l) => l.stage === s.key)
+            const sum = col.reduce((a, l) => a + Number(l.estimated_value ?? 0), 0)
+            return (
+              <div key={s.key} className="flex min-h-[60vh] flex-col rounded-xl bg-slate-100/70 p-3" onDragOver={(e) => canEdit && e.preventDefault()} onDrop={onDrop(s.key)}>
+                <div className="mb-3 px-1">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-semibold">{s.label}</span>
+                    <span className={`rounded-full px-2 text-xs font-medium ${s.key === 'won' ? 'bg-lime text-ink' : 'bg-white text-slate-500'}`}>{col.length}</span>
+                  </div>
+                  <div className="text-xs text-slate-500">{rupiah(sum)}</div>
+                </div>
+                <div className="space-y-2">
+                  {col.map((l) => (
+                    <div
+                      key={l.id}
+                      draggable={canEdit}
+                      onDragStart={(e) => e.dataTransfer.setData('text/plain', l.id)}
+                      onClick={() => setEditing(l)}
+                      className="cursor-pointer rounded-lg border border-slate-200 bg-white p-3 text-sm shadow-sm hover:border-brand"
+                    >
+                      <div className="font-medium">{l.contacts?.organization_name || l.contacts?.name || '-'}</div>
+                      {l.contacts?.organization_name && <div className="text-xs text-slate-500">{l.contacts.name}</div>}
+                      {l.product_interest && <div className="mt-2 line-clamp-2 text-xs text-slate-600">{l.product_interest}</div>}
+                      <div className="mt-2 flex items-center justify-between">
+                        <span className="text-xs font-medium">{l.estimated_value ? rupiah(l.estimated_value) : ''}</span>
+                        <Badge cls={PRIORITY_CLS[l.priority]}>{PRIORITIES.find((p) => p.key === l.priority)?.label}</Badge>
+                      </div>
+                      {l.event_date && <div className="mt-1 text-xs text-slate-400">Event {tanggal(l.event_date)}</div>}
+                      {l.stage === 'lost' && l.lost_reason && <div className="mt-1 text-xs text-red-500">{l.lost_reason}</div>}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      ) : (
+        <div className="card">
+          <table className="w-full">
+            <thead className="bg-slate-50"><tr>
+              <th className="th">Customer</th><th className="th">Produk</th><th className="th">Sumber</th><th className="th">Estimasi</th>
+              <th className="th">Event</th><th className="th">Sales</th><th className="th">Tahap</th>
+            </tr></thead>
+            <tbody className="divide-y divide-slate-100">
+              {filtered.map((l) => (
+                <tr key={l.id} className="cursor-pointer hover:bg-slate-50" onClick={() => setEditing(l)}>
+                  <td className="td font-medium">{l.contacts?.organization_name || l.contacts?.name}</td>
+                  <td className="td">{l.product_interest ?? '-'}</td>
+                  <td className="td">{SOURCES.find((s) => s.key === l.source)?.label}</td>
+                  <td className="td">{rupiah(l.estimated_value)}</td>
+                  <td className="td">{tanggal(l.event_date)}</td>
+                  <td className="td">{l.app_users?.full_name ?? '-'}</td>
+                  <td className="td">{stageLabel(l.stage)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {filtered.length === 0 && <Empty>Belum ada lead.</Empty>}
+        </div>
+      )}
+
+      <Modal title={editing?.id ? 'Detail Lead' : 'Lead Baru'} open={!!editing} onClose={() => setEditing(null)} wide>
+        {editing && (
+          <LeadForm
+            lead={editing} contacts={contacts} users={users} reloadContacts={loadContacts}
+            onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load() }}
+          />
+        )}
+      </Modal>
+      <Modal title="Tandai Lost" open={!!lostFor} onClose={() => setLostFor(null)}>
+        <Field label="Alasan lost *"><input className="input" autoFocus value={lostReason} onChange={(e) => setLostReason(e.target.value)} placeholder="mis. harga, pilih vendor lain, event batal" /></Field>
+        <div className="mt-4 flex justify-end gap-2">
+          <button className="btn btn-ghost" onClick={() => setLostFor(null)}>Batal</button>
+          <button className="btn btn-danger" disabled={!lostReason.trim()} onClick={() => { const l = lostFor!; setLostFor(null); moveTo(l, 'lost', lostReason.trim()) }}>Tandai Lost</button>
+        </div>
+      </Modal>
+    </div>
+  )
+}

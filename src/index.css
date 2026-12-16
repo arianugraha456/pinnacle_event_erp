@@ -1,0 +1,29 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Poppins", Arial, Helvetica, sans-serif;
+  --color-brand: #004BFF;
+  --color-brand-dark: #003BCC;
+  --color-lime: #A3FF00;
+  --color-ink: #0A0F1D;
+}
+
+html, body, #root { height: 100%; }
+body { @apply bg-slate-50 text-ink antialiased; }
+
+@utility btn { @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition disabled:opacity-50 disabled:cursor-not-allowed; }
+@utility btn-primary { @apply bg-brand text-white hover:bg-brand-dark; }
+@utility btn-lime { @apply bg-lime text-ink hover:brightness-95; }
+@utility btn-ghost { @apply border border-slate-200 bg-white text-ink hover:bg-slate-50; }
+@utility btn-danger { @apply border border-red-200 bg-white text-red-600 hover:bg-red-50; }
+@utility input { @apply w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/20; }
+@utility label { @apply mb-1 block text-xs font-medium text-slate-500; }
+@utility card { @apply rounded-xl border border-slate-200 bg-white; }
+@utility th { @apply px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500; }
+@utility td { @apply px-4 py-3 text-sm; }
+
+@media print {
+  .no-print { display: none !important; }
+  body { background: white; }
+  .print-area { box-shadow: none !important; border: none !important; }
+}

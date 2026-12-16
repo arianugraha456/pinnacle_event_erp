@@ -1,0 +1,43 @@
+export type Role = 'owner' | 'sales' | 'production'
+export type LeadStage = 'new' | 'follow_up' | 'negotiation' | 'won' | 'lost'
+export type LeadSource = 'instagram' | 'referral' | 'website' | 'whatsapp' | 'other'
+export type Priority = 'low' | 'medium' | 'high'
+export type QuotationStatus = 'draft' | 'sent' | 'accepted' | 'rejected'
+export type InvoiceStatus = 'unpaid' | 'partial' | 'paid'
+
+export interface AppUser { id: string; auth_user_id: string; full_name: string; role: Role; is_active: boolean }
+export interface Contact {
+  id: string; name: string; type: 'customer' | 'supplier' | 'both'; organization_name: string | null
+  phone: string | null; email: string | null; address: string | null; notes: string | null; created_at: string
+}
+export interface Product {
+  id: string; sku: string; name: string; product_type: 'manufactured' | 'maklun' | 'raw_material'
+  uom: string; is_stocked: boolean; current_stock: number; unit_cost: number
+}
+export interface Lead {
+  id: string; contact_id: string | null; sales_id: string | null; source: LeadSource; priority: Priority
+  stage: LeadStage; event_date: string | null; product_interest: string | null; estimated_value: number | null
+  lost_reason: string | null; notes: string | null; created_at: string; updated_at: string
+  contacts?: Pick<Contact, 'name' | 'organization_name' | 'phone'> | null
+  app_users?: Pick<AppUser, 'full_name'> | null
+}
+export interface Item {
+  id?: string; product_id: string | null; description: string; qty: number; unit_price: number; line_total?: number
+}
+export interface Quotation {
+  id: string; lead_id: string | null; contact_id: string; quotation_number: string; valid_until: string | null
+  subtotal: number; discount: number; total: number; notes: string | null; status: QuotationStatus
+  revision: number; created_at: string; updated_at: string
+  contacts?: Pick<Contact, 'name' | 'organization_name'> | null
+}
+export interface SalesOrder {
+  id: string; quotation_id: string | null; lead_id: string | null; contact_id: string; so_number: string
+  status: 'draft' | 'confirmed' | 'cancelled'; event_date: string | null; drive_link: string | null
+  total: number; discount: number; dp_reconciled: boolean; created_at: string
+  contacts?: Pick<Contact, 'name' | 'organization_name'> | null
+}
+export interface Invoice {
+  id: string; sales_order_id: string; invoice_number: string; invoice_type: 'dp' | 'pelunasan'
+  amount: number; amount_paid: number; status: InvoiceStatus; due_date: string | null; created_at: string
+  sales_orders?: (Pick<SalesOrder, 'so_number' | 'contact_id'> & { contacts?: Pick<Contact, 'name' | 'organization_name'> | null }) | null
+}
