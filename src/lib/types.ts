@@ -78,6 +78,6 @@ export interface CashCard {
   allocated: number; remaining: number; allocation_count: number
 }
 export interface Allocation {
-  id: string; kind: 'invoice' | 'po'; cash_transaction_id: string; doc_id: string; amount: number; created_at: string
-  doc_number?: string; trx_number?: string; trx_date?: string; bank_account_id?: string
+  id: string; kind: 'invoice' | 'po' | 'account'; cash_transaction_id: string; doc_id: string; amount: number; created_at: string
+  doc_number?: string; trx_number?: string; trx_date?: string; bank_account_id?: string; note?: string | null
 }

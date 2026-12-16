@@ -75,6 +75,7 @@ supabase/
       - Changing a card's date, bank or number re-posts its allocations.
       - `receive_invoice_payment` and `pay_purchase_order` still exist as owner-only helpers, used by the seed. Each one creates a card and an allocation.
       - Legacy data: the existing 153 payments and 58 paid POs were converted into cards. The trial balance is unchanged, and 1-1500 and 2-1300 are both 0.
+  15. `20261217100000_bank_statement_account_lines.sql`: a statement line can also be matched to a **GL account** (`cash_account_lines`: cash_transaction_id, account_id, amount, note; owner writes, all read; audited). Journal source `cash_acct`: in-line Dr 2-1300 / Cr account, out-line Dr account / Cr 1-1500, dated on the line date. Refused: cash/bank accounts, 1-1200, 1-1500, 2-1300, and 4-1000 (sales go through invoices). `cash_allocated` and `v_cash_transactions` now count these too. Changing a line's description also re-posts its matches.
 - **Edge Function** `admin-users` (`supabase/functions/admin-users`, verify_jwt on): owner-only `create` (email, password ≥ 8, name, role, phone) and `reset_password`. It uses the service role key from the function's own environment; the key is never in the frontend or repo.
 - Postgres functions live in schema `private`, run as security definer with search_path `''`. Public RPCs are security invoker.
 
@@ -144,20 +145,31 @@ Users who are not in `app_users` see nothing.
 17. **Excel column picker.** Every "Download Excel" opens a dialog to choose columns, title and TOTAL row; the choice is remembered per file in localStorage. Date filters now have a basis choice where it matters (e.g. Quotation created/valid, Invoice created/due, PO created/expected/received/paid, SO date/event/delivery, Lead entry/event/update/follow-up, WO target/start/finish/created) and more presets (today, this week, 7 days, 30 days, next month, quarter, last year).
 18. **Master data template** `docs/Template_Master_Data_Pinnacle_ERP.xlsx`: for the client to fill (company & business settings, users, products, contacts, production team, bank/cash, COA with opening balances, stages). When it comes back, import it into the matching tables.
 
-19. **Cash cards & reconciliation** (`/keuangan/mutasi`, owner only; `pages/CashCards.tsx`, `lib/cash.ts`, `components/ReconcilePanel.tsx`).
-    - Payments are **not** recorded on an invoice or PO. Every incoming or outgoing amount is a card (Dana Masuk or Dana Keluar) with a bank, date, contact and reference.
-    - A card is then reconciled to one or more invoices (in) or received POs (out). One document can also be paid from several cards.
+19. **Bank statement matching** (`/keuangan/mutasi`, menu "Mutasi Bank", owner only). It works like a bank-matching screen. `pages/CashCards.tsx`, `lib/cash.ts`, `lib/match.ts`, `lib/statement.ts`, `components/ReconcilePanel.tsx`.
+    - Payments are **not** recorded on an invoice or PO. Every bank or cash movement is a statement line (`cash_transactions`, KM = in, KK = out). A line is created in one of two ways:
+      - **Upload mutasi**: a CSV or XLSX from internet banking. It finds the header row and guesses the date, description and reference columns. Amounts can be split Debet/Kredit columns, one column plus a DB/CR column (also BCA's header-less one), or one signed column. A year-less date like "01/12" takes the right year. Rows already present (same bank, date, direction, amount, description) are skipped. There is a downloadable template.
+      - **Baru**: one line entered by hand.
     - The page has:
-      - KPIs: unallocated in, unallocated out, receivables, payables
-      - filters and Excel export
-      - a reconcile dialog with "only this contact" and an "Isi otomatis" button that fills oldest first
-    - Invoice and PO detail pages have a **Pembayaran** panel. It lists the reconciled cards and lets you pick an open card or create one through the deep link `?new=in|out&contact=&amount=`.
-    - The Dashboard lists "Dana belum direkonsiliasi".
+      - bank tabs with balance (from GL) and the unmatched count
+      - a "Saldo saat ini" bar and a pager (50 per page)
+      - one row per line: date, contact + description, what it is matched to (green check, with undo), and the amount (out shown red)
+      - Excel export
+    - Clicking a row opens a panel:
+      - details, with the contact editable in place
+      - the matches already made
+      - tabs **Invoice/PO**, to match to several documents with "Isi otomatis", and **Biaya/Pendapatan/akun lain**, to match to a GL account
+    - **Suggestions** (`lib/match.ts`):
+      - high: a document number appears in the description or reference
+      - medium: the contact (set, or recognised from the description) has an exact-amount document, or documents that sum to the amount
+      - low: the contact's oldest document, or the single document anywhere with the exact amount
+    - "Cocokkan otomatis (n)" applies the high and medium suggestions. Low ones are shown only, with a per-row "Cocokkan" button.
+    - Invoice and PO pages have a Pembayaran panel to pick an unmatched line (`?card=` and `?new=` deep links). The Dashboard lists unmatched lines.
+    - Expenses entered on "Kas, Bank & Biaya" still post straight to the bank and do not appear as statement lines.
 20. **Journal deletion** (`pages/Journal.tsx`, `REMOVE` map).
     - Deletable:
       - manual entries
-      - card entries, by deleting the card
-      - reconciliation entries, by undoing the allocation
+      - statement-line entries, by deleting the line
+      - matching entries (invoice, PO or account), by undoing the match
       - expenses, by deleting the expense
     - Locked by design, because they follow stock or HPP: PO receipt, WO material, SO stock issue, stock adjustment. Change their source document instead.
 21. **Order tracking** (`/tracking`, `lib/flow.ts`, `components/DocFlow.tsx`).

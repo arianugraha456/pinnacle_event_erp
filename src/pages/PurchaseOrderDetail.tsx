@@ -155,7 +155,7 @@ export default function PurchaseOrderDetail() {
         <div className="card no-print mt-6 max-w-xl p-6">
           <ReconcilePanel kind="po" docId={po.id} contactId={po.supplier_id} owner={owner} onChanged={load}
             outstanding={Number(po.total) - Number(po.amount_paid ?? 0)}
-            blocked={po.status !== 'received' ? 'Rekonsiliasi bisa dilakukan setelah barang diterima. Uang muka ke supplier dicatat dulu sebagai kartu Dana Keluar; dananya tercatat sebagai belum dialokasikan sampai PO ini diterima.' : null} />
+            blocked={po.status !== 'received' ? 'Pencocokan bisa dilakukan setelah barang diterima. Uang muka ke supplier tetap tercatat sebagai mutasi keluar yang belum dicocokkan sampai PO ini diterima.' : null} />
         </div>
       )}
 

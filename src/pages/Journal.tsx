@@ -14,14 +14,15 @@ interface Coa { id: string; code: string; name: string; type: string; is_system:
 interface Line { id: string; account_id: string; debit: number; credit: number; memo: string | null }
 interface Entry { id: string; entry_date: string; description: string; source_type: string; source_id: string | null; journal_lines: Line[] }
 
-const SOURCE: Record<string, string> = { invoice: 'Invoice', payment: 'Rekonsiliasi invoice', cash: 'Kartu kas', po_alloc: 'Rekonsiliasi PO', wo_material: 'Bahan WO', stock_adjustment: 'Stok', expense: 'Biaya', manual: 'Manual', po_receipt: 'Terima PO', po_payment: 'Bayar PO', so_issue: 'Kirim barang' }
+const SOURCE: Record<string, string> = { invoice: 'Invoice', payment: 'Pencocokan invoice', cash: 'Mutasi bank', po_alloc: 'Pencocokan PO', cash_acct: 'Pencocokan akun', wo_material: 'Bahan WO', stock_adjustment: 'Stok', expense: 'Biaya', manual: 'Manual', po_receipt: 'Terima PO', po_payment: 'Bayar PO', so_issue: 'Kirim barang' }
 
 /** How a journal can be removed: directly (manual), by deleting its source record, or only from its document. */
 const REMOVE: Record<string, { table?: string; confirm?: string; locked?: string }> = {
   manual: { table: 'journal_entries', confirm: 'Hapus jurnal manual ini?' },
-  cash: { table: 'cash_transactions', confirm: 'Jurnal ini berasal dari kartu kas. Menghapusnya akan menghapus kartu tersebut (hanya bisa bila kartu belum direkonsiliasi). Lanjutkan?' },
-  payment: { table: 'payments', confirm: 'Jurnal ini adalah rekonsiliasi kartu ke invoice. Menghapusnya membatalkan rekonsiliasi: invoice kembali belum lunas, dananya kembali menjadi "belum dialokasikan" di kartunya. Lanjutkan?' },
-  po_alloc: { table: 'purchase_payments', confirm: 'Jurnal ini adalah rekonsiliasi kartu ke PO. Menghapusnya membatalkan rekonsiliasi: PO kembali belum lunas, dananya kembali menjadi "belum dialokasikan" di kartunya. Lanjutkan?' },
+  cash: { table: 'cash_transactions', confirm: 'Jurnal ini berasal dari mutasi bank. Menghapusnya akan menghapus mutasi tersebut (hanya bisa bila mutasi belum dicocokkan). Lanjutkan?' },
+  payment: { table: 'payments', confirm: 'Jurnal ini adalah pencocokan mutasi ke invoice. Menghapusnya membatalkan pencocokan: invoice kembali belum lunas, mutasinya kembali "belum dicocokkan". Lanjutkan?' },
+  po_alloc: { table: 'purchase_payments', confirm: 'Jurnal ini adalah pencocokan mutasi ke PO. Menghapusnya membatalkan pencocokan: PO kembali belum lunas, mutasinya kembali "belum dicocokkan". Lanjutkan?' },
+  cash_acct: { table: 'cash_account_lines', confirm: 'Jurnal ini adalah pencocokan mutasi ke akun (biaya/pendapatan lain). Menghapusnya membatalkan pencocokan; mutasinya kembali "belum dicocokkan". Lanjutkan?' },
   expense: { table: 'expenses', confirm: 'Jurnal ini berasal dari catatan biaya. Menghapusnya akan menghapus catatan biaya tersebut. Lanjutkan?' },
   po_receipt: { locked: 'Jurnal penerimaan barang mengikuti stok dan HPP. Tidak bisa dihapus terpisah agar buku dan stok tetap cocok.' },
   wo_material: { locked: 'Jurnal pemakaian bahan. Hapus pemakaian bahannya di halaman Work Order; jurnal ikut terhapus dan stok dikembalikan.' },

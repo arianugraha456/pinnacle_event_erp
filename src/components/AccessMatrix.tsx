@@ -26,7 +26,7 @@ const GROUPS: { title: string; rows: Row[] }[] = [
     { area: 'Produk & stok', desc: 'Data produk, penyesuaian stok', owner: 'full', sales: 'view', production: 'Tambah/ubah produk, sesuaikan stok' },
   ] },
   { title: 'Keuangan', rows: [
-    { area: 'Mutasi & rekonsiliasi', desc: 'Kartu dana masuk/keluar, alokasi ke invoice/PO', owner: 'full', sales: 'none', production: 'none' },
+    { area: 'Mutasi bank & pencocokan', desc: 'Upload/catat mutasi, cocokkan ke invoice, PO, atau akun', owner: 'full', sales: 'none', production: 'none' },
     { area: 'Kas, bank & biaya', desc: 'Rekening, saldo awal, catat biaya', owner: 'full', sales: 'none', production: 'none' },
     { area: 'Laporan & jurnal', desc: 'Laba rugi, neraca, jurnal, daftar akun', owner: 'full', sales: 'none', production: 'none' },
   ] },
@@ -77,7 +77,7 @@ export function AccessMatrix() {
           <ul className="mt-1 list-disc space-y-0.5 pl-4">
             <li>Work Order dan PO maklun baru bisa dibuat setelah invoice DP lunas.</li>
             <li>Pesanan baru bisa dikirim setelah semua WO selesai dan PO maklun diterima; invoice pelunasan terbit otomatis saat dikirim.</li>
-            <li>Uang masuk/keluar selalu dicatat sebagai kartu, lalu direkonsiliasi ke invoice atau PO (Owner).</li>
+            <li>Uang masuk/keluar dicatat sebagai mutasi bank, lalu dicocokkan ke invoice, PO, atau akun biaya/pendapatan (Owner).</li>
           </ul>
         </div>
         <div><b className="text-ink">Akun</b>

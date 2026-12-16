@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowLeftRight, Plus, Undo2 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
-import { allocate, DIRECTION, loadAllocations, unallocate } from '../lib/cash'
+import { allocate, loadAllocations, unallocate } from '../lib/cash'
 import { errMsg, rupiah, tanggal } from '../lib/format'
 import type { Allocation, CashCard } from '../lib/types'
 import { ErrorBox, Modal } from './ui'
@@ -58,7 +58,7 @@ export function ReconcilePanel({ kind, docId, contactId, outstanding, owner, blo
     setOpen(false); load(); onChanged()
   }
   const undo = async (a: Allocation) => {
-    if (!confirm(`Batalkan rekonsiliasi ${a.trx_number} sebesar ${rupiah(a.amount)}? Dananya kembali menjadi belum dialokasikan di kartu tersebut.`)) return
+    if (!confirm(`Batalkan pencocokan ${a.trx_number} sebesar ${rupiah(a.amount)}? Mutasinya kembali "belum dicocokkan".`)) return
     const { error } = await unallocate(a)
     if (error) return setError(errMsg(error))
     load(); onChanged()
@@ -71,11 +71,11 @@ export function ReconcilePanel({ kind, docId, contactId, outstanding, owner, blo
       <div className="mb-3 flex items-center justify-between">
         <h2 className="font-semibold">Pembayaran</h2>
         {owner && outstanding > 0 && !blocked && (
-          <button className="btn btn-lime px-3 py-1.5 text-xs" onClick={start}><ArrowLeftRight size={14} />Rekonsiliasi</button>
+          <button className="btn btn-lime px-3 py-1.5 text-xs" onClick={start}><ArrowLeftRight size={14} />Cocokkan</button>
         )}
       </div>
       <ErrorBox error={error} />
-      {rows.length === 0 && <p className="text-sm text-slate-400">Belum ada dana yang direkonsiliasi.</p>}
+      {rows.length === 0 && <p className="text-sm text-slate-400">Belum ada mutasi bank yang dicocokkan.</p>}
       {rows.map((a) => (
         <div key={a.id} className="mb-2 flex items-start justify-between gap-2 border-b border-slate-100 pb-2 text-sm">
           <div>
@@ -89,15 +89,15 @@ export function ReconcilePanel({ kind, docId, contactId, outstanding, owner, blo
         </div>
       ))}
       {blocked && <p className="mt-2 text-xs text-slate-500">{blocked}</p>}
-      {!owner && <p className="mt-2 text-xs text-slate-500">Pencatatan dan rekonsiliasi dana dilakukan oleh Owner di menu Mutasi & Rekonsiliasi.</p>}
+      {!owner && <p className="mt-2 text-xs text-slate-500">Pencatatan dan pencocokan mutasi dilakukan oleh Owner di menu Mutasi Bank.</p>}
       {owner && outstanding > 0 && !blocked && (
-        <p className="mt-2 text-xs text-slate-500">Pembayaran tidak dicatat langsung di sini. Catat dananya sebagai kartu {DIRECTION[dir].label}, lalu rekonsiliasi ke dokumen ini.</p>
+        <p className="mt-2 text-xs text-slate-500">Pembayaran tidak dicatat langsung di sini. Upload atau catat mutasinya di menu Mutasi Bank, lalu cocokkan ke dokumen ini.</p>
       )}
 
-      <Modal title={`Rekonsiliasi dari kartu ${DIRECTION[dir].label}`} open={open} onClose={() => setOpen(false)} wide>
-        <p className="mb-3 text-sm text-slate-500">Sisa tagihan <b className="text-ink">{rupiah(outstanding)}</b>. Pilih kartu yang masih punya sisa dana. Kartu dari {kind === 'invoice' ? 'customer' : 'supplier'} yang sama ditampilkan paling atas.</p>
+      <Modal title={`Cocokkan dari mutasi ${dir === 'in' ? 'masuk' : 'keluar'}`} open={open} onClose={() => setOpen(false)} wide>
+        <p className="mb-3 text-sm text-slate-500">Sisa tagihan <b className="text-ink">{rupiah(outstanding)}</b>. Pilih mutasi bank yang belum dicocokkan. Mutasi dari {kind === 'invoice' ? 'customer' : 'supplier'} yang sama ditampilkan paling atas.</p>
         <div className="max-h-80 overflow-y-auto rounded-xl border border-slate-200">
-          {cards.length === 0 && <p className="p-4 text-sm text-slate-500">Tidak ada kartu {DIRECTION[dir].label.toLowerCase()} yang masih punya sisa dana.</p>}
+          {cards.length === 0 && <p className="p-4 text-sm text-slate-500">Tidak ada mutasi {dir === 'in' ? 'masuk' : 'keluar'} yang belum dicocokkan.</p>}
           {cards.map((c) => (
             <label key={c.id} className={`flex cursor-pointer items-center gap-3 border-b border-slate-100 px-4 py-2.5 text-sm last:border-0 ${pick?.id === c.id ? 'bg-brand-20/40' : 'hover:bg-slate-50'}`}>
               <input type="radio" name="card" checked={pick?.id === c.id} onChange={() => choose(c)} />
@@ -111,15 +111,15 @@ export function ReconcilePanel({ kind, docId, contactId, outstanding, owner, blo
         </div>
         {pick && (
           <div className="mt-4 flex items-end gap-3">
-            <label className="flex-1"><span className="label">Jumlah yang direkonsiliasi (Rp)</span>
+            <label className="flex-1"><span className="label">Jumlah yang dicocokkan (Rp)</span>
               <input className="input" type="number" min="1" value={pick.amount} onChange={(e) => setPick({ ...pick, amount: e.target.value })} /></label>
           </div>
         )}
         <div className="mt-5 flex items-center justify-between gap-2">
-          <Link to={newCardLink} className="flex items-center gap-1 text-sm font-semibold text-brand"><Plus size={14} />Buat kartu {DIRECTION[dir].label.toLowerCase()} baru</Link>
+          <Link to={newCardLink} className="flex items-center gap-1 text-sm font-semibold text-brand"><Plus size={14} />Catat mutasi baru</Link>
           <div className="flex gap-2">
             <button className="btn btn-ghost" onClick={() => setOpen(false)}>Batal</button>
-            <button className="btn btn-primary" disabled={!pick || !Number(pick.amount)} onClick={save}>Rekonsiliasi</button>
+            <button className="btn btn-primary" disabled={!pick || !Number(pick.amount)} onClick={save}>Cocokkan</button>
           </div>
         </div>
       </Modal>
