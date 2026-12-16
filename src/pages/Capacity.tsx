@@ -4,6 +4,8 @@ import { AlertTriangle, Pencil, Plus, Settings2, UserPlus } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { canProduce, isOwner, useAuth } from '../lib/auth'
 import { dailyLoad, loadCapacity, model, staffLoads, statusOf, summary, type CapacityData, type Job, type Staff } from '../lib/capacity'
+import { TeamPicker } from '../components/TeamPicker'
+import { saveWoTeam } from '../lib/team'
 import { Badge, Empty, ErrorBox, Field, Modal, PageHeader } from '../components/ui'
 import { angka, errMsg, tanggal, woStageLabel } from '../lib/format'
 import { STAGE_CLS } from './WorkOrders'
@@ -94,10 +96,10 @@ export default function Capacity() {
     return { m, sum, days: days.slice(0, 12), weeks: weeks.slice(0, 4), products, staff: staffLoads(data) }
   }, [data])
 
-  const assign = async (job: Job, staffId: string) => {
+  const assign = async (job: Job, ids: string[]) => {
     if (!job.woId) return
-    const { error } = await supabase.from('work_orders').update({ staff_id: staffId || null }).eq('id', job.woId)
-    if (error) setError(errMsg(error))
+    const error = await saveWoTeam(job.woId, job.staffIds, ids)
+    setError(error ? errMsg(error) : null)
     load()
   }
   const run = async (p: PromiseLike<{ error: unknown }>) => { const { error } = await p; if (error) setError(errMsg(error)); else setError(null); load() }
@@ -132,10 +134,8 @@ export default function Capacity() {
           <div className="grid gap-6 md:grid-cols-2">
             <div>
               <div className="mb-2 text-sm font-semibold">Cara menghitung kapasitas</div>
-              <label className="mb-2 flex items-start gap-2 text-sm"><input type="radio" className="mt-1" checked={!data.perStaff} onChange={() => saveSetting('capacity_per_staff', 0)} />
-                <span><b>Per produk (tim)</b><br /><span className="text-slate-500">Isi berapa pcs per hari yang bisa dibuat seluruh tim untuk tiap produk.</span></span></label>
-              <label className="flex items-start gap-2 text-sm"><input type="radio" className="mt-1" checked={data.perStaff} onChange={() => saveSetting('capacity_per_staff', 1)} />
-                <span><b>Per orang per produk</b><br /><span className="text-slate-500">Isi kapasitas tiap orang untuk tiap produk. Cocok bila keahlian tiap orang berbeda.</span></span></label>
+              <p className="text-sm"><b>Per produk (tim)</b>: isi kapasitas tim per produk di tabel "Kapasitas per produk".</p>
+              <p className="mt-1 text-xs text-slate-500">Mode per orang per produk sudah disiapkan tapi belum diaktifkan.</p>
             </div>
             <div>
               <div className="mb-2 text-sm font-semibold">Hari kerja per minggu</div>
@@ -278,14 +278,14 @@ export default function Capacity() {
               const s = statusOf(r.utilization)
               return (
                 <tr key={r.staff?.id ?? 'none'}>
-                  <td className="td font-semibold">{r.staff?.name ?? <span className="flex items-center gap-1 text-brand"><AlertTriangle size={14} />Belum ada PIC</span>}</td>
+                  <td className="td font-semibold">{r.staff?.name ?? <span className="flex items-center gap-1 text-brand"><AlertTriangle size={14} />Belum ada tim</span>}</td>
                   <td className="td text-slate-500">{r.staff?.position ?? '-'}</td>
                   <td className="td text-right">{r.staff ? `${angka(r.staff.daily_capacity)} pcs/hari` : '-'}</td>
                   <td className="td text-right">{r.jobs.length}</td>
                   <td className="td text-right">{angka(Math.round(r.remaining))}</td>
                   <td className="td text-right">{r.staff ? fmtDays(r.daysNeeded) : '-'}</td>
                   <td className="td text-right">{r.jobs.length ? `${r.daysAvailable} hari` : '-'}</td>
-                  <td className="td">{r.staff ? (r.jobs.length ? <Badge cls={s.cls}>{s.label}{Number.isFinite(r.utilization) ? ` · ${pct(r.utilization)}` : ''}</Badge> : <Badge cls="bg-slate-100 text-slate-500">Kosong</Badge>) : <span className="text-xs text-slate-500">Tentukan PIC di daftar pesanan</span>}</td>
+                  <td className="td">{r.staff ? (r.jobs.length ? <Badge cls={s.cls}>{s.label}{Number.isFinite(r.utilization) ? ` · ${pct(r.utilization)}` : ''}</Badge> : <Badge cls="bg-slate-100 text-slate-500">Kosong</Badge>) : <span className="text-xs text-slate-500">Tentukan tim di daftar pesanan</span>}</td>
                   {editable && <td className="td">{r.staff && <button className="text-slate-400 hover:text-ink" aria-label="Ubah" onClick={() => setEditing(r.staff!)}><Pencil size={15} /></button>}</td>}
                 </tr>
               )
@@ -311,11 +311,10 @@ export default function Capacity() {
         <table className="w-full">
           <thead className="bg-slate-50"><tr>
             <th className="th">WO / SO</th><th className="th">Customer</th><th className="th">Produk</th><th className="th">Tahap</th>
-            <th className="th text-right">Sisa pcs</th><th className="th text-right">Estimasi</th><th className="th">Target</th><th className="th w-56">PIC</th>
+            <th className="th text-right">Sisa pcs</th><th className="th text-right">Estimasi</th><th className="th">Target</th><th className="th w-64">Tim</th>
           </tr></thead>
           <tbody className="divide-y divide-slate-100">
             {jobs.map((j) => {
-              const e = m.jobEffort(j)
               return (
                 <tr key={j.key}>
                   <td className="td font-semibold"><Link className="text-brand" to={j.woId ? `/work-order/${j.woId}` : `/sales-order/${j.soId}`}>{j.label}</Link></td>
@@ -323,15 +322,12 @@ export default function Capacity() {
                   <td className="td text-xs">{j.lines.map((l) => <div key={l.productId}>{m.product(l.productId)?.sku ?? '?'} · {angka(l.qty)} pcs</div>)}</td>
                   <td className="td">{j.woId ? <Badge cls={STAGE_CLS[j.stage]}>{woStageLabel(j.stage)}</Badge> : <Badge cls="bg-slate-100 text-ink">Belum ada WO</Badge>}</td>
                   <td className="td text-right">{angka(Math.round(j.remaining))}</td>
-                  <td className="td text-right">{j.remaining > 0 ? fmtDays(j.staffId ? e : e / Math.max(m.active.length, 1)) : '-'}</td>
+                  <td className="td text-right">{j.remaining > 0 ? fmtDays(m.jobDays(j)) : '-'}</td>
                   <td className="td">{tanggal(j.due)} {j.due && j.due < today && <Badge cls="bg-ink text-lime ml-1">Terlambat</Badge>}</td>
                   <td className="td">
-                    {j.woId && editable ? (
-                      <select className="input py-1" value={j.staffId ?? ''} onChange={(ev) => assign(j, ev.target.value)}>
-                        <option value="">Belum ada PIC</option>
-                        {m.active.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                      </select>
-                    ) : (data.staff.find((s) => s.id === j.staffId)?.name ?? '-')}
+                    {j.woId
+                      ? <TeamPicker compact staff={data.staff} value={j.staffIds} disabled={!editable} onChange={(ids) => assign(j, ids)} />
+                      : <span className="text-xs text-slate-500">Buat WO dulu</span>}
                   </td>
                 </tr>
               )
@@ -339,7 +335,7 @@ export default function Capacity() {
           </tbody>
         </table>
         {jobs.length === 0 && <Empty>Tidak ada pesanan yang sedang diproduksi.</Empty>}
-        <p className="px-6 pb-4 pt-2 text-xs text-slate-500">Estimasi: dengan PIC = hari kerja bila dikerjakan PIC sendiri; tanpa PIC = bila dikerjakan seluruh tim.</p>
+        <p className="px-6 pb-4 pt-2 text-xs text-slate-500">Estimasi = hari kerja bila dikerjakan bersama oleh tim yang ditugaskan; bila belum ada tim, dihitung dikerjakan seluruh tim aktif. Satu orang bisa ikut di beberapa WO.</p>
       </section>
 
       <StaffModal staff={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load() }} />

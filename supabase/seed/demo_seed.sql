@@ -13,7 +13,7 @@
 truncate public.journal_lines, public.journal_entries, public.payments, public.so_stock_issues,
   public.purchase_order_items, public.purchase_orders, public.wo_material_usage, public.wo_stage_logs,
   public.work_orders, public.invoices, public.sales_order_items, public.sales_orders, public.quotation_items,
-  public.quotations, public.leads, public.stock_adjustments, public.expenses, public.production_staff;
+  public.quotations, public.leads, public.stock_adjustments, public.expenses, public.work_order_staff, public.staff_product_capacity, public.production_staff;
 delete from public.products;
 delete from public.contacts;
 delete from public.bank_accounts where coa_id <> (select id from public.chart_of_accounts where code = '1-1100');
@@ -266,12 +266,15 @@ begin
       -- Work Order (production)
       perform set_config('request.jwt.claims', j_prod, true);
       wstage := case when age_days > 15 then 'selesai' when age_days > 9 then 'finishing' when age_days > 4 then 'produksi' else 'persiapan' end;
-      insert into public.work_orders (sales_order_id, wo_number, drive_link, target_date, assigned_to, staff_id, notes, created_at)
+      insert into public.work_orders (sales_order_id, wo_number, drive_link, target_date, assigned_to, notes, created_at)
       select so, '', s.drive_link, least(s.event_date, (d_dp + interval '14 days')::date), u_prod,
-             staff[1 + floor(random() * array_length(staff, 1))::int],
              'Cek warna pantone dengan desain sebelum cetak. Packing per 50 pcs.', d_dp + interval '3 hours'
       from public.sales_orders s where s.id = so
       returning id into wo;
+      -- team: 1 to 2 people per WO
+      insert into public.work_order_staff (work_order_id, staff_id)
+      select distinct wo, staff[1 + floor(random() * array_length(staff, 1))::int] from generate_series(1, 1 + floor(random() * 2)::int)
+      on conflict do nothing;
       d_fin := null;
       if wstage <> 'persiapan' then
         k := (select coalesce(sum(it.qty), 0) from public.sales_order_items it join public.products p on p.id = it.product_id

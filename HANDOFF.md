@@ -47,6 +47,7 @@ supabase/
   8. `20261216220000_production_capacity.sql`: `production_staff` table (daily capacity in pcs per day), `work_orders.staff_id`, and `app_settings.work_days_per_week` = 6.
   9. `20261216230000_maklun_direct_hpp.sql`: client rule. A maklun (project) PO is **not** part of the BOM or WO material and is not held as inventory. When it is received, its cost goes straight to the HPP of its SO (Dr 5-2000 / Cr 2-1100). The old 1-1410 journals were re-posted. 1-1410 stays in the COA but is unused.
   10. `20261216240000_company_profile.sql`: `company_profile` (single row). It holds the letterhead (name, address, phone, email, NPWP), the payment accounts printed on invoices, the terms for quotations, invoices and POs, and the signer. Everyone can read it; only the owner can edit it, on the **Pengaturan Dokumen** page (`/pengaturan`).
+  12. `20261216260000_work_order_team.sql`: a WO can have **several people** (`work_order_staff`, PK work_order_id + staff_id; owner and production write, all roles read). The old `work_orders.staff_id` PICs were copied in; the column is kept but unused. Sets `capacity_per_staff` = 0.
   11. `20261216250000_staff_product_capacity.sql`: capacity per product. Adds `products.daily_capacity` (team pcs per day), table `staff_product_capacity` (staff × product pcs per day), and `app_settings.capacity_per_staff` (0 = per product, the default; 1 = per person per product).
 - Postgres functions live in schema `private`, run as security definer with search_path `''`. Public RPCs are security invoker.
 
@@ -95,8 +96,9 @@ Users who are not in `app_users` see nothing.
 10. **Production capacity** (`/kapasitas`, `src/lib/capacity.ts`).
     - Capacity is counted **per product**. There are two modes, chosen by the owner under **Pengaturan** on the page (`app_settings.capacity_per_staff`):
       - **Per produk (tim)**, the default: `products.daily_capacity` = pcs per day the whole active team makes of that product. If it is blank, the sum of the staff's standard `daily_capacity` is used.
-      - **Per orang per produk**, to be switched on later: `staff_product_capacity`, where blank = the person's standard capacity and 0 = the person does not make that product.
+      - **Per orang per produk**, prepared but **switched off** at the client's request (the option is hidden on the page; turn it on later by setting `capacity_per_staff` = 1 and restoring the radio in `Capacity.tsx`): `staff_product_capacity`, where blank = the person's standard capacity and 0 = the person does not make that product.
     - Work is measured in person-days, so both modes share one scale: the team has one person-day per active member per workday, and a job needs Σ remaining pcs ÷ pcs per person-day for each product.
+    - A WO's team (`work_order_staff`) works on it together: it takes remaining pcs ÷ the team's combined pcs per day, and each member spends that many days on it. One person can be on several WOs. A WO with no team is estimated as done by the whole active team.
     - Sunday is off, and Saturday is also off when `work_days_per_week` ≤ 5. The owner can change this on the page.
     - Workload = remaining pcs of unfinished WOs (persiapan 100%, produksi 60%, finishing 20% of qty), plus DP-paid SOs that have no WO yet. It is spread evenly over the workdays from today to the target date (WO) or event date (SO).
     - Status: >100% Overload, >80% Hampir penuh, otherwise Aman. The page shows daily and weekly load, load per staff member, and a job queue with PIC assignment.

@@ -9,6 +9,8 @@ import { iso } from './finance'
 //
 // Work is measured in person-days so both modes share one scale: the team has one person-day per active member per
 // working day. A job's effort = sum over its products of remaining pcs / pcs per person-day.
+// A WO can have several people (work_order_staff). They work on it together: the job takes remaining pcs ÷ the crew's
+// combined pcs per day, and each crew member spends that many days on it.
 // Remaining work per stage: a WO in "produksi" is roughly 40% done, in "finishing" 80% done.
 export const REMAINING: Record<string, number> = { persiapan: 1, produksi: 0.6, finishing: 0.2, selesai: 0 }
 
@@ -30,7 +32,7 @@ export interface Job {
   lines: JobLine[]
   start: string               // yyyy-mm-dd, first day the work can be scheduled
   due: string | null          // target date
-  staffId: string | null
+  staffIds: string[]          // team on the WO (work_order_staff)
 }
 
 export interface CapacityData {
@@ -93,9 +95,20 @@ export function model(d: CapacityData) {
     const r = rate(l.productId, s)
     return a + (l.remaining > 0 ? (r > 0 ? l.remaining / r : Infinity) : 0)
   }, 0)
-  const staffOf = (j: Job) => active.find((s) => s.id === j.staffId) ?? null
-  const jobEffort = (j: Job) => effort(j, staffOf(j))
-  return { active, n, teamCap, rate, effort, jobEffort, personCap, product }
+  /** active people assigned to the job */
+  const crew = (j: Job) => active.filter((s) => j.staffIds.includes(s.id))
+  /** working days the job takes: done by its crew together, or by the whole team when nobody is assigned */
+  const jobDays = (j: Job) => {
+    const c = crew(j)
+    return j.lines.reduce((a, l) => {
+      if (l.remaining <= 0) return a
+      const r = c.length ? c.reduce((x, s) => x + rate(l.productId, s), 0) : teamCap(l.productId)
+      return a + (r > 0 ? l.remaining / r : Infinity)
+    }, 0)
+  }
+  /** person-days the job needs: every crew member spends jobDays on it; unassigned = average member */
+  const jobEffort = (j: Job) => { const c = crew(j); return c.length ? jobDays(j) * c.length : effort(j, null) }
+  return { active, n, teamCap, rate, effort, crew, jobDays, jobEffort, personCap, product }
 }
 
 /** Spread each job's effort (person-days) and pcs evenly over the working days from its start to its due date. */
@@ -124,12 +137,12 @@ export function staffLoads(d: CapacityData, today = new Date()): StaffLoad[] {
   const t0 = nextWorkday(new Date(today.getFullYear(), today.getMonth(), today.getDate()), d.perWeek)
   const rows: StaffLoad[] = []
   for (const s of [...m.active, null]) {
-    const mine = d.jobs.filter((j) => (s ? j.staffId === s.id : !m.active.some((x) => x.id === j.staffId)))
+    const mine = d.jobs.filter((j) => (s ? j.staffIds.includes(s.id) : m.crew(j).length === 0))
     if (!s && mine.length === 0) continue
     const remaining = mine.reduce((a, j) => a + j.remaining, 0)
     const latest = mine.reduce<string | null>((a, j) => (j.due && (!a || j.due > a) ? j.due : a), null)
     const daysAvailable = latest ? Math.max(workdaysBetween(t0, parse(latest), d.perWeek).length, 1) : 10
-    const daysNeeded = s ? mine.reduce((a, j) => a + m.effort(j, s), 0) : 0
+    const daysNeeded = s ? mine.reduce((a, j) => a + m.jobDays(j), 0) : 0
     rows.push({ staff: s, jobs: mine, remaining, daysNeeded, daysAvailable, utilization: s ? daysNeeded / daysAvailable : 0 })
   }
   return rows
@@ -142,7 +155,7 @@ export function summary(d: CapacityData, horizon = 10) {
   const util = days.reduce((a, x) => a + x.load, 0) / Math.max(days.reduce((a, x) => a + x.capacity, 0), 1)
   const remaining = d.jobs.reduce((a, j) => a + j.remaining, 0)
   const effort = d.jobs.reduce((a, j) => { const e = m.jobEffort(j); return a + (Number.isFinite(e) ? e : 0) }, 0)
-  const unassigned = d.jobs.filter((j) => j.woId && !j.staffId).length
+  const unassigned = d.jobs.filter((j) => j.woId && m.crew(j).length === 0).length
   return { util, remaining, queueDays: m.active.length ? effort / m.active.length : 0, unassigned, active: m.active.length }
 }
 
@@ -154,14 +167,14 @@ type SoRow = {
 }
 type WoRow = {
   id: string; wo_number: string; stage: string; target_date: string | null; created_at: string; started_at: string | null
-  staff_id: string | null; sales_order_id: string
+  sales_order_id: string; work_order_staff: { staff_id: string }[]
 }
 
 /** Active jobs: unfinished WOs plus sales orders with DP paid that have no WO yet. */
 export async function loadCapacity(): Promise<CapacityData> {
   const [{ data: st }, { data: wo }, { data: so }, { data: set }, { data: pr }, { data: sc }] = await Promise.all([
     supabase.from('production_staff').select('*').order('name'),
-    supabase.from('work_orders').select('id, wo_number, stage, target_date, created_at, started_at, staff_id, sales_order_id'),
+    supabase.from('work_orders').select('id, wo_number, stage, target_date, created_at, started_at, sales_order_id, work_order_staff(staff_id)'),
     supabase.from('sales_orders').select('id, so_number, event_date, created_at, dp_reconciled, delivered_at, status, contacts(name, organization_name), sales_order_items(qty, product_id, products(product_type))')
       .neq('status', 'cancelled').is('delivered_at', null),
     supabase.from('app_settings').select('key, value').in('key', ['work_days_per_week', 'capacity_per_staff']),
@@ -175,7 +188,7 @@ export async function loadCapacity(): Promise<CapacityData> {
   const products = ((pr as MadeProduct[]) ?? []).map((p) => ({ ...p, daily_capacity: p.daily_capacity === null ? null : Number(p.daily_capacity) }))
   const staffCaps = new Map(((sc as { staff_id: string; product_id: string; daily_capacity: number }[]) ?? []).map((x) => [`${x.staff_id}:${x.product_id}`, Number(x.daily_capacity)]))
   const sos = (so as unknown as SoRow[]) ?? []
-  const wos = (wo as WoRow[]) ?? []
+  const wos = (wo as unknown as WoRow[]) ?? []
   const today = iso(new Date())
   const jobs: Job[] = []
   for (const s of sos) {
@@ -193,10 +206,10 @@ export async function loadCapacity(): Promise<CapacityData> {
     if (w) {
       const st0 = (w.started_at ?? w.created_at).slice(0, 10)
       jobs.push({ key: w.id, woId: w.id, soId: s.id, label: w.wo_number, customer, stage: w.stage, qty, remaining: qty * factor, lines,
-        start: st0 < today ? today : st0, due: w.target_date, staffId: w.staff_id })
+        start: st0 < today ? today : st0, due: w.target_date, staffIds: (w.work_order_staff ?? []).map((x) => x.staff_id) })
     } else {
       jobs.push({ key: `so:${s.id}`, woId: null, soId: s.id, label: s.so_number, customer, stage: 'antre', qty, remaining: qty, lines,
-        start: today, due: s.event_date, staffId: null })
+        start: today, due: s.event_date, staffIds: [] })
     }
   }
   return { staff, jobs, perWeek, products, perStaff, staffCaps }

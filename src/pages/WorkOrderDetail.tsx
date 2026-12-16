@@ -4,6 +4,8 @@ import { ArrowLeft, ArrowRight, Check, ExternalLink, Printer, Trash2 } from 'luc
 import { supabase } from '../lib/supabase'
 import { canProduce, useAuth } from '../lib/auth'
 import { Badge, Empty, ErrorBox, Field, PageHeader } from '../components/ui'
+import { TeamPicker } from '../components/TeamPicker'
+import { saveWoTeam } from '../lib/team'
 import { PrintDoc, PrintItems, PrintNote, PrintSignatures } from '../components/PrintDoc'
 import { angka, errMsg, rupiah, tanggal, WO_STAGES, woStageLabel } from '../lib/format'
 import { isLate, STAGE_CLS } from './WorkOrders'
@@ -24,14 +26,14 @@ export default function WorkOrderDetail() {
   const [materials, setMaterials] = useState<Product[]>([])
   const [staff, setStaff] = useState<Staff[]>([])
   const [hppView, setHppView] = useState<{ material_cost: number; maklun_cost: number; goods_cost: number; total_hpp: number } | null>(null)
-  const [form, setForm] = useState({ target_date: '', staff_id: '', notes: '', drive_link: '' })
+  const [form, setForm] = useState({ target_date: '', notes: '', drive_link: '' })
   const [use, setUse] = useState({ product_id: '', qty: '' })
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const editable = canProduce(user)
 
   const load = useCallback(async () => {
-    const { data } = await supabase.from('work_orders').select('*, app_users(full_name)').eq('id', id!).single()
+    const { data } = await supabase.from('work_orders').select('*, app_users(full_name), work_order_staff(staff_id)').eq('id', id!).single()
     if (!data) return
     const w = data as WorkOrder
     const { data: s } = await supabase.from('sales_orders').select('*').eq('id', w.sales_order_id).single()
@@ -48,7 +50,7 @@ export default function WorkOrderDetail() {
     setItems((its as Item[]) ?? [])
     setUsage((u as MaterialUsage[]) ?? [])
     setLogs((l as StageLog[]) ?? [])
-    setForm({ target_date: w.target_date ?? '', staff_id: w.staff_id ?? '', notes: w.notes ?? '', drive_link: w.drive_link ?? '' })
+    setForm({ target_date: w.target_date ?? '', notes: w.notes ?? '', drive_link: w.drive_link ?? '' })
     setWo(w)
   }, [id])
 
@@ -85,8 +87,10 @@ export default function WorkOrderDetail() {
 
   const moveStage = (stage: string) => run(() => supabase.from('work_orders').update({ stage }).eq('id', wo.id))
   const saveInfo = () => run(() => supabase.from('work_orders').update({
-    target_date: form.target_date || null, staff_id: form.staff_id || null, notes: form.notes || null, drive_link: form.drive_link || null,
+    target_date: form.target_date || null, notes: form.notes || null, drive_link: form.drive_link || null,
   }).eq('id', wo.id))
+  const team = (wo.work_order_staff ?? []).map((x) => x.staff_id)
+  const saveTeam = (ids: string[]) => run(async () => ({ error: await saveWoTeam(wo.id, team, ids) }))
   const addUsage = () => run(async () => {
     const r = await supabase.from('wo_material_usage').insert({ work_order_id: wo.id, product_id: use.product_id, qty_used: Number(use.qty), unit_cost: 0, line_cost: 0 })
     if (!r.error) setUse({ product_id: '', qty: '' })
@@ -217,11 +221,8 @@ export default function WorkOrderDetail() {
               <Field label="Target selesai">
                 <input className="input" type="date" disabled={!editable} value={form.target_date} onChange={(e) => setForm({ ...form, target_date: e.target.value })} />
               </Field>
-              <Field label="PIC produksi">
-                <select className="input" disabled={!editable} value={form.staff_id} onChange={(e) => setForm({ ...form, staff_id: e.target.value })}>
-                  <option value="">Belum ditentukan</option>
-                  {staff.filter((s) => s.is_active || s.id === form.staff_id).map((s) => <option key={s.id} value={s.id}>{s.name} · {s.daily_capacity} pcs/hari</option>)}
-                </select>
+              <Field label="Tim produksi">
+                <TeamPicker staff={staff} value={team} disabled={!editable || busy} onChange={saveTeam} />
               </Field>
               <Field label="Link desain (Google Drive)">
                 <input className="input" type="url" disabled={!editable} value={form.drive_link} onChange={(e) => setForm({ ...form, drive_link: e.target.value })} />
@@ -256,7 +257,7 @@ export default function WorkOrderDetail() {
           ['Tanggal SPK', tanggal(wo.created_at)],
           ['Target selesai', tanggal(wo.target_date)],
           ['Tanggal event', tanggal(so.event_date)],
-          ['PIC produksi', staff.find((x) => x.id === wo.staff_id)?.name ?? '-'],
+          ['Tim produksi', team.map((t) => staff.find((x) => x.id === t)?.name ?? '?').join(', ') || '-'],
           ['Tahap saat ini', woStageLabel(wo.stage)],
         ]}
       >
@@ -296,7 +297,7 @@ export default function WorkOrderDetail() {
         <div className="mt-6"><PrintNote title="Catatan produksi" text={wo.notes} /></div>
         <PrintSignatures blocks={[
           { label: 'Dibuat oleh,', name: null, title: 'Admin / Owner' },
-          { label: 'Dikerjakan oleh,', name: staff.find((x) => x.id === wo.staff_id)?.name ?? null, title: 'PIC produksi' },
+          { label: 'Dikerjakan oleh,', name: team.map((t) => staff.find((x) => x.id === t)?.name ?? '?').join(', ') || null, title: 'Tim produksi' },
           { label: 'Diperiksa (QC),', name: null, title: 'Quality control' },
         ]} />
       </PrintDoc>
