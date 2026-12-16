@@ -112,13 +112,26 @@ All data is dummy data. `supabase/seed/demo_seed.sql` **wipes all transactional 
 
 At the end it renumbers documents by date and re-posts the journals. Result: about 141 leads, 88 SO, 87 WO, plus stock and project POs. It includes 4 production staff (one inactive) and leaves some December work open (WOs in progress, POs not received, invoices and supplier bills unpaid). Checked: every journal is balanced; 1-1400 = stock subledger; AP = unpaid POs; HPP GL = `v_sales_order_hpp`. Deleting data through Supabase asks for user confirmation.
 
+**Browser test (Playwright, 16 Dec 2026, local build against the live Supabase):**
+- All 14 pages open without errors for owner, sales and produksi. Finance menus appear for owner only.
+- Buttons follow the role rules:
+  - "Barang Diterima" on a project PO: owner only.
+  - "Tandai Dipesan" on a stock PO: owner and produksi.
+  - "Catat Pembayaran": owner only.
+  - "Buat PO Proyek": owner only.
+  - Moving a WO stage: owner and produksi.
+- Real flow run on SO/2026/12/0008:
+  1. produksi moved WO-0010 to selesai.
+  2. owner received PO-0008, posted Dr 5-2000.
+  3. sales clicked "Tandai Barang Terkirim", which created INV-PL/2026/12/0009. HPP = material Rp562.150 + maklun Rp1.100.000.
+
 **E2E test (database, rolled back), 16 Dec 2026:** ran the full flow with impersonation of each role. All steps pass: the gates (WO/PO before DP, delivery before the project PO is received) and the role blocks (sales cannot pay or add staff; production cannot pay a PO or create a project PO). Final HPP = material + maklun, and the journals are balanced. After migration 9: receiving a maklun PO adds exactly the PO value to HPP, and delivery does not add it again.
 
 ## Open items
 - DP percentage is not confirmed by the client. 50% is a placeholder in `app_settings.dp_percent`.
 - Create a `main` branch so PRs have a base (waiting for aria's OK).
 - Create a separate read-only or demo account for the client.
-- Browser test per role (PO page, "Tandai Barang Terkirim", Kapasitas page). The database flow is tested, but no browser login was done because the demo account passwords are with aria.
+- **Temporary test accounts** (created 16 Dec 2026 for the browser test): e2e-owner@example.test, e2e-sales@example.test, e2e-produksi@example.test (shown as "UJI …"). Their password is not in the repo. Delete them before go-live: remove from `app_users` and from Supabase Auth.
 - Confirm the real daily capacity per staff member with the client (seeded values 150 to 250 pcs per day are examples).
 - Supabase Auth: enable leaked password protection (dashboard setting).
 - Swap demo emails for real staff emails before go-live.
