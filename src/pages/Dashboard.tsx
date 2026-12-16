@@ -6,6 +6,8 @@ import { isOwner, useAuth } from '../lib/auth'
 import { balances, iso, monthlyProfit, type MonthRow } from '../lib/finance'
 import { loadCapacity, statusOf, summary, type CapacityData } from '../lib/capacity'
 import { NetChart } from './ProfitLoss'
+import { avgMonthlyOpex, flowItems, inflow, loadCashData, monthlyFlow, outflow, projection, signedRp, sumOf, type CashData } from '../lib/cashflow'
+import { FlowChart } from '../components/CashFlow'
 import { Badge, PageHeader } from '../components/ui'
 import { angka, INVOICE_STATUS, isOpenLead, rupiah, SOURCES, STAGES, tanggal, WO_STAGES } from '../lib/format'
 import { leadHealth } from '../lib/leadSla'
@@ -62,6 +64,16 @@ export default function Dashboard() {
   const [idleDays, setIdleDays] = useState(3)
   const [openCards, setOpenCards] = useState({ n: 0, amt: 0 })
   const [fin, setFin] = useState<{ months: MonthRow[]; cash: number; inventory: number } | null>(null)
+  const [cd, setCd] = useState<CashData | null>(null)
+  useEffect(() => { if (owner) loadCashData().then(setCd).catch(() => {}) }, [owner])
+  const cf = useMemo(() => {
+    if (!cd) return null
+    const n = new Date()
+    const items = flowItems(cd, iso(new Date(n.getFullYear(), n.getMonth(), 1)), iso(new Date(n.getFullYear(), n.getMonth() + 1, 0)))
+    const months = monthlyFlow(cd, 6)
+    const b = projection(cd, avgMonthlyOpex(monthlyFlow(cd, 4), cd))
+    return { items, months, b30: b[1], low: b.find((x) => x.balance < 0) }
+  }, [cd])
 
   useEffect(() => {
     if (owner) {
@@ -243,6 +255,28 @@ export default function Dashboard() {
           </div>
         )
       })()}
+
+      {cf && cd && (
+        <div className="mb-6 grid gap-6 xl:grid-cols-3">
+          <Panel title="Arus kas bulan ini" action={more('/keuangan/kas', 'Laporan arus kas')}>
+            <div className="text-xs text-slate-500">Saldo kas & bank sekarang</div>
+            <div className={`mb-4 text-2xl font-semibold tracking-tight ${cd.cashNow < 0 ? 'text-amber-700' : ''}`}>{rupiah(cd.cashNow)}</div>
+            <div className="space-y-2 text-sm">
+              <div className="flex justify-between"><span className="text-slate-500">Uang masuk</span><span>{rupiah(inflow(cf.items))}</span></div>
+              <div className="flex justify-between"><span className="text-slate-500">Uang keluar</span><span>{rupiah(outflow(cf.items))}</span></div>
+              <div className="flex justify-between"><span className="text-slate-500">Dari operasi</span><span>{signedRp(sumOf(cf.items, 'op'))}</span></div>
+              <div className="flex justify-between border-t border-slate-100 pt-2 text-base font-semibold"><span>Arus kas bersih</span><span>{signedRp(sumOf(cf.items))}</span></div>
+            </div>
+            <Link to="/keuangan/kas" className={`mt-4 flex items-start gap-2 rounded-lg px-3 py-2 text-xs ${cf.low ? 'bg-amber-50 text-amber-700' : 'bg-slate-50 text-slate-600'}`}>
+              {cf.low ? <AlertTriangle size={14} className="mt-px shrink-0" /> : null}
+              <span>{cf.low ? <>Proyeksi saldo <b>minus</b> pada {cf.low.label}. Cek proyeksi kas.</> : <>Proyeksi 30 hari: <b>{signedRp(cf.b30.balance)}</b> (tagihan masuk {rupiah(cf.b30.receipts)}, keluar {rupiah(cf.b30.payments + cf.b30.opex)})</>}</span>
+            </Link>
+          </Panel>
+          <Panel title="Arus kas 6 bulan" className="xl:col-span-2" action={more('/keuangan/mutasi', 'Mutasi Bank')}>
+            <FlowChart months={cf.months} height={180} />
+          </Panel>
+        </div>
+      )}
 
       <div className="mb-6 grid gap-6 xl:grid-cols-3">
         <Panel title="Perlu tindakan" action={<span className="text-xs text-slate-500">{actions.length} hal</span>}>

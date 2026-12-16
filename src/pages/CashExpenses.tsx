@@ -10,6 +10,8 @@ import { downloadExcel } from '../lib/excel'
 import { balances, iso, type Balance } from '../lib/finance'
 import { loadAllocations } from '../lib/cash'
 import { errMsg, rupiah, tanggal } from '../lib/format'
+import { avgMonthlyOpex, flowItems, inflow, loadCashData, monthlyFlow, outflow, projection, SECTION_LABEL, signedRp, sumOf, type CashData } from '../lib/cashflow'
+import { CollectList, FlowChart, FlowStatement, Projection } from '../components/CashFlow'
 import type { Allocation, CashCard } from '../lib/types'
 
 interface Bank { id: string; name: string; bank_name: string | null; account_number: string | null; coa_id: string; statement_balance: number | null; statement_date: string | null }
@@ -39,6 +41,7 @@ export default function CashExpenses() {
   const [bankForm, setBankForm] = useState({ name: '', bank_name: '', account_number: '', opening: '' })
   const [stmt, setStmt] = useState<{ bank: Bank; balance: string; date: string } | null>(null)
   const [tf, setTf] = useState<{ from: string; to: string; date: string; amount: string; note: string } | null>(null)
+  const [cd, setCd] = useState<CashData | null>(null)
 
   const range = periodRange(period)
   const load = useCallback(async () => {
@@ -64,6 +67,7 @@ export default function CashExpenses() {
     setAtStatement(m)
   }, [period])
   useEffect(() => { load().catch((e) => setError(errMsg(e))) }, [load])
+  useEffect(() => { loadCashData().then(setCd).catch((e) => setError(errMsg(e))) }, [lines])
 
   const bal = (list: Balance[], coaId: string) => list.find((b) => b.account_id === coaId)?.balance ?? 0
   const totalNow = banks.reduce((s, b) => s + bal(now, b.coa_id), 0) + bal(now, coa.find((c) => c.code === '1-1200')?.id ?? '')
@@ -154,6 +158,24 @@ export default function CashExpenses() {
   const expTotal = expRows.reduce((s, r) => s + r.amount, 0)
   const periodLabel = range ? `${tanggal(range[0])} – ${tanggal(range[1])}` : 'Semua periode'
 
+  // cash flow report (same numbers as the Dashboard)
+  const report = useMemo(() => {
+    if (!cd) return null
+    const items = flowItems(cd, range?.[0] ?? null, range?.[1] ?? null)
+    const months = monthlyFlow(cd, 12)
+    const avgOpex = avgMonthlyOpex(months, cd)
+    const last3 = months.slice(-4, -1)
+    const avgNet = last3.length ? last3.reduce((s, m) => s + m.net, 0) / last3.length : 0
+    const avgOut = last3.length ? last3.reduce((s, m) => s + m.out, 0) / last3.length : 0
+    return { items, months, avgOpex, avgNet, avgOut, buckets: projection(cd, avgOpex) }
+  }, [cd, range?.[0], range?.[1]]) // eslint-disable-line react-hooks/exhaustive-deps
+  const cashOpen = banks.reduce((s, b) => s + bal(open, b.coa_id), 0)
+  const cashClose = banks.reduce((s, b) => s + bal(close, b.coa_id), 0)
+  const recv = cd?.receivables ?? []
+  const today0 = iso(new Date())
+  const overdueAmt = recv.filter((r) => r.due && r.due < today0).reduce((s, r) => s + r.amount, 0)
+  const payDue = (cd?.payables ?? []).filter((p) => !p.ordered).reduce((s, p) => s + p.amount, 0)
+
   return (
     <OwnerOnly>
       <PageHeader title="Rekening & Kas" subtitle="Saldo tiap rekening, cek dengan rekening koran, transfer antar rekening, dan ke mana uang mengalir. Transaksi dicatat di Mutasi Bank."
@@ -202,10 +224,80 @@ export default function CashExpenses() {
         })}
       </div>
 
+      {/* cash flow report */}
+      <div className="mb-3 flex flex-wrap items-center gap-3">
+        <h2 className="text-[15px] font-semibold">Laporan arus kas</h2>
+        <PeriodFilter value={period} onChange={setPeriod} label="Periode" />
+        <span className="text-xs text-slate-500">{periodLabel}</span>
+        {report && <button className="btn btn-ghost ml-auto" onClick={() => downloadExcel('laporan-arus-kas', 'Arus kas', [
+          { header: 'Keterangan', value: (r: { label: string; v: number | null; strong?: boolean }) => r.label, width: 48 },
+          { header: 'Jumlah (Rp)', value: (r) => r.v, type: 'money', width: 18 },
+        ], [
+          ...(['op', 'inv', 'fin', 'open'] as const).flatMap((sec) => {
+            const rows = report.items.filter((i) => i.section === sec)
+            return rows.length || sec === 'op' ? [{ label: SECTION_LABEL[sec].toUpperCase(), v: null, strong: true }, ...rows.map((r) => ({ label: `   ${r.key.startsWith('acc:') ? `Beban: ${r.label}` : r.label}`, v: r.amount })), { label: 'Total', v: sumOf(report.items, sec), strong: true }, { label: '', v: null }] : []
+          }),
+          { label: 'Kenaikan (penurunan) kas bersih', v: sumOf(report.items), strong: true },
+          { label: 'Saldo awal rekening / jurnal manual', v: cashClose - cashOpen - sumOf(report.items) },
+          { label: 'Saldo kas & bank awal periode', v: cashOpen },
+          { label: 'Saldo kas & bank akhir periode', v: cashClose, strong: true },
+        ], `Laporan Arus Kas · ${periodLabel}`, { totals: false, bold: (r) => !!(r as { strong?: boolean }).strong })}>Download Excel</button>}
+      </div>
+      {report && (
+        <>
+          <div className="mb-4 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+            {([
+              ['Uang masuk', rupiah(inflow(report.items)), 'tanpa transfer antar rekening'],
+              ['Uang keluar', rupiah(outflow(report.items)), 'tanpa transfer antar rekening'],
+              ['Arus kas bersih', signedRp(sumOf(report.items)), sumOf(report.items) >= 0 ? 'kas bertambah' : 'kas berkurang'],
+              ['Arus kas operasi', signedRp(sumOf(report.items, 'op')), 'dari jualan dikurangi supplier & biaya'],
+            ] as const).map(([l, v, sub]) => (
+              <div key={l} className="card p-5"><div className="text-xs font-semibold text-slate-500">{l}</div><div className="mt-2 text-xl font-semibold tracking-tight">{v}</div><div className="mt-1 text-xs text-slate-500">{sub}</div></div>
+            ))}
+          </div>
+          <div className="mb-6 grid gap-6 xl:grid-cols-5">
+            <div className="card p-6 xl:col-span-3">
+              <FlowStatement items={report.items} opening={cashOpen} closing={cashClose} period={periodLabel} />
+            </div>
+            <div className="space-y-6 xl:col-span-2">
+              <div className="card p-6">
+                <h3 className="mb-3 text-[15px] font-semibold">Proyeksi kas 90 hari</h3>
+                <Projection buckets={report.buckets} start={cd?.cashNow ?? 0} avgOpex={report.avgOpex} />
+              </div>
+              <div className="card p-6">
+                <div className="mb-3 flex items-center justify-between">
+                  <h3 className="text-[15px] font-semibold">Prioritas penagihan</h3>
+                  <Link to="/invoice" className="text-sm text-brand">Semua invoice →</Link>
+                </div>
+                <CollectList rows={recv} />
+              </div>
+            </div>
+          </div>
+          <div className="card mb-6 p-6">
+            <div className="mb-4 flex flex-wrap items-start justify-between gap-4">
+              <div><h3 className="text-[15px] font-semibold">Tren arus kas 12 bulan</h3><p className="text-xs text-slate-500">Arahkan kursor ke bulan untuk detail</p></div>
+              <div className="grid grid-cols-2 gap-x-8 gap-y-2 text-sm md:grid-cols-4">
+                <div><div className="text-xs text-slate-500">Rata-rata masuk/bln</div><div className="font-semibold">{rupiah(report.avgOut + report.avgNet)}</div></div>
+                <div><div className="text-xs text-slate-500">Rata-rata keluar/bln</div><div className="font-semibold">{rupiah(report.avgOut)}</div></div>
+                <div><div className="text-xs text-slate-500">Piutang lewat jatuh tempo</div><div className={`font-semibold ${overdueAmt ? 'text-amber-700' : ''}`}>{rupiah(overdueAmt)}</div></div>
+                <div>
+                  <div className="text-xs text-slate-500">Daya tahan kas</div>
+                  <div className="font-semibold">{report.avgNet >= 0 ? 'Arus kas positif' : `± ${Math.max(0, Math.floor((cd?.cashNow ?? 0) / -report.avgNet * 10) / 10).toString().replace('.', ',')} bulan`}</div>
+                </div>
+              </div>
+            </div>
+            <FlowChart months={report.months} height={220} />
+            <p className="mt-4 text-xs text-slate-500">
+              Rata-rata dari 3 bulan penuh terakhir. "Daya tahan kas" = saldo kas sekarang ({rupiah(cd?.cashNow ?? 0)}) dibagi rata-rata penurunan kas per bulan; hanya muncul bila kas cenderung turun.
+              Utang PO yang harus dibayar: {rupiah(payDue)}.
+            </p>
+          </div>
+        </>
+      )}
+
       {/* cash flow per account */}
       <div className="mb-3 flex flex-wrap items-center gap-3">
         <h2 className="text-[15px] font-semibold">Arus kas per rekening</h2>
-        <PeriodFilter value={period} onChange={setPeriod} label="Periode" />
         <span className="text-xs text-slate-500">{periodLabel}</span>
         <button className="btn btn-ghost ml-auto" onClick={() => downloadExcel('arus-kas', 'Arus kas', [
           { header: 'Keterangan', value: (r: { label: string }) => r.label, width: 40 },
