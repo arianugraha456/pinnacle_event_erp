@@ -13,7 +13,7 @@ interface Entry {
   id: number; at: string; user_id: string | null; user_name: string | null; action: string
   table_name: string | null; record_id: string | null; label: string | null; changes: Record<string, unknown> | null
 }
-export const MODULES: Record<string, { label: string; link?: (id: string) => string }> = {
+const MODULES: Record<string, { label: string; link?: (id: string) => string }> = {
   leads: { label: 'Lead', link: () => '/leads' },
   contacts: { label: 'Kontak', link: () => '/kontak' },
   quotations: { label: 'Quotation', link: (id) => `/quotation/${id}` },
@@ -56,7 +56,7 @@ const fmt = (v: unknown): string => {
   return s.length > 60 ? `${s.slice(0, 57)}…` : s
 }
 const isUuid = (s: string) => /^[0-9a-f-]{36}$/.test(s)
-export const describe = (e: Entry) => {
+const describe = (e: Entry) => {
   if (e.action !== 'update' || !e.changes) return ''
   return Object.entries(e.changes)
     .filter(([k]) => !k.endsWith('_id') || k === 'sales_id')

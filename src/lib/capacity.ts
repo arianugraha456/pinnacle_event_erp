@@ -13,7 +13,7 @@ import { WO_STAGES } from './format'
 // A WO can have several people (work_order_staff). They work on it together: the job takes remaining pcs ÷ the crew's
 // combined pcs per day, and each crew member spends that many days on it.
 // Share of a WO still to do = 1 − progress % of its stage (Pengaturan → Tahapan).
-export const remainingShare = (stage: string) => {
+const remainingShare = (stage: string) => {
   const s = WO_STAGES.find((x) => x.key === stage)
   if (stage === 'selesai') return 0
   return s?.progress == null ? 1 : Math.max(0, 1 - s.progress / 100)
@@ -51,21 +51,21 @@ export interface StaffLoad { staff: Staff | null; jobs: Job[]; remaining: number
 const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n)
 const parse = (s: string) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d) }
 
-export const isWorkday = (d: Date, perWeek: number) => {
+const isWorkday = (d: Date, perWeek: number) => {
   const wd = d.getDay() // 0 = Sunday
   if (wd === 0) return false
   if (perWeek <= 5 && wd === 6) return false
   return true
 }
 
-export function workdaysBetween(from: Date, to: Date, perWeek: number) {
+function workdaysBetween(from: Date, to: Date, perWeek: number) {
   const out: string[] = []
   for (let d = from; d <= to; d = addDays(d, 1)) if (isWorkday(d, perWeek)) out.push(iso(d))
   return out
 }
 
 /** Next working day on or after d. */
-export function nextWorkday(d: Date, perWeek: number) {
+function nextWorkday(d: Date, perWeek: number) {
   let x = d
   while (!isWorkday(x, perWeek)) x = addDays(x, 1)
   return x

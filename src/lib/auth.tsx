@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import type { Session } from '@supabase/supabase-js'
+import type { Session } from '@supabase/auth-js'
 import { supabase } from './supabase'
 import type { AppUser } from './types'
 import { applyAppearance, DEFAULT_APPEARANCE, readAppearance, type Appearance } from './theme'

@@ -1,37 +1,44 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState, type ComponentType, type LazyExoticComponent } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { loadStages } from './lib/stages'
 import { AuthProvider, useAuth } from './lib/auth'
 import Layout from './components/Layout'
 import Login from './pages/Login'
-import Dashboard from './pages/Dashboard'
-import Leads from './pages/Leads'
-import Contacts from './pages/Contacts'
-import Quotations from './pages/Quotations'
-import QuotationEdit from './pages/QuotationEdit'
-import SalesOrders from './pages/SalesOrders'
-import SalesOrderDetail from './pages/SalesOrderDetail'
-import Invoices from './pages/Invoices'
-import InvoiceDetail from './pages/InvoiceDetail'
-import Products from './pages/Products'
-import WorkOrders from './pages/WorkOrders'
-import WorkOrderDetail from './pages/WorkOrderDetail'
-import ProfitLoss from './pages/ProfitLoss'
-import BalanceSheet from './pages/BalanceSheet'
-import CashExpenses from './pages/CashExpenses'
-import Journal from './pages/Journal'
-import PurchaseOrders from './pages/PurchaseOrders'
-import PurchaseOrderDetail from './pages/PurchaseOrderDetail'
-import Capacity from './pages/Capacity'
-import Settings from './pages/Settings'
-import CashCards from './pages/CashCards'
-import Tracking from './pages/Tracking'
+// pages load on demand, so the first visit only downloads the shell and the page opened
+const page = (load: () => Promise<{ default: ComponentType }>) => lazy(load)
+const Settings = page(() => import('./pages/Settings'))
+const ROUTES: [string, LazyExoticComponent<ComponentType>][] = [
+  ['', page(() => import('./pages/Dashboard'))],
+  ['leads', page(() => import('./pages/Leads'))],
+  ['kontak', page(() => import('./pages/Contacts'))],
+  ['quotation', page(() => import('./pages/Quotations'))],
+  ['quotation/:id', page(() => import('./pages/QuotationEdit'))],
+  ['sales-order', page(() => import('./pages/SalesOrders'))],
+  ['sales-order/:id', page(() => import('./pages/SalesOrderDetail'))],
+  ['invoice', page(() => import('./pages/Invoices'))],
+  ['invoice/:id', page(() => import('./pages/InvoiceDetail'))],
+  ['produk', page(() => import('./pages/Products'))],
+  ['purchase-order', page(() => import('./pages/PurchaseOrders'))],
+  ['purchase-order/:id', page(() => import('./pages/PurchaseOrderDetail'))],
+  ['work-order', page(() => import('./pages/WorkOrders'))],
+  ['work-order/:id', page(() => import('./pages/WorkOrderDetail'))],
+  ['kapasitas', page(() => import('./pages/Capacity'))],
+  ['keuangan/laba-rugi', page(() => import('./pages/ProfitLoss'))],
+  ['keuangan/neraca', page(() => import('./pages/BalanceSheet'))],
+  ['keuangan/kas', page(() => import('./pages/CashExpenses'))],
+  ['keuangan/mutasi', page(() => import('./pages/CashCards'))],
+  ['tracking', page(() => import('./pages/Tracking'))],
+  ['keuangan/jurnal', page(() => import('./pages/Journal'))],
+  ['pengaturan', Settings],
+  ['pengaturan/:tab', Settings],
+]
+const loadingView = <div className="flex h-full items-center justify-center text-sm text-slate-400">Memuat…</div>
 
 function Protected() {
   const { session, user, loading, signOut } = useAuth()
   const [stagesReady, setStagesReady] = useState(false)
   useEffect(() => { if (user) loadStages().finally(() => setStagesReady(true)) }, [user])
-  if (loading || (user && !stagesReady)) return <div className="flex h-full items-center justify-center text-sm text-slate-400">Memuat…</div>
+  if (loading || (user && !stagesReady)) return loadingView
   if (!session) return <Navigate to="/login" replace />
   if (!user)
     return (
@@ -56,29 +63,10 @@ export default function App() {
         <Routes>
           <Route path="/login" element={<LoginRoute />} />
           <Route element={<Protected />}>
-            <Route index element={<Dashboard />} />
-            <Route path="leads" element={<Leads />} />
-            <Route path="kontak" element={<Contacts />} />
-            <Route path="quotation" element={<Quotations />} />
-            <Route path="quotation/:id" element={<QuotationEdit />} />
-            <Route path="sales-order" element={<SalesOrders />} />
-            <Route path="sales-order/:id" element={<SalesOrderDetail />} />
-            <Route path="invoice" element={<Invoices />} />
-            <Route path="invoice/:id" element={<InvoiceDetail />} />
-            <Route path="produk" element={<Products />} />
-            <Route path="purchase-order" element={<PurchaseOrders />} />
-            <Route path="purchase-order/:id" element={<PurchaseOrderDetail />} />
-            <Route path="work-order" element={<WorkOrders />} />
-            <Route path="work-order/:id" element={<WorkOrderDetail />} />
-            <Route path="kapasitas" element={<Capacity />} />
-            <Route path="keuangan/laba-rugi" element={<ProfitLoss />} />
-            <Route path="keuangan/neraca" element={<BalanceSheet />} />
-            <Route path="keuangan/kas" element={<CashExpenses />} />
-            <Route path="keuangan/mutasi" element={<CashCards />} />
-            <Route path="tracking" element={<Tracking />} />
-            <Route path="keuangan/jurnal" element={<Journal />} />
-            <Route path="pengaturan" element={<Settings />} />
-            <Route path="pengaturan/:tab" element={<Settings />} />
+            {ROUTES.map(([path, Page]) => {
+              const el = <Suspense fallback={loadingView}><Page /></Suspense>
+              return path ? <Route key={path} path={path} element={el} /> : <Route key="index" index element={el} />
+            })}
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

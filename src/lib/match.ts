@@ -14,7 +14,7 @@ export interface Suggestion {
   picks: { doc: OpenDoc; amount: number }[]
 }
 
-export function detectContact(text: string, parties: Party[], dir: 'in' | 'out'): string | null {
+function detectContact(text: string, parties: Party[], dir: 'in' | 'out'): string | null {
   const t = squash(text)
   if (!t) return null
   let best: { id: string; len: number } | null = null

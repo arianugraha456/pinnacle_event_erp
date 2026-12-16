@@ -50,7 +50,7 @@ export const stageLabel = (s: string) => STAGES.find((x) => x.key === s)?.label 
 export const leadStage = (s: string) => STAGES.find((x) => x.key === s)
 export const leadStageCls = (s: string) => STAGE_COLORS[leadStage(s)?.color ?? 'abu']?.cls ?? STAGE_COLORS.abu.cls
 export const woStage = (s: string) => WO_STAGES.find((x) => x.key === s)
-export const woStageCls = (s: string) => STAGE_COLORS[woStage(s)?.color ?? 'abu']?.cls ?? STAGE_COLORS.abu.cls
+const woStageCls = (s: string) => STAGE_COLORS[woStage(s)?.color ?? 'abu']?.cls ?? STAGE_COLORS.abu.cls
 /** WO stage -> class, kept as a record-like lookup for existing callers */
 export const STAGE_CLS: Record<string, string> = new Proxy({}, { get: (_t, k) => woStageCls(String(k)) })
 

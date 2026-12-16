@@ -180,4 +180,3 @@ export function PrintSignatures({ blocks }: { blocks: { label: string; name?: st
   )
 }
 
-export const companyLines = lines

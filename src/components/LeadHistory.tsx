@@ -9,7 +9,7 @@ export interface Activity {
   id: string; lead_id: string; kind: string; note: string; next_action: string | null; next_action_date: string | null
   is_system: boolean; created_by: string | null; created_at: string; app_users?: { full_name: string } | null
 }
-export const ACTIVITY_KINDS: Record<string, { label: string; icon: typeof Phone }> = {
+const ACTIVITY_KINDS: Record<string, { label: string; icon: typeof Phone }> = {
   catatan: { label: 'Catatan', icon: StickyNote },
   telepon: { label: 'Telepon', icon: Phone },
   whatsapp: { label: 'WhatsApp', icon: MessageCircle },

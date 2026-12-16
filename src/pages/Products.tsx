@@ -12,7 +12,7 @@ import type { Product } from '../lib/types'
 const UOM = ['pcs', 'meter', 'roll', 'kg', 'gram', 'lusin', 'set', 'unit']
 
 // stock is tracked for every product except lanyard (made to order) and services
-export const tracked = (p: Pick<Product, 'product_type'>) => p.product_type !== 'manufactured' && p.product_type !== 'service'
+const tracked = (p: Pick<Product, 'product_type'>) => p.product_type !== 'manufactured' && p.product_type !== 'service'
 export type StockHealth = 'reorder' | 'over' | 'idle' | 'ok'
 export function stockHealth(p: Product, usage90: number): StockHealth {
   const stock = Number(p.current_stock)
@@ -22,7 +22,7 @@ export function stockHealth(p: Product, usage90: number): StockHealth {
   if (usage90 > 0 && stock > usage90) return 'over' // more than ~3 months of usage
   return 'ok'
 }
-export const HEALTH: Record<StockHealth, { label: string; cls: string } | null> = {
+const HEALTH: Record<StockHealth, { label: string; cls: string } | null> = {
   reorder: { label: 'Perlu reorder', cls: 'bg-night text-lime' },
   over: { label: 'Overstock', cls: 'bg-brand-20 text-brand' },
   idle: { label: 'Tidak bergerak 90 hari', cls: 'bg-slate-100 text-slate-600' },

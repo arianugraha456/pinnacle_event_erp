@@ -1,11 +1,6 @@
 import { supabase } from './supabase'
 import type { Allocation, CashCard } from './types'
 
-export const DIRECTION = {
-  in: { label: 'Dana Masuk', short: 'Masuk', cls: 'bg-lime text-ink' },
-  out: { label: 'Dana Keluar', short: 'Keluar', cls: 'bg-night text-white' },
-} as const
-
 export function cardStatus(c: Pick<CashCard, 'amount' | 'remaining'>) {
   const rem = Number(c.remaining)
   if (rem <= 0) return { key: 'done', label: 'Cocok', cls: 'bg-lime-20 text-ink' }

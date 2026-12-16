@@ -26,7 +26,7 @@ export async function readGrid(file: File): Promise<Grid> {
   return (await readSheet(file)) as Grid
 }
 
-export function parseCsv(text: string): Grid {
+function parseCsv(text: string): Grid {
   const clean = text.replace(/^﻿/, '')
   const first = clean.split(/\r?\n/).slice(0, 20).join('\n')
   const count = (c: string) => (first.match(new RegExp(c === '\t' ? '\t' : `\\${c}`, 'g')) ?? []).length
@@ -94,7 +94,7 @@ export function guessMapping(grid: Grid): Mapping | null {
 }
 
 /** "1.234.567,89", "1,234,567.89", "Rp 1.500.000", "(2.000)", "-2000", "1,000,000.00 CR" → number (sign kept). */
-export function parseAmount(c: Cell): number | null {
+function parseAmount(c: Cell): number | null {
   if (typeof c === 'number') return c
   let s = txt(c).toUpperCase().replace(/RP\.?|IDR|\s/g, '').replace(/(CR|DB|D|K)$/, '')
   if (!s || s === '-') return null
@@ -116,7 +116,7 @@ export function parseAmount(c: Cell): number | null {
 }
 
 /** "CR"/"K"/"KREDIT" → in, "DB"/"D"/"DEBET" → out, found either in its own column or as an amount suffix. */
-export function flagDirection(c: Cell): 'in' | 'out' | null {
+function flagDirection(c: Cell): 'in' | 'out' | null {
   const s = txt(c).toUpperCase()
   if (/(^|\s|\d)(CR|K|KREDIT|CREDIT|C)$/.test(s) || /^(CR|K|KREDIT|CREDIT|C)$/.test(s)) return 'in'
   if (/(^|\s|\d)(DB|D|DEBET|DEBIT)$/.test(s) || /^(DB|D|DEBET|DEBIT)$/.test(s)) return 'out'
@@ -128,7 +128,7 @@ const pad = (n: number) => String(n).padStart(2, '0')
 const ok = (y: number, m: number, d: number) => (m >= 1 && m <= 12 && d >= 1 && d <= 31 ? `${y}-${pad(m)}-${pad(d)}` : null)
 
 /** Date cell → yyyy-mm-dd. Day-first, as Indonesian banks print it. A missing year takes `year`. */
-export function parseDate(c: Cell, year: number): string | null {
+function parseDate(c: Cell, year: number): string | null {
   if (c instanceof Date) return ok(c.getUTCFullYear(), c.getUTCMonth() + 1, c.getUTCDate())
   if (typeof c === 'number') {
     if (c > 20000 && c < 80000) { const d = new Date(Math.round((c - 25569) * 86400000)); return ok(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate()) }
