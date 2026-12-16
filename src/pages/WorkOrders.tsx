@@ -9,17 +9,12 @@ import { saveWoTeam } from '../lib/team'
 import { PeriodFilter, Pick } from '../components/filters'
 import { ALL_TIME, inPeriod } from '../lib/period'
 import { downloadExcel } from '../lib/excel'
-import { errMsg, tanggal, WO_STAGES, woStageLabel } from '../lib/format'
+import { errMsg, STAGE_CLS, tanggal, WO_STAGES, woStageLabel } from '../lib/format'
 import type { SalesOrder, WorkOrder } from '../lib/types'
 import type { Staff } from '../lib/capacity'
 
 const SELECT = '*, sales_orders(so_number, event_date, total, contacts(name, organization_name)), work_order_staff(staff_id, production_staff(name))'
-export const STAGE_CLS: Record<string, string> = {
-  persiapan: 'bg-slate-100 text-ink',
-  produksi: 'bg-brand-20 text-brand',
-  finishing: 'bg-brand text-white',
-  selesai: 'bg-lime text-ink',
-}
+export { STAGE_CLS }
 
 const today = () => new Date().toISOString().slice(0, 10)
 const teamNames = (w: WorkOrder) => (w.work_order_staff ?? []).map((x) => x.production_staff?.name).filter(Boolean).join(', ')
@@ -102,6 +97,7 @@ export default function WorkOrders() {
   const [view, setView] = useState<'kanban' | 'table'>('kanban')
   const [q, setQ] = useState('')
   const [period, setPeriod] = useState(ALL_TIME)
+  const [basis, setBasis] = useState('target')
   const [member, setMember] = useState('')
   const [late, setLate] = useState('')
   const [stage, setStage] = useState('')
@@ -117,7 +113,7 @@ export default function WorkOrders() {
   const customer = (w: WorkOrder) => w.sales_orders?.contacts?.organization_name || w.sales_orders?.contacts?.name
   const members = [...new Map(rows.flatMap((w) => (w.work_order_staff ?? []).map((x) => [x.staff_id, x.production_staff?.name ?? '?'] as const))).entries()]
     .sort((a, b) => a[1].localeCompare(b[1]))
-  const shown = rows.filter((w) => inPeriod(w.target_date, period)
+  const shown = rows.filter((w) => inPeriod(basis === 'start' ? w.started_at : basis === 'finish' ? w.finished_at : basis === 'created' ? w.created_at : w.target_date, period)
     && (!member || (member === 'none' ? !(w.work_order_staff ?? []).length : (w.work_order_staff ?? []).some((x) => x.staff_id === member)))
     && (!late || (late === 'ya' ? isLate(w) : !isLate(w)))
     && (!stage || w.stage === stage)
@@ -131,7 +127,7 @@ export default function WorkOrders() {
         actions={<>
           <div className="flex rounded-full border border-slate-200 bg-white p-1 text-sm">
             {(['kanban', 'table'] as const).map((v) => (
-              <button key={v} onClick={() => setView(v)} className={`rounded-full px-3 py-1 ${view === v ? 'bg-ink text-white' : 'text-slate-500'}`}>
+              <button key={v} onClick={() => setView(v)} className={`rounded-full px-3 py-1 ${view === v ? 'bg-night text-white' : 'text-slate-500'}`}>
                 {v === 'kanban' ? 'Papan' : 'Tabel'}
               </button>
             ))}
@@ -154,7 +150,8 @@ export default function WorkOrders() {
           { header: 'Catatan', value: (w) => w.notes, width: 30 },
         ], shown, 'Daftar Work Order')}
         onReset={period.preset || member || late || stage ? () => { setPeriod(ALL_TIME); setMember(''); setLate(''); setStage('') } : undefined}>
-        <PeriodFilter value={period} onChange={setPeriod} label="Target" />
+        <PeriodFilter value={period} onChange={setPeriod} basis={basis} onBasis={setBasis}
+          bases={[['target', 'Tgl target'], ['start', 'Tgl mulai'], ['finish', 'Tgl selesai'], ['created', 'Tgl dibuat']]} />
         <Pick label="Tim" all="Semua anggota tim" value={member} onChange={setMember} options={[...members, ['none', 'Belum ada tim']]} />
         <Pick label="Tahap" all="Semua tahap" value={stage} onChange={setStage} options={WO_STAGES.map((s) => [s.key, s.label] as const)} />
         <Pick label="Ketepatan" all="Tepat & terlambat" value={late} onChange={setLate} options={[['ya', 'Terlambat'], ['tidak', 'Tidak terlambat']]} />
@@ -169,7 +166,7 @@ export default function WorkOrders() {
                 <div className="mb-3 flex items-start justify-between px-1">
                   <div>
                     <div className="flex items-center gap-2 text-sm font-semibold">
-                      <span className="flex h-5 w-5 items-center justify-center rounded-full bg-ink text-[10px] text-white">{idx + 1}</span>{s.label}
+                      <span className="flex h-5 w-5 items-center justify-center rounded-full bg-night text-[10px] text-white">{idx + 1}</span>{s.label}
                     </div>
                     <div className="mt-0.5 text-xs text-slate-500">{s.hint}</div>
                   </div>
@@ -180,7 +177,7 @@ export default function WorkOrders() {
                     <Link key={w.id} to={`/work-order/${w.id}`} className="block rounded-xl border border-slate-100 bg-white p-3 text-sm shadow-sm hover:border-brand">
                       <div className="flex items-center justify-between">
                         <span className="font-semibold">{w.wo_number}</span>
-                        {isLate(w) && <Badge cls="bg-ink text-lime">Terlambat</Badge>}
+                        {isLate(w) && <Badge cls="bg-night text-lime">Terlambat</Badge>}
                       </div>
                       <div className="mt-1 text-slate-600">{customer(w)}</div>
                       <div className="mt-2 flex items-center justify-between text-xs text-slate-500">
@@ -209,7 +206,7 @@ export default function WorkOrders() {
                   <td className="td">{w.sales_orders?.so_number}</td>
                   <td className="td">{teamNames(w) || '-'}</td>
                   <td className="td">{tanggal(w.started_at)}</td>
-                  <td className="td">{tanggal(w.target_date)} {isLate(w) && <Badge cls="bg-ink text-lime ml-1">Terlambat</Badge>}</td>
+                  <td className="td">{tanggal(w.target_date)} {isLate(w) && <Badge cls="bg-night text-lime ml-1">Terlambat</Badge>}</td>
                   <td className="td">{tanggal(w.finished_at)}</td>
                   <td className="td"><Badge cls={STAGE_CLS[w.stage]}>{woStageLabel(w.stage)}</Badge></td>
                 </tr>

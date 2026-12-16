@@ -71,7 +71,7 @@ export default function BalanceSheet() {
           <button className="btn btn-ghost" onClick={() => window.print()}><Printer size={16} />Cetak / PDF</button>
         </>} />
       <ErrorBox error={error} />
-      <div className={`no-print mb-6 flex items-center gap-2 rounded-xl px-4 py-3 text-sm ${balanced ? 'bg-lime-20 text-ink' : 'bg-ink text-white'}`}>
+      <div className={`no-print mb-6 flex items-center gap-2 rounded-xl px-4 py-3 text-sm ${balanced ? 'bg-lime-20 text-ink' : 'bg-night text-white'}`}>
         <CheckCircle2 size={16} />{balanced ? 'Neraca seimbang: total aset = kewajiban + ekuitas.' : 'Neraca tidak seimbang. Periksa jurnal manual.'}
       </div>
       <div className="card print-area p-8">
@@ -87,7 +87,7 @@ export default function BalanceSheet() {
               {fixed.map((r) => <Line key={r.code} indent label={`${r.code} ${r.name}`} value={r.balance} />)}
               <div className="border-t border-slate-100"><Line strong label="Total aset tetap" value={sum(fixed)} /></div>
             </>}
-            <div className="mt-4 rounded-xl bg-ink px-4 text-white"><Line strong label="TOTAL ASET" value={totalAssets} /></div>
+            <div className="mt-4 rounded-xl bg-night px-4 text-white"><Line strong label="TOTAL ASET" value={totalAssets} /></div>
           </div>
           <div>
             <h2 className="mb-2 text-[15px] font-semibold">Kewajiban & Ekuitas</h2>
@@ -100,7 +100,7 @@ export default function BalanceSheet() {
             <Line indent label="Laba ditahan (tahun lalu)" value={retained} />
             <Line indent label="Laba tahun berjalan" value={currentYear} />
             <div className="border-t border-slate-100"><Line strong label="Total ekuitas" value={totalEquity} /></div>
-            <div className="mt-4 rounded-xl bg-ink px-4 text-white"><Line strong label="TOTAL KEWAJIBAN & EKUITAS" value={totalLiab + totalEquity} /></div>
+            <div className="mt-4 rounded-xl bg-night px-4 text-white"><Line strong label="TOTAL KEWAJIBAN & EKUITAS" value={totalLiab + totalEquity} /></div>
           </div>
         </div>
       </div>

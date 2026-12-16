@@ -23,7 +23,7 @@ export function stockHealth(p: Product, usage90: number): StockHealth {
   return 'ok'
 }
 export const HEALTH: Record<StockHealth, { label: string; cls: string } | null> = {
-  reorder: { label: 'Perlu reorder', cls: 'bg-ink text-lime' },
+  reorder: { label: 'Perlu reorder', cls: 'bg-night text-lime' },
   over: { label: 'Overstock', cls: 'bg-brand-20 text-brand' },
   idle: { label: 'Tidak bergerak 90 hari', cls: 'bg-slate-100 text-slate-600' },
   ok: null,
@@ -126,7 +126,7 @@ export default function Products() {
       <div className="card overflow-hidden">
         <div className="flex gap-2 border-b border-slate-100 p-4">
           {['', 'raw_material', 'manufactured', 'maklun'].map((t) => (
-            <button key={t} onClick={() => setType(t)} className={`rounded-full px-3 py-1 text-sm ${type === t ? 'bg-ink text-white' : 'bg-slate-100 text-slate-600'}`}>
+            <button key={t} onClick={() => setType(t)} className={`rounded-full px-3 py-1 text-sm ${type === t ? 'bg-night text-white' : 'bg-slate-100 text-slate-600'}`}>
               {t ? PRODUCT_TYPE[t] : 'Semua'}
             </button>
           ))}

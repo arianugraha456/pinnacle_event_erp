@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { supabase } from '../lib/supabase'
 import { canSell, useAuth } from '../lib/auth'
 import { Empty, ErrorBox, Field, ListToolbar, matches, Modal, PageHeader } from '../components/ui'
+import { PeriodFilter } from '../components/filters'
+import { ALL_TIME, inPeriod } from '../lib/period'
 import { downloadExcel } from '../lib/excel'
 import { errMsg, tanggal } from '../lib/format'
 import type { Contact } from '../lib/types'
@@ -60,6 +62,7 @@ export default function Contacts() {
   const [rows, setRows] = useState<Contact[]>([])
   const [q, setQ] = useState('')
   const [type, setType] = useState('')
+  const [period, setPeriod] = useState(ALL_TIME)
   const [editing, setEditing] = useState<Partial<Contact> | null>(null)
 
   const load = useCallback(() => {
@@ -67,7 +70,7 @@ export default function Contacts() {
   }, [])
   useEffect(load, [load])
 
-  const filtered = rows.filter((r) => (!type || r.type === type || (r.type === 'both' && type !== 'both'))
+  const filtered = rows.filter((r) => inPeriod(r.created_at, period) && (!type || r.type === type || (r.type === 'both' && type !== 'both'))
     && matches(q, r.name, r.organization_name, r.phone, r.email, r.address, r.notes))
 
   return (
@@ -87,7 +90,9 @@ export default function Contacts() {
           { header: 'Alamat', value: (r) => r.address, width: 40 },
           { header: 'Catatan', value: (r) => r.notes, width: 30 },
           { header: 'Dibuat', value: (r) => r.created_at, type: 'date' },
-        ], filtered, 'Daftar Kontak / Mitra')}>
+        ], filtered, 'Daftar Kontak / Mitra')}
+        onReset={type || period.preset ? () => { setType(''); setPeriod(ALL_TIME) } : undefined}>
+        <PeriodFilter value={period} onChange={setPeriod} label="Tgl ditambahkan" />
         <select className="input w-auto" value={type} onChange={(e) => setType(e.target.value)} aria-label="Filter tipe">
           <option value="">Semua tipe</option>
           <option value="customer">Customer</option>

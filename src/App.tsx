@@ -1,4 +1,6 @@
+import { useEffect, useState } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { loadStages } from './lib/stages'
 import { AuthProvider, useAuth } from './lib/auth'
 import Layout from './components/Layout'
 import Login from './pages/Login'
@@ -25,12 +27,14 @@ import Settings from './pages/Settings'
 
 function Protected() {
   const { session, user, loading, signOut } = useAuth()
-  if (loading) return <div className="flex h-full items-center justify-center text-sm text-slate-400">Memuat…</div>
+  const [stagesReady, setStagesReady] = useState(false)
+  useEffect(() => { if (user) loadStages().finally(() => setStagesReady(true)) }, [user])
+  if (loading || (user && !stagesReady)) return <div className="flex h-full items-center justify-center text-sm text-slate-400">Memuat…</div>
   if (!session) return <Navigate to="/login" replace />
   if (!user)
     return (
       <div className="flex h-full flex-col items-center justify-center gap-3 text-sm">
-        <p>Akun ini belum terdaftar atau tidak aktif di sistem. Hubungi Owner.</p>
+        <p className="max-w-sm text-center">Akun ini belum aktif. Bila Anda baru mendaftar, tunggu persetujuan Owner. Bila akun dinonaktifkan, hubungi Owner.</p>
         <button className="btn btn-ghost" onClick={signOut}>Keluar</button>
       </div>
     )
@@ -70,6 +74,7 @@ export default function App() {
             <Route path="keuangan/kas" element={<CashExpenses />} />
             <Route path="keuangan/jurnal" element={<Journal />} />
             <Route path="pengaturan" element={<Settings />} />
+            <Route path="pengaturan/:tab" element={<Settings />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

@@ -14,7 +14,7 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
 }
 
 export function Badge({ cls, children }: { cls: string; children: ReactNode }) {
-  return <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${cls}`}>{children}</span>
+  return <span className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium ${cls}`}>{children}</span>
 }
 
 export function Modal({ title, open, onClose, children, wide }: {
@@ -28,7 +28,7 @@ export function Modal({ title, open, onClose, children, wide }: {
   }, [open, onClose])
   if (!open) return null
   return (
-    <div className="no-print fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-ink/50 p-4 pt-16" onMouseDown={onClose}>
+    <div className="no-print fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-night/50 p-4 pt-16" onMouseDown={onClose}>
       <div className={`card w-full ${wide ? 'max-w-3xl' : 'max-w-lg'} p-6 shadow-xl`} onMouseDown={(e) => e.stopPropagation()}>
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-lg font-semibold">{title}</h2>
@@ -42,7 +42,7 @@ export function Modal({ title, open, onClose, children, wide }: {
 
 export function ErrorBox({ error }: { error: string | null }) {
   if (!error) return null
-  return <div role="alert" className="mb-4 rounded-xl border-l-4 border-lime bg-ink px-4 py-3 text-sm text-white">{error}</div>
+  return <div role="alert" className="mb-4 rounded-xl border-l-4 border-lime bg-night px-4 py-3 text-sm text-white">{error}</div>
 }
 
 export function Empty({ children }: { children: ReactNode }) {

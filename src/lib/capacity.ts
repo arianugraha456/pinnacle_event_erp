@@ -1,5 +1,6 @@
 import { supabase } from './supabase'
 import { iso } from './finance'
+import { WO_STAGES } from './format'
 
 // Production capacity.
 //
@@ -11,8 +12,12 @@ import { iso } from './finance'
 // working day. A job's effort = sum over its products of remaining pcs / pcs per person-day.
 // A WO can have several people (work_order_staff). They work on it together: the job takes remaining pcs ÷ the crew's
 // combined pcs per day, and each crew member spends that many days on it.
-// Remaining work per stage: a WO in "produksi" is roughly 40% done, in "finishing" 80% done.
-export const REMAINING: Record<string, number> = { persiapan: 1, produksi: 0.6, finishing: 0.2, selesai: 0 }
+// Share of a WO still to do = 1 − progress % of its stage (Pengaturan → Tahapan).
+export const remainingShare = (stage: string) => {
+  const s = WO_STAGES.find((x) => x.key === stage)
+  if (stage === 'selesai') return 0
+  return s?.progress == null ? 1 : Math.max(0, 1 - s.progress / 100)
+}
 
 export interface Staff {
   id: string; name: string; position: string | null; daily_capacity: number; is_active: boolean; notes: string | null
@@ -67,7 +72,7 @@ export function nextWorkday(d: Date, perWeek: number) {
 }
 
 export const statusOf = (u: number) =>
-  u > 1 ? { label: 'Overload', cls: 'bg-ink text-lime', bar: 'bg-ink' }
+  u > 1 ? { label: 'Overload', cls: 'bg-night text-lime', bar: 'bg-night' }
     : u > 0.8 ? { label: 'Hampir penuh', cls: 'bg-brand text-white', bar: 'bg-brand' }
     : { label: 'Aman', cls: 'bg-lime text-ink', bar: 'bg-brand-40' }
 
@@ -199,7 +204,7 @@ export async function loadCapacity(): Promise<CapacityData> {
     if (w && w.stage === 'selesai') continue
     if (!w && !s.dp_reconciled) continue
     const customer = s.contacts?.organization_name || s.contacts?.name || ''
-    const factor = w ? REMAINING[w.stage] : 1
+    const factor = w ? remainingShare(w.stage) : 1
     const byProduct = new Map<string, number>()
     for (const i of made) byProduct.set(i.product_id!, (byProduct.get(i.product_id!) ?? 0) + Number(i.qty))
     const lines = [...byProduct].map(([productId, q]) => ({ productId, qty: q, remaining: q * factor }))

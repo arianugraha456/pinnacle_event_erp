@@ -1,12 +1,22 @@
 import { PERIOD_LABEL, type Period, type PeriodPreset } from '../lib/period'
 
 /** Period dropdown; "Pilih tanggal…" shows from/to inputs. */
-export function PeriodFilter({ value, onChange, label = 'Periode' }: { value: Period; onChange: (p: Period) => void; label?: string }) {
+export function PeriodFilter({ value, onChange, label = 'Periode', bases, basis, onBasis }: {
+  value: Period; onChange: (p: Period) => void; label?: string
+  /** optional choice of which date the period applies to, e.g. [['created', 'Tgl dibuat'], ['due', 'Jatuh tempo']] */
+  bases?: (readonly [string, string])[]; basis?: string; onBasis?: (v: string) => void
+}) {
+  const current = bases?.find(([k]) => k === basis)?.[1] ?? label
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <select className="input w-auto" aria-label={label} title={label} value={value.preset}
+      {bases && onBasis && (
+        <select className="input w-auto" aria-label="Berdasarkan tanggal" title="Berdasarkan tanggal" value={basis} onChange={(e) => onBasis(e.target.value)}>
+          {bases.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+        </select>
+      )}
+      <select className="input w-auto" aria-label={current} title={current} value={value.preset}
         onChange={(e) => onChange({ ...value, preset: e.target.value as PeriodPreset })}>
-        {(Object.keys(PERIOD_LABEL) as PeriodPreset[]).map((k) => <option key={k} value={k}>{k === '' ? `${label}: semua` : PERIOD_LABEL[k]}</option>)}
+        {(Object.keys(PERIOD_LABEL) as PeriodPreset[]).map((k) => <option key={k} value={k}>{k === '' ? (bases ? 'Semua periode' : `${label}: semua`) : PERIOD_LABEL[k]}</option>)}
       </select>
       {value.preset === 'custom' && (
         <>

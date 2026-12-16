@@ -7,10 +7,13 @@ import { PeriodFilter, Pick } from '../components/filters'
 import { ALL_TIME, inPeriod } from '../lib/period'
 import { downloadExcel } from '../lib/excel'
 import { ContactForm } from './Contacts'
-import { CUSTOMER_CATEGORIES, errMsg, PRIORITIES, QUOTATION_STATUS, rupiah, SOURCES, STAGES, stageLabel, tanggal } from '../lib/format'
+import { CUSTOMER_CATEGORIES, errMsg, isOpenLead, leadStageCls, PRIORITIES, QUOTATION_STATUS, rupiah, SOURCES, STAGES, stageLabel, tanggal } from '../lib/format'
+import { AGE_BUCKETS, durasi, leadHealth, SLA_LABEL } from '../lib/leadSla'
+import { LeadHistory } from '../components/LeadHistory'
+import { AlarmClock, CalendarClock, History } from 'lucide-react'
 import type { AppUser, Contact, Lead, LeadStage, Quotation } from '../lib/types'
 
-const PRIORITY_CLS = { low: 'bg-slate-100 text-slate-600', medium: 'bg-brand-20 text-brand', high: 'bg-ink text-lime' }
+const PRIORITY_CLS = { low: 'bg-slate-100 text-slate-600', medium: 'bg-brand-20 text-brand', high: 'bg-night text-lime' }
 const SELECT = '*, contacts(name, organization_name, phone), app_users(full_name)'
 
 function LeadForm({ lead, contacts, users, onSaved, onClose, reloadContacts }: {
@@ -70,7 +73,9 @@ function LeadForm({ lead, contacts, users, onSaved, onClose, reloadContacts }: {
       .insert({ lead_id: id, contact_id: f.contact_id, quotation_number: '', status: 'draft' })
       .select()
       .single()
-    if (!error && ['new', 'follow_up'].includes(f.stage)) {
+    const nego = STAGES.find((x) => x.key === 'negotiation')
+    const cur = STAGES.find((x) => x.key === f.stage)
+    if (!error && nego && cur && isOpenLead(f.stage) && cur.sort_order < nego.sort_order) {
       await supabase.from('leads').update({ stage: 'negotiation', updated_at: new Date().toISOString() }).eq('id', id)
     }
     setBusy(false)
@@ -134,7 +139,7 @@ function LeadForm({ lead, contacts, users, onSaved, onClose, reloadContacts }: {
       {f.stage === 'lost' && (
         <Field label="Alasan lost *"><input className="input" value={f.lost_reason} onChange={(e) => set('lost_reason', e.target.value)} /></Field>
       )}
-      <Field label="Catatan follow up" className="col-span-2"><textarea className="input" rows={3} value={f.notes} onChange={(e) => set('notes', e.target.value)} /></Field>
+      <Field label="Catatan umum" className="col-span-2"><textarea className="input" rows={3} value={f.notes} onChange={(e) => set('notes', e.target.value)} /></Field>
 
       {lead.id && (
         <div className="col-span-2 rounded-lg bg-slate-50 p-4">
@@ -162,6 +167,25 @@ function LeadForm({ lead, contacts, users, onSaved, onClose, reloadContacts }: {
   )
 }
 
+function LeadAging({ l, h, idleDays }: { l: Lead; h: ReturnType<typeof leadHealth>; idleDays: number }) {
+  return (
+    <div className="mt-2 space-y-1 border-t border-slate-100 pt-2 text-[11px] text-slate-500">
+      <div className="flex items-center justify-between gap-2">
+        <span title="Umur lead sejak masuk">Umur {durasi(h.age)}</span>
+        {h.sla != null && <Badge cls={SLA_LABEL[h.status].cls}>{h.status === 'over' ? `Lewat SLA ${durasi(-h.slaLeft!)}` : h.status === 'near' ? 'Mendekati SLA' : 'Dalam SLA'}</Badge>}
+      </div>
+      <div className={`flex items-center gap-1 ${h.idleOver ? 'font-semibold text-brand' : ''}`} title={`Lebih dari ${idleDays} hari tanpa update ditandai`}>
+        <AlarmClock size={11} />Update terakhir {durasi(h.idle)} lalu
+      </div>
+      {l.next_follow_up && (
+        <div className={`flex items-center gap-1 ${h.followUpLate ? 'font-semibold text-brand' : h.followUpDue ? 'text-ink' : ''}`}>
+          <CalendarClock size={11} />Tindak lanjut {tanggal(l.next_follow_up)}
+        </div>
+      )}
+    </div>
+  )
+}
+
 export default function Leads() {
   const { user } = useAuth()
   const [leads, setLeads] = useState<Lead[]>([])
@@ -175,6 +199,12 @@ export default function Leads() {
   const [error, setError] = useState<string | null>(null)
   const [lostFor, setLostFor] = useState<Lead | null>(null)
   const [lostReason, setLostReason] = useState('')
+  const [idleDays, setIdleDays] = useState(3)
+  const [basis, setBasis] = useState('created')
+  const [sla, setSla] = useState(() => new URLSearchParams(window.location.search).get('f') ?? '')
+  const [age, setAge] = useState('')
+  const [stageF, setStageF] = useState('')
+  const [tab, setTab] = useState<'detail' | 'riwayat'>('detail')
 
   const load = useCallback(() => {
     supabase.from('leads').select(SELECT).order('updated_at', { ascending: false }).then(({ data }) => setLeads((data as Lead[]) ?? []))
@@ -188,6 +218,7 @@ export default function Leads() {
     load()
     loadContacts()
     supabase.from('app_users').select('*').eq('is_active', true).then(({ data }) => setUsers((data as AppUser[]) ?? []))
+    supabase.from('app_settings').select('value').eq('key', 'lead_idle_days').maybeSingle().then(({ data }) => data && setIdleDays(Number(data.value)))
   }, [load, loadContacts])
 
   const moveTo = async (lead: Lead, stage: LeadStage, reason?: string) => {
@@ -208,13 +239,35 @@ export default function Leads() {
   }
 
   const salesNames = [...new Map(leads.filter((l) => l.sales_id).map((l) => [l.sales_id!, l.app_users?.full_name ?? '?'])).entries()]
-  const anyFilter = !!(period.preset || fs.source || fs.priority || fs.category || fs.sales)
-  const filtered = leads.filter((l) => inPeriod(l.created_at, period)
+  const anyFilter = !!(period.preset || fs.source || fs.priority || fs.category || fs.sales || sla || age || stageF)
+  const health = new Map(leads.map((l) => [l.id, leadHealth(l, idleDays)]))
+  const H = (l: Lead) => health.get(l.id)!
+  const dateOf = (l: Lead) => (basis === 'event' ? l.event_date : basis === 'update' ? l.last_activity_at : basis === 'followup' ? l.next_follow_up : l.created_at)
+  const slaOk = (l: Lead) => {
+    const h = H(l)
+    if (!sla) return true
+    if (sla === 'action') return h.needsAction
+    if (sla === 'idle') return h.idleOver
+    if (sla === 'followup') return h.followUpDue
+    if (sla === 'nofollowup') return h.open && !l.next_follow_up
+    return h.status === sla
+  }
+  const filtered = leads.filter((l) => inPeriod(dateOf(l), period) && slaOk(l)
+    && (!age || (H(l).open && H(l).bucket === age)) && (!stageF || l.stage === stageF)
     && (!fs.source || l.source === fs.source) && (!fs.priority || l.priority === fs.priority)
     && (!fs.category || l.customer_category === fs.category) && (!fs.sales || l.sales_id === fs.sales)
     && matches(q, l.contacts?.name, l.contacts?.organization_name, l.contacts?.phone, l.product_interest,
     l.customer_category, SOURCES.find((s) => s.key === l.source)?.label, l.app_users?.full_name, stageLabel(l.stage), l.notes))
   const canEdit = canSell(user)
+  const openLeads = leads.filter((l) => H(l).open)
+  const stat = {
+    open: openLeads.length,
+    over: openLeads.filter((l) => H(l).status === 'over').length,
+    idle: openLeads.filter((l) => H(l).idleOver).length,
+    follow: openLeads.filter((l) => H(l).followUpDue).length,
+    avgAge: openLeads.length ? openLeads.reduce((a, l) => a + H(l).age, 0) / openLeads.length : 0,
+  }
+  const quick = (v: string) => () => { setSla(sla === v ? '' : v); setStageF(''); setAge('') }
 
   return (
     <div>
@@ -224,7 +277,7 @@ export default function Leads() {
         actions={<>
           <div className="flex rounded-lg border border-slate-200 bg-white p-1 text-sm">
             {(['kanban', 'table'] as const).map((v) => (
-              <button key={v} onClick={() => setView(v)} className={`rounded-md px-3 py-1 ${view === v ? 'bg-ink text-white' : 'text-slate-500'}`}>
+              <button key={v} onClick={() => setView(v)} className={`rounded-md px-3 py-1 ${view === v ? 'bg-night text-white' : 'text-slate-500'}`}>
                 {v === 'kanban' ? 'Kanban' : 'Tabel'}
               </button>
             ))}
@@ -233,6 +286,22 @@ export default function Leads() {
         </>}
       />
       <ErrorBox error={error} />
+      <div className="mb-5 grid gap-3 md:grid-cols-5">
+        {([
+          ['Lead terbuka', stat.open, `rata-rata umur ${durasi(stat.avgAge)}`, ''],
+          ['Lewat SLA', stat.over, 'terlalu lama di satu tahap', 'over'],
+          ['Tanpa update', stat.idle, `> ${idleDays} hari tidak ada riwayat`, 'idle'],
+          ['Tindak lanjut jatuh tempo', stat.follow, 'hari ini atau terlewat', 'followup'],
+          ['Perlu tindakan', openLeads.filter((l) => H(l).needsAction).length, 'gabungan semua di atas', 'action'],
+        ] as const).map(([label, n, sub, key]) => (
+          <button key={label} onClick={key ? quick(key) : () => setSla('')}
+            className={`card p-4 text-left transition hover:border-brand ${sla === key && key ? 'ring-2 ring-brand' : ''} ${key && n > 0 ? '' : ''}`}>
+            <div className="text-xs font-semibold text-slate-500">{label}</div>
+            <div className={`mt-1 text-2xl font-semibold ${key && key !== 'followup' && n > 0 ? 'text-brand' : ''}`}>{n}</div>
+            <div className="text-xs text-slate-500">{sub}</div>
+          </button>
+        ))}
+      </div>
       <ListToolbar q={q} onQ={setQ} placeholder="Cari customer, produk, kategori, sumber, sales…" shown={filtered.length} total={leads.length}
         onExport={() => downloadExcel('lead', 'Lead', [
           { header: 'Customer', value: (l) => l.contacts?.organization_name || l.contacts?.name, width: 32 },
@@ -248,9 +317,22 @@ export default function Leads() {
           { header: 'Tahap', value: (l) => stageLabel(l.stage), width: 12 },
           { header: 'Alasan lost', value: (l) => l.lost_reason, width: 28 },
           { header: 'Dibuat', value: (l) => l.created_at, type: 'date' },
+          { header: 'Umur lead (hari)', value: (l) => Math.floor(H(l).age), type: 'number' },
+          { header: 'Hari di tahap', value: (l) => Math.floor(H(l).inStage), type: 'number' },
+          { header: 'SLA tahap (hari)', value: (l) => H(l).sla, type: 'number' },
+          { header: 'Status SLA', value: (l) => SLA_LABEL[H(l).status].label },
+          { header: 'Update terakhir', value: (l) => l.last_activity_at, type: 'date' },
+          { header: 'Hari tanpa update', value: (l) => Math.floor(H(l).idle), type: 'number' },
+          { header: 'Tindak lanjut berikutnya', value: (l) => l.next_follow_up, type: 'date' },
         ], filtered, 'Daftar Lead')}
-        onReset={anyFilter ? () => { setPeriod(ALL_TIME); setFs({ source: '', priority: '', category: '', sales: '' }) } : undefined}>
-        <PeriodFilter value={period} onChange={setPeriod} label="Tgl masuk" />
+        onReset={anyFilter ? () => { setPeriod(ALL_TIME); setFs({ source: '', priority: '', category: '', sales: '' }); setSla(''); setAge(''); setStageF('') } : undefined}>
+        <PeriodFilter value={period} onChange={setPeriod} basis={basis} onBasis={setBasis}
+          bases={[['created', 'Tgl masuk'], ['event', 'Tgl event'], ['update', 'Update terakhir'], ['followup', 'Tgl tindak lanjut']]} />
+        <Pick label="SLA" all="Semua status SLA" value={sla} onChange={setSla} options={[
+          ['action', 'Perlu tindakan'], ['over', 'Lewat SLA'], ['near', 'Mendekati SLA'], ['ok', 'Dalam SLA'],
+          ['idle', `Tanpa update > ${idleDays} hari`], ['followup', 'Tindak lanjut jatuh tempo'], ['nofollowup', 'Belum ada rencana tindak lanjut']]} />
+        <Pick label="Umur lead" all="Semua umur" value={age} onChange={setAge} options={AGE_BUCKETS.map(([k, l]) => [k, `Umur ${l}`] as const)} />
+        <Pick label="Tahap" all="Semua tahap" value={stageF} onChange={setStageF} options={STAGES.map((x) => [x.key, x.label] as const)} />
         <Pick label="Sumber" all="Semua sumber" value={fs.source} onChange={(v) => setFs({ ...fs, source: v })} options={SOURCES.map((x) => [x.key, x.label] as const)} />
         <Pick label="Prioritas" all="Semua prioritas" value={fs.priority} onChange={(v) => setFs({ ...fs, priority: v })} options={PRIORITIES.map((x) => [x.key, x.label] as const)} />
         <Pick label="Kategori" all="Semua kategori" value={fs.category} onChange={(v) => setFs({ ...fs, category: v })} options={CUSTOMER_CATEGORIES.map((c) => [c, c] as const)} />
@@ -258,7 +340,7 @@ export default function Leads() {
       </ListToolbar>
 
       {view === 'kanban' ? (
-        <div className="grid grid-cols-5 gap-4">
+        <div className="grid gap-4 overflow-x-auto pb-2" style={{ gridTemplateColumns: `repeat(${STAGES.length}, minmax(220px, 1fr))` }}>
           {STAGES.map((s) => {
             const col = filtered.filter((l) => l.stage === s.key)
             const sum = col.reduce((a, l) => a + Number(l.estimated_value ?? 0), 0)
@@ -267,9 +349,9 @@ export default function Leads() {
                 <div className="mb-3 px-1">
                   <div className="flex items-center justify-between">
                     <span className="text-sm font-semibold">{s.label}</span>
-                    <span className={`rounded-full px-2 text-xs font-medium ${s.key === 'won' ? 'bg-lime text-ink' : 'bg-white text-slate-500'}`}>{col.length}</span>
+                    <span className={`rounded-full px-2 text-xs font-medium ${leadStageCls(s.key)}`}>{col.length}</span>
                   </div>
-                  <div className="text-xs text-slate-500">{rupiah(sum)}</div>
+                  <div className="text-xs text-slate-500">{rupiah(sum)}{s.sla_days != null ? ` · SLA ${s.sla_days} hari` : ''}</div>
                 </div>
                 <div className="space-y-2">
                   {col.map((l) => (
@@ -277,8 +359,8 @@ export default function Leads() {
                       key={l.id}
                       draggable={canEdit}
                       onDragStart={(e) => e.dataTransfer.setData('text/plain', l.id)}
-                      onClick={() => setEditing(l)}
-                      className="cursor-pointer rounded-lg border border-slate-200 bg-white p-3 text-sm shadow-sm hover:border-brand"
+                      onClick={() => { setTab('detail'); setEditing(l) }}
+                      className={`cursor-pointer rounded-lg border bg-white p-3 text-sm shadow-sm hover:border-brand ${H(l).needsAction ? 'border-ink' : 'border-slate-200'}`}
                     >
                       <div className="font-medium">{l.contacts?.organization_name || l.contacts?.name || '-'}</div>
                       {l.contacts?.organization_name && <div className="text-xs text-slate-500">{l.contacts.name}</div>}
@@ -289,6 +371,7 @@ export default function Leads() {
                       </div>
                       {l.event_date && <div className="mt-1 text-xs text-slate-400">Event {tanggal(l.event_date)}</div>}
                       {l.stage === 'lost' && l.lost_reason && <div className="mt-1 text-xs text-slate-500">Alasan: {l.lost_reason}</div>}
+                      {H(l).open && <LeadAging l={l} h={H(l)} idleDays={idleDays} />}
                     </div>
                   ))}
                 </div>
@@ -301,11 +384,12 @@ export default function Leads() {
           <table className="w-full">
             <thead className="bg-slate-50"><tr>
               <th className="th">Customer</th><th className="th">Kategori</th><th className="th">Produk</th><th className="th">Sumber</th><th className="th">Estimasi</th>
-              <th className="th">Event</th><th className="th">Sales</th><th className="th">Tahap</th>
+              <th className="th">Event</th><th className="th">Sales</th><th className="th">Tahap</th><th className="th text-right">Umur</th>
+              <th className="th">SLA</th><th className="th">Update terakhir</th><th className="th">Tindak lanjut</th>
             </tr></thead>
             <tbody className="divide-y divide-slate-100">
               {filtered.map((l) => (
-                <tr key={l.id} className="cursor-pointer hover:bg-slate-50" onClick={() => setEditing(l)}>
+                <tr key={l.id} className="cursor-pointer hover:bg-slate-50" onClick={() => { setTab('detail'); setEditing(l) }}>
                   <td className="td font-medium">{l.contacts?.organization_name || l.contacts?.name}</td>
                   <td className="td">{l.customer_category ?? '-'}</td>
                   <td className="td">{l.product_interest ?? '-'}</td>
@@ -313,7 +397,13 @@ export default function Leads() {
                   <td className="td">{rupiah(l.estimated_value)}</td>
                   <td className="td">{tanggal(l.event_date)}</td>
                   <td className="td">{l.app_users?.full_name ?? '-'}</td>
-                  <td className="td">{stageLabel(l.stage)}</td>
+                  <td className="td"><Badge cls={leadStageCls(l.stage)}>{stageLabel(l.stage)}</Badge></td>
+                  <td className="td whitespace-nowrap text-right">{durasi(H(l).age)}</td>
+                  <td className="td whitespace-nowrap">{H(l).open
+                    ? <><Badge cls={SLA_LABEL[H(l).status].cls}>{SLA_LABEL[H(l).status].label}</Badge><div className="mt-0.5 text-xs text-slate-500">{durasi(H(l).inStage)} di tahap{H(l).sla != null ? ` / ${H(l).sla} hari` : ''}</div></>
+                    : <span className="text-xs text-slate-400">-</span>}</td>
+                  <td className="td whitespace-nowrap"><span className={H(l).idleOver ? 'font-semibold text-brand' : ''}>{durasi(H(l).idle)} lalu</span><div className="text-xs text-slate-500">{tanggal(l.last_activity_at)}</div></td>
+                  <td className="td whitespace-nowrap">{l.next_follow_up ? <span className={H(l).followUpLate ? 'font-semibold text-brand' : ''}>{tanggal(l.next_follow_up)}</span> : <span className="text-xs text-slate-400">{H(l).open ? 'Belum ada' : '-'}</span>}</td>
                 </tr>
               ))}
             </tbody>
@@ -323,7 +413,24 @@ export default function Leads() {
       )}
 
       <Modal title={editing?.id ? 'Detail Lead' : 'Lead Baru'} open={!!editing} onClose={() => setEditing(null)} wide>
-        {editing && (
+        {editing?.id && (
+          <div className="mb-5 flex items-center gap-2 border-b border-slate-100 pb-3">
+            {(['detail', 'riwayat'] as const).map((t) => (
+              <button key={t} onClick={() => setTab(t)} className={`rounded-full px-3 py-1 text-sm ${tab === t ? 'bg-night text-white' : 'bg-slate-100 text-slate-600'}`}>
+                {t === 'detail' ? 'Detail' : <span className="flex items-center gap-1"><History size={14} />Riwayat & tindak lanjut</span>}
+              </button>
+            ))}
+            {(() => { const l = leads.find((x) => x.id === editing.id); if (!l) return null; const h = H(l); return (
+              <span className="ml-auto flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                Umur {durasi(h.age)} · update terakhir {durasi(h.idle)} lalu
+                {h.open && <Badge cls={SLA_LABEL[h.status].cls}>{SLA_LABEL[h.status].label}</Badge>}
+              </span>) })()}
+          </div>
+        )}
+        {editing?.id && tab === 'riwayat' && (
+          <LeadHistory leadId={editing.id} editable={canEdit} nextFollowUp={leads.find((x) => x.id === editing.id)?.next_follow_up ?? null} onChanged={load} />
+        )}
+        {editing && (!editing.id || tab === 'detail') && (
           <LeadForm
             lead={editing} contacts={contacts} users={users} reloadContacts={loadContacts}
             onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load() }}

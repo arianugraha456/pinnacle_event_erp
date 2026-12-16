@@ -13,7 +13,7 @@
 truncate public.journal_lines, public.journal_entries, public.payments, public.so_stock_issues,
   public.purchase_order_items, public.purchase_orders, public.wo_material_usage, public.wo_stage_logs,
   public.work_orders, public.invoices, public.sales_order_items, public.sales_orders, public.quotation_items,
-  public.quotations, public.leads, public.stock_adjustments, public.expenses, public.work_order_staff, public.staff_product_capacity, public.production_staff;
+  public.quotations, public.lead_activities, public.leads, public.audit_log, public.stock_adjustments, public.expenses, public.work_order_staff, public.staff_product_capacity, public.production_staff;
 delete from public.products;
 delete from public.contacts;
 delete from public.bank_accounts where coa_id <> (select id from public.chart_of_accounts where code = '1-1100');
@@ -50,7 +50,7 @@ declare
   c uuid; ci integer; l uuid; q uuid; q2 uuid; so uuid; inv uuid; wo uuid; po uuid; r record;
   m integer; i integer; n integer; k integer;
   d timestamptz; d_so timestamptz; d_dp timestamptz; d_fin timestamptz; d_ship timestamptz; d_x timestamptz; age_days integer;
-  stage public.lead_stage; wstage public.wo_stage;
+  stage text; wstage text;
   price numeric; pname text; pid uuid; sk text; lanyard_qty integer; gelang_qty integer;
   bank uuid; now_ts timestamptz := now(); staff uuid[]; mat record;
 begin
@@ -151,9 +151,9 @@ begin
       if age_days > 25 then
         stage := case when random() < 0.68 then 'won' else 'lost' end;
       elsif age_days > 10 then
-        stage := (array['won','won','won','negotiation','lost','follow_up'])[1 + floor(random() * 6)::int]::public.lead_stage;
+        stage := (array['won','won','won','negotiation','lost','follow_up'])[1 + floor(random() * 6)::int];
       else
-        stage := (array['new','follow_up','negotiation','won','won','follow_up','won'])[1 + floor(random() * 7)::int]::public.lead_stage;
+        stage := (array['new','follow_up','negotiation','won','won','follow_up','won'])[1 + floor(random() * 7)::int];
       end if;
       lanyard_qty := (array[100, 150, 200, 250, 300, 400, 500, 750, 1000])[1 + floor(random() * 9)::int];
       gelang_qty := case when random() < 0.45 then (array[200, 300, 500, 1000])[1 + floor(random() * 4)::int] else 0 end;

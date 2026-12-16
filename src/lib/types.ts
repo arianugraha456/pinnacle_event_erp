@@ -1,11 +1,14 @@
 export type Role = 'owner' | 'sales' | 'production'
-export type LeadStage = 'new' | 'follow_up' | 'negotiation' | 'won' | 'lost'
+export type LeadStage = string
 export type LeadSource = 'instagram' | 'referral' | 'website' | 'whatsapp' | 'other'
 export type Priority = 'low' | 'medium' | 'high'
 export type QuotationStatus = 'draft' | 'sent' | 'accepted' | 'rejected' | 'revised'
 export type InvoiceStatus = 'unpaid' | 'partial' | 'paid'
 
-export interface AppUser { id: string; auth_user_id: string; full_name: string; role: Role; is_active: boolean }
+export interface AppUser {
+  id: string; auth_user_id: string; full_name: string; role: Role; is_active: boolean
+  email?: string | null; phone?: string | null; preferences?: Record<string, unknown>; last_seen_at?: string | null
+}
 export interface Contact {
   id: string; name: string; type: 'customer' | 'supplier' | 'both'; organization_name: string | null
   phone: string | null; email: string | null; address: string | null; notes: string | null; created_at: string
@@ -19,6 +22,7 @@ export interface Lead {
   stage: LeadStage; event_date: string | null; product_interest: string | null; estimated_value: number | null
   lost_reason: string | null; notes: string | null; created_at: string; updated_at: string
   customer_category: string | null
+  last_activity_at: string; stage_changed_at: string; next_follow_up: string | null
   contacts?: Pick<Contact, 'name' | 'organization_name' | 'phone'> | null
   app_users?: Pick<AppUser, 'full_name'> | null
 }
@@ -43,7 +47,7 @@ export interface Invoice {
   sales_orders?: (Pick<SalesOrder, 'so_number' | 'contact_id'> & { contacts?: Pick<Contact, 'name' | 'organization_name'> | null }) | null
 }
 
-export type WoStage = 'persiapan' | 'produksi' | 'finishing' | 'selesai'
+export type WoStage = string
 export interface WorkOrder {
   id: string; sales_order_id: string; wo_number: string; stage: WoStage; drive_link: string | null
   started_at: string | null; finished_at: string | null; created_at: string; updated_at: string

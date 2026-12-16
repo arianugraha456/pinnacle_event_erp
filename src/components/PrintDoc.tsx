@@ -142,7 +142,7 @@ export function PrintSummary({ notes, rows, grand }: {
           </div>
         ))}
         {grand && (
-          <div className="mt-2 flex items-center justify-between rounded-md bg-ink px-3 py-2.5 text-white">
+          <div className="mt-2 flex items-center justify-between rounded-md bg-night px-3 py-2.5 text-white">
             <span className="text-[9pt] uppercase tracking-[0.12em] text-white/70">{grand[0]}</span>
             <span className="text-[13pt] font-semibold tabular-nums">{rp(grand[1])}</span>
           </div>

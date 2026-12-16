@@ -2,6 +2,7 @@ import { NavLink, Outlet } from 'react-router-dom'
 import { isOwner, useAuth } from '../lib/auth'
 import { ROLE_LABEL } from '../lib/format'
 import { Logo } from './Logo'
+import { ExportDialog } from './ExportDialog'
 import { BookOpen, Boxes, Gauge, ClipboardList, Factory, FileText, LayoutDashboard, LogOut, Receipt, ShoppingCart, Scale, Settings, Target, TrendingUp, Users, Wallet } from 'lucide-react'
 
 const NAV = [
@@ -23,7 +24,8 @@ const NAV = [
   { to: '/keuangan/neraca', label: 'Neraca', icon: Scale, owner: true },
   { to: '/keuangan/kas', label: 'Kas, Bank & Biaya', icon: Wallet, owner: true },
   { to: '/keuangan/jurnal', label: 'Jurnal & Akun', icon: BookOpen, owner: true },
-  { to: '/pengaturan', label: 'Pengaturan Dokumen', icon: Settings, owner: true },
+  { section: 'Sistem' },
+  { to: '/pengaturan', label: 'Pengaturan', icon: Settings },
 ] as const
 
 export default function Layout() {
@@ -65,6 +67,7 @@ export default function Layout() {
       <main className="ml-60 flex-1 p-8 print:ml-0 print:p-0">
         <Outlet />
       </main>
+      <ExportDialog />
     </div>
   )
 }

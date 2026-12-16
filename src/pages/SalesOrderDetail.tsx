@@ -131,7 +131,7 @@ export default function SalesOrderDetail() {
         subtitle={`${contact?.organization_name || contact?.name || ''}${quotationNo ? ` · dari ${quotationNo}` : ''}`}
         actions={<>
           <Badge cls={`${SO_STATUS[so.status].cls} self-center`}>{SO_STATUS[so.status].label}</Badge>
-          {so.delivered_at ? <Badge cls="bg-ink text-lime self-center">Terkirim {tanggal(so.delivered_at)}</Badge>
+          {so.delivered_at ? <Badge cls="bg-night text-lime self-center">Terkirim {tanggal(so.delivered_at)}</Badge>
             : so.dp_reconciled ? <Badge cls="bg-lime text-ink self-center">DP Lunas · siap produksi</Badge>
             : <Badge cls="bg-slate-100 text-ink self-center">Menunggu pembayaran DP</Badge>}
           <button className="btn btn-ghost" onClick={() => doPrint('so')}><Printer size={16} />Cetak SO</button>

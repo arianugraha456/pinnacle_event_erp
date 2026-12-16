@@ -88,7 +88,7 @@ export default function Journal() {
       <ErrorBox error={error} />
       <div className="mb-4 flex gap-2">
         {(['jurnal', 'akun'] as const).map((t) => (
-          <button key={t} onClick={() => setTab(t)} className={`rounded-full px-4 py-1.5 text-sm ${tab === t ? 'bg-ink text-white' : 'bg-white text-slate-600 ring-1 ring-slate-200'}`}>
+          <button key={t} onClick={() => setTab(t)} className={`rounded-full px-4 py-1.5 text-sm ${tab === t ? 'bg-night text-white' : 'bg-white text-slate-600 ring-1 ring-slate-200'}`}>
             {t === 'jurnal' ? 'Jurnal umum' : 'Daftar akun (COA)'}
           </button>
         ))}

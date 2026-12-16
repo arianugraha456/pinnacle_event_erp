@@ -165,7 +165,7 @@ export default function Capacity() {
             <h2 className="text-[15px] font-semibold">Beban harian vs kapasitas</h2>
             <div className="flex items-center gap-4 text-xs text-slate-500">
               <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm bg-brand-40" />Beban</span>
-              <span className="flex items-center gap-1"><span className="h-0.5 w-4 bg-ink" />Kapasitas</span>
+              <span className="flex items-center gap-1"><span className="h-0.5 w-4 bg-night" />Kapasitas</span>
             </div>
           </div>
           <div className="relative flex h-56 items-end gap-2 border-b border-slate-200">
@@ -175,7 +175,7 @@ export default function Capacity() {
               const dt = local(d.date)
               return (
                 <div key={d.date} className="group relative flex h-full flex-1 flex-col justify-end">
-                  <div className="pointer-events-none absolute -top-1 left-1/2 z-10 hidden -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-lg bg-ink px-2.5 py-1.5 text-xs text-white group-hover:block">
+                  <div className="pointer-events-none absolute -top-1 left-1/2 z-10 hidden -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-lg bg-night px-2.5 py-1.5 text-xs text-white group-hover:block">
                     {tanggal(d.date)}: {pct(u)} · {angka(Math.round(d.pcs))} pcs
                   </div>
                   <div className="absolute inset-x-0 border-t-2 border-ink" style={{ bottom: `${(d.capacity / maxDay) * 100}%` }} />
@@ -323,7 +323,7 @@ export default function Capacity() {
                   <td className="td">{j.woId ? <Badge cls={STAGE_CLS[j.stage]}>{woStageLabel(j.stage)}</Badge> : <Badge cls="bg-slate-100 text-ink">Belum ada WO</Badge>}</td>
                   <td className="td text-right">{angka(Math.round(j.remaining))}</td>
                   <td className="td text-right">{j.remaining > 0 ? fmtDays(m.jobDays(j)) : '-'}</td>
-                  <td className="td">{tanggal(j.due)} {j.due && j.due < today && <Badge cls="bg-ink text-lime ml-1">Terlambat</Badge>}</td>
+                  <td className="td">{tanggal(j.due)} {j.due && j.due < today && <Badge cls="bg-night text-lime ml-1">Terlambat</Badge>}</td>
                   <td className="td">
                     {j.woId
                       ? <TeamPicker compact staff={data.staff} value={j.staffIds} disabled={!editable} onChange={(ids) => assign(j, ids)} />

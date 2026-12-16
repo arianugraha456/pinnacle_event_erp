@@ -13,6 +13,7 @@ export default function Invoices() {
   const [status, setStatus] = useState('')
   const [q, setQ] = useState('')
   const [period, setPeriod] = useState(ALL_TIME)
+  const [basis, setBasis] = useState('created')
   const [termin, setTermin] = useState('')
   const [due, setDue] = useState('')
   useEffect(() => {
@@ -23,7 +24,7 @@ export default function Invoices() {
   const today = new Date().toISOString().slice(0, 10)
   const in7 = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10)
   const shown = rows.filter((r) => {
-    if (!inPeriod(r.created_at, period)) return false
+    if (!inPeriod(basis === 'due' ? r.due_date : r.created_at, period)) return false
     if (termin && r.invoice_type !== termin) return false
     if (due === 'lewat' && !(r.status !== 'paid' && r.due_date && r.due_date < today)) return false
     if (due === '7hari' && !(r.status !== 'paid' && r.due_date && r.due_date >= today && r.due_date <= in7)) return false
@@ -47,7 +48,7 @@ export default function Invoices() {
           { header: 'Lewat jatuh tempo', value: (r) => (r.status !== 'paid' && r.due_date && r.due_date < today ? 'Ya' : '') },
         ], shown, 'Daftar Invoice')}
         onReset={period.preset || termin || due || status ? () => { setPeriod(ALL_TIME); setTermin(''); setDue(''); setStatus('') } : undefined}>
-        <PeriodFilter value={period} onChange={setPeriod} label="Tanggal" />
+        <PeriodFilter value={period} onChange={setPeriod} basis={basis} onBasis={setBasis} bases={[['created', 'Tgl terbit'], ['due', 'Jatuh tempo']]} />
         <Pick label="Termin" all="Semua termin" value={termin} onChange={setTermin} options={[['dp', 'DP'], ['pelunasan', 'Pelunasan']]} />
         <Pick label="Jatuh tempo" all="Semua jatuh tempo" value={due} onChange={setDue}
           options={[['lewat', 'Lewat jatuh tempo'], ['7hari', 'Jatuh tempo ≤ 7 hari']]} />
@@ -55,7 +56,7 @@ export default function Invoices() {
       <div className="card overflow-hidden">
         <div className="flex gap-2 border-b border-slate-100 p-4">
           {['', 'unpaid', 'partial', 'paid'].map((s) => (
-            <button key={s} onClick={() => setStatus(s)} className={`rounded-full px-3 py-1 text-sm ${status === s ? 'bg-ink text-white' : 'bg-slate-100 text-slate-600'}`}>
+            <button key={s} onClick={() => setStatus(s)} className={`rounded-full px-3 py-1 text-sm ${status === s ? 'bg-night text-white' : 'bg-slate-100 text-slate-600'}`}>
               {s ? INVOICE_STATUS[s].label : 'Semua'}
             </button>
           ))}

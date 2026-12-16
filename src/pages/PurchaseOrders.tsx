@@ -117,6 +117,7 @@ export default function PurchaseOrders() {
   const [kind, setKind] = useState('')
   const [q, setQ] = useState('')
   const [period, setPeriod] = useState(ALL_TIME)
+  const [basis, setBasis] = useState('created')
   const [supplier, setSupplier] = useState('')
   const [pay, setPay] = useState('')
   const [creating, setCreating] = useState(false)
@@ -134,7 +135,7 @@ export default function PurchaseOrders() {
   const supplierName = (r: PurchaseOrder) => r.contacts?.organization_name || r.contacts?.name || ''
   const suppliers = [...new Map(rows.map((r) => [r.supplier_id, supplierName(r)])).entries()].sort((a, b) => a[1].localeCompare(b[1]))
   const shown = rows.filter((r) => {
-    if (!inPeriod(r.created_at, period)) return false
+    if (!inPeriod(basis === 'expected' ? r.expected_date : basis === 'received' ? r.received_at : basis === 'paid' ? r.paid_at : r.created_at, period)) return false
     if (supplier && r.supplier_id !== supplier) return false
     if (pay === 'belum' && !(r.status === 'received' && !r.paid_at)) return false
     if (pay === 'lunas' && !r.paid_at) return false
@@ -164,7 +165,8 @@ export default function PurchaseOrders() {
           { header: 'Total', value: (r) => r.total, type: 'money' },
         ], shown, 'Daftar Purchase Order')}
         onReset={period.preset || supplier || pay || status || kind ? () => { setPeriod(ALL_TIME); setSupplier(''); setPay(''); setStatus(''); setKind('') } : undefined}>
-        <PeriodFilter value={period} onChange={setPeriod} label="Tanggal" />
+        <PeriodFilter value={period} onChange={setPeriod} basis={basis} onBasis={setBasis}
+          bases={[['created', 'Tgl dibuat'], ['expected', 'Perkiraan datang'], ['received', 'Tgl diterima'], ['paid', 'Tgl dibayar']]} />
         <Pick label="Supplier" all="Semua supplier" value={supplier} onChange={setSupplier} options={suppliers} />
         <Pick label="Pembayaran" all="Semua pembayaran" value={pay} onChange={setPay}
           options={[['belum', 'Diterima · belum dibayar'], ['lunas', 'Sudah dibayar']]} />
@@ -172,13 +174,13 @@ export default function PurchaseOrders() {
       <div className="card overflow-hidden">
         <div className="flex flex-wrap gap-2 border-b border-slate-100 p-4">
           {['', 'draft', 'ordered', 'received', 'cancelled'].map((s) => (
-            <button key={s} onClick={() => setStatus(s)} className={`rounded-full px-3 py-1 text-sm ${status === s ? 'bg-ink text-white' : 'bg-slate-100 text-slate-600'}`}>
+            <button key={s} onClick={() => setStatus(s)} className={`rounded-full px-3 py-1 text-sm ${status === s ? 'bg-night text-white' : 'bg-slate-100 text-slate-600'}`}>
               {s ? PO_STATUS[s].label : 'Semua status'}
             </button>
           ))}
           <span className="mx-2 w-px bg-slate-200" />
           {['', 'stock', 'project'].map((k) => (
-            <button key={k} onClick={() => setKind(k)} className={`rounded-full px-3 py-1 text-sm ${kind === k ? 'bg-ink text-white' : 'bg-slate-100 text-slate-600'}`}>
+            <button key={k} onClick={() => setKind(k)} className={`rounded-full px-3 py-1 text-sm ${kind === k ? 'bg-night text-white' : 'bg-slate-100 text-slate-600'}`}>
               {k ? PO_KIND[k] : 'Semua jenis'}
             </button>
           ))}

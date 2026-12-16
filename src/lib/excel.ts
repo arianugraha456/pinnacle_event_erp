@@ -7,9 +7,22 @@ export interface XCol<T> {
   width?: number
 }
 
+import { requestColumns } from './exportPicker'
+
 const BRAND = '#004BFF'
 
-export async function downloadExcel<T>(fileBase: string, sheet: string, cols: XCol<T>[], rows: T[], title?: string, opts: { totals?: boolean; bold?: (row: T) => boolean } = {}) {
+export async function downloadExcel<T>(fileBase: string, sheet: string, allCols: XCol<T>[], rows: T[], title?: string,
+  opts: { totals?: boolean; bold?: (row: T) => boolean; pick?: boolean } = {}) {
+  let cols = allCols
+  let totalsOn = opts.totals !== false
+  if (opts.pick !== false) {
+    const hasMoney = totalsOn && allCols.some((c) => c.type === 'money')
+    const choice = await requestColumns({ fileBase, sheet, headers: allCols.map((c) => c.header), rows: rows.length, hasTotals: hasMoney })
+    if (!choice) return
+    cols = choice.columns.map((i) => allCols[i])
+    if (!choice.withTitle) title = undefined
+    if (!choice.withTotals) totalsOn = false
+  }
   const { default: writeXlsxFile } = await import('write-excel-file/browser')
   const header = cols.map((c) => ({
     value: c.header, fontWeight: 'bold' as const, textColor: '#FFFFFF', backgroundColor: BRAND,
@@ -28,7 +41,7 @@ export async function downloadExcel<T>(fileBase: string, sheet: string, cols: XC
     return { value: String(v), type: String, ...b }
   }))
   // a totals row for money columns
-  const hasMoney = opts.totals !== false && cols.some((c) => c.type === 'money')
+  const hasMoney = totalsOn && cols.some((c) => c.type === 'money')
   const totals = hasMoney ? [cols.map((c, i) => {
     if (c.type === 'money') return { value: rows.reduce((a, r) => a + Number(c.value(r) ?? 0), 0), type: Number, format: '#,##0', fontWeight: 'bold' as const, topBorderStyle: 'thin' as const }
     return i === 0 ? { value: 'TOTAL', fontWeight: 'bold' as const, topBorderStyle: 'thin' as const } : { value: '', topBorderStyle: 'thin' as const }

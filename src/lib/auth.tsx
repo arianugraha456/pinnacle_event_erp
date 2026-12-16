@@ -1,22 +1,26 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from './supabase'
 import type { AppUser } from './types'
+import { applyAppearance, DEFAULT_APPEARANCE, readAppearance, type Appearance } from './theme'
 
 interface AuthState {
   session: Session | null
   user: AppUser | null
   loading: boolean
   signOut: () => Promise<void>
+  refresh: () => void
 }
 
-const AuthContext = createContext<AuthState>({ session: null, user: null, loading: true, signOut: async () => {} })
+const AuthContext = createContext<AuthState>({ session: null, user: null, loading: true, signOut: async () => {}, refresh: () => {} })
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
   const [user, setUser] = useState<AppUser | null>(null)
   const [loading, setLoading] = useState(true)
   const [initialized, setInitialized] = useState(false)
+  const [tick, setTick] = useState(0)
+  const lastUid = useRef<string | null>(null)
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => { setSession(data.session); setInitialized(true) })
@@ -29,11 +33,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let cancelled = false
     const uid = session?.user.id
     if (!uid) {
+      lastUid.current = null
       setUser(null)
       setLoading(false)
       return
     }
-    setLoading(true)
+    if (lastUid.current !== uid) setLoading(true)
+    lastUid.current = uid
     supabase
       .from('app_users')
       .select('*')
@@ -42,15 +48,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .maybeSingle()
       .then(({ data }) => {
         if (cancelled) return
-        setUser((data as AppUser) ?? null)
+        const u = (data as AppUser) ?? null
+        setUser(u)
+        const pref = u?.preferences?.appearance as Partial<Appearance> | undefined
+        if (pref) applyAppearance({ ...DEFAULT_APPEARANCE, ...readAppearance(), ...pref })
         setLoading(false)
       })
     return () => { cancelled = true }
-  }, [session?.user.id, initialized])
+  }, [session?.user.id, initialized, tick])
 
-  const signOut = async () => { await supabase.auth.signOut() }
+  const signOut = async () => { await supabase.rpc('log_event', { p_action: 'logout' }); await supabase.auth.signOut() }
+  const refresh = () => setTick((t) => t + 1)
 
-  return <AuthContext.Provider value={{ session, user, loading, signOut }}>{children}</AuthContext.Provider>
+  return <AuthContext.Provider value={{ session, user, loading, signOut, refresh }}>{children}</AuthContext.Provider>
 }
 
 export const useAuth = () => useContext(AuthContext)

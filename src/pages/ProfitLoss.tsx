@@ -28,13 +28,13 @@ export function NetChart({ months }: { months: MonthRow[] }) {
           const h = (Math.abs(m.net) / max) * (hasNeg ? 50 : 100)
           return (
             <div key={m.month} className="group relative flex h-full flex-1 flex-col justify-end">
-              <div className="pointer-events-none absolute left-1/2 top-0 z-10 hidden -translate-x-1/2 whitespace-nowrap rounded-lg bg-ink px-2.5 py-1.5 text-xs text-white group-hover:block">
+              <div className="pointer-events-none absolute left-1/2 top-0 z-10 hidden -translate-x-1/2 whitespace-nowrap rounded-lg bg-night px-2.5 py-1.5 text-xs text-white group-hover:block">
                 {BULAN[d.getMonth()]} {d.getFullYear()}: laba {rupiah(m.net)} · pendapatan {rupiah(m.revenue)}
               </div>
               <div style={{ height: hasNeg ? '50%' : `${h}%` }} className="flex flex-col justify-end">
                 {(!hasNeg || m.net >= 0) && <div className={`mx-auto w-full max-w-10 rounded-t-[4px] ${i === months.length - 1 ? 'bg-brand' : 'bg-brand-40 group-hover:bg-brand-60'}`} style={{ height: hasNeg ? `${h * 2}%` : '100%' }} />}
               </div>
-              {hasNeg && <div className="h-1/2">{m.net < 0 && <div className="mx-auto w-full max-w-10 rounded-b-[4px] bg-ink" style={{ height: `${h * 2}%` }} />}</div>}
+              {hasNeg && <div className="h-1/2">{m.net < 0 && <div className="mx-auto w-full max-w-10 rounded-b-[4px] bg-night" style={{ height: `${h * 2}%` }} />}</div>}
             </div>
           )
         })}
@@ -89,7 +89,7 @@ export default function ProfitLoss() {
       <ErrorBox error={error} />
       <div className="no-print mb-6 flex flex-wrap items-center gap-2">
         {PERIODS.map((p) => (
-          <button key={p.key} onClick={() => setPeriod(p.key)} className={`rounded-full px-3 py-1 text-sm ${period === p.key ? 'bg-ink text-white' : 'bg-white text-slate-600 ring-1 ring-slate-200'}`}>{p.label}</button>
+          <button key={p.key} onClick={() => setPeriod(p.key)} className={`rounded-full px-3 py-1 text-sm ${period === p.key ? 'bg-night text-white' : 'bg-white text-slate-600 ring-1 ring-slate-200'}`}>{p.label}</button>
         ))}
         {period === 'custom' && <>
           <input type="date" className="input w-40" value={from} onChange={(e) => setRange([e.target.value, to])} />
@@ -127,7 +127,7 @@ export default function ProfitLoss() {
           {opex.map((r) => <Row key={r.code} indent label={`${r.code} ${r.name}`} value={r.balance} />)}
           <div className="border-t border-slate-100"><Row strong label="Total beban operasional" value={totalOpex} /></div>
 
-          <div className="mt-4 rounded-xl bg-ink px-4 text-white"><Row strong label="Laba (rugi) bersih" value={net} /></div>
+          <div className="mt-4 rounded-xl bg-night px-4 text-white"><Row strong label="Laba (rugi) bersih" value={net} /></div>
         </div>
         <div className="card no-print h-fit p-6 xl:col-span-2">
           <h2 className="mb-1 text-[15px] font-semibold">Laba bersih 12 bulan</h2>

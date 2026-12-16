@@ -7,7 +7,8 @@ import { balances, iso, monthlyProfit, type MonthRow } from '../lib/finance'
 import { loadCapacity, statusOf, summary, type CapacityData } from '../lib/capacity'
 import { NetChart } from './ProfitLoss'
 import { Badge, PageHeader } from '../components/ui'
-import { angka, INVOICE_STATUS, rupiah, SOURCES, STAGES, tanggal, WO_STAGES } from '../lib/format'
+import { angka, INVOICE_STATUS, isOpenLead, rupiah, SOURCES, STAGES, tanggal, WO_STAGES } from '../lib/format'
+import { leadHealth } from '../lib/leadSla'
 import { isLate, STAGE_CLS } from './WorkOrders'
 import type { Invoice, Lead, Product, PurchaseOrder, SalesOrder, WorkOrder } from '../lib/types'
 
@@ -58,6 +59,7 @@ export default function Dashboard() {
   const [quotes, setQuotes] = useState<OpenQuote[]>([])
   const [cap, setCap] = useState<CapacityData | null>(null)
   const [loading, setLoading] = useState(true)
+  const [idleDays, setIdleDays] = useState(3)
   const [fin, setFin] = useState<{ months: MonthRow[]; cash: number; inventory: number } | null>(null)
 
   useEffect(() => {
@@ -68,6 +70,7 @@ export default function Dashboard() {
       }).catch(() => {})
     }
     loadCapacity().then(setCap).catch(() => {})
+    supabase.from('app_settings').select('value').eq('key', 'lead_idle_days').maybeSingle().then(({ data }) => data && setIdleDays(Number(data.value)))
     Promise.all([
       supabase.from('leads').select('*'),
       supabase.from('sales_orders').select('*, contacts(name, organization_name), sales_order_items(line_total, products(product_type))').neq('status', 'cancelled'),
@@ -177,7 +180,12 @@ export default function Dashboard() {
   }, [sos])
   const maxCust = Math.max(...customers.map((c) => c.total), 1)
 
+  const leadHs = leads.filter((l) => isOpenLead(l.stage)).map((l) => leadHealth(l, idleDays))
+  const leadOver = leadHs.filter((h) => h.status === 'over').length
+  const leadFollow = leadHs.filter((h) => h.followUpDue).length
+  const leadIdle = leadHs.filter((h) => h.idleOver).length
   const actions = [
+    { n: leadHs.filter((h) => h.needsAction).length, label: 'Lead perlu ditindaklanjuti', sub: [leadOver && `${leadOver} lewat SLA`, leadFollow && `${leadFollow} jatuh tempo`, leadIdle && `${leadIdle} tanpa update`].filter(Boolean).join(' · '), to: '/leads?f=action' },
     { n: overdue.length, label: 'Invoice lewat jatuh tempo', sub: rupiah(overdueAmt), to: '/invoice' },
     { n: waitingDp.length, label: 'SO menunggu pembayaran DP', sub: 'produksi & PO proyek belum bisa jalan', to: '/sales-order' },
     { n: readyNoWo.length, label: 'SO siap produksi, belum ada WO', sub: 'DP sudah lunas', to: '/work-order?new=1' },
@@ -238,7 +246,7 @@ export default function Dashboard() {
             <div className="-mx-2 divide-y divide-slate-100">
               {actions.map((a) => (
                 <Link key={a.label} to={a.to} className="flex items-center gap-3 rounded-lg px-2 py-2.5 hover:bg-slate-50">
-                  <span className="flex h-8 min-w-8 items-center justify-center rounded-full bg-ink px-2 text-sm font-semibold text-lime">{a.n}</span>
+                  <span className="flex h-8 min-w-8 items-center justify-center rounded-full bg-night px-2 text-sm font-semibold text-lime">{a.n}</span>
                   <span className="flex-1"><span className="block text-sm font-medium">{a.label}</span>{a.sub && <span className="block text-xs text-slate-500">{a.sub}</span>}</span>
                   <ChevronRight size={16} className="text-slate-400" />
                 </Link>
@@ -255,7 +263,7 @@ export default function Dashboard() {
           <div className="flex h-52 items-end gap-3 border-b border-slate-200">
             {months.map((m, i) => (
               <div key={m.key} className="group relative flex h-full flex-1 flex-col justify-end">
-                <div className="pointer-events-none absolute -top-1 left-1/2 z-10 hidden -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-lg bg-ink px-2.5 py-1.5 text-xs text-white group-hover:block">
+                <div className="pointer-events-none absolute -top-1 left-1/2 z-10 hidden -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-lg bg-night px-2.5 py-1.5 text-xs text-white group-hover:block">
                   {m.label}: {rupiah(m.total)} · {m.count} SO<br />Lanyard {rupiah(m.lanyard)} · Maklun {rupiah(m.maklun)}
                 </div>
                 {i === 5 && m.total > 0 && <div className="mb-1 text-center text-xs font-semibold">{short(m.total)}</div>}
@@ -320,7 +328,7 @@ export default function Dashboard() {
           <div className="mb-5 grid grid-cols-4 gap-3">
             {WO_STAGES.map((s, i) => (
               <div key={s.key} className="rounded-xl bg-slate-50 p-4">
-                <div className="flex items-center gap-2 text-xs text-slate-500"><span className="flex h-4 w-4 items-center justify-center rounded-full bg-ink text-[9px] text-white">{i + 1}</span>{s.label}</div>
+                <div className="flex items-center gap-2 text-xs text-slate-500"><span className="flex h-4 w-4 items-center justify-center rounded-full bg-night text-[9px] text-white">{i + 1}</span>{s.label}</div>
                 <div className="mt-1 text-2xl font-semibold">{wos.filter((w) => w.stage === s.key).length}</div>
               </div>
             ))}

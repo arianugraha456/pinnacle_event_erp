@@ -106,7 +106,7 @@ export default function WorkOrderDetail() {
         subtitle={`${contact?.organization_name || contact?.name || ''} · ${so.so_number}`}
         actions={<>
           <Badge cls={`${STAGE_CLS[wo.stage]} self-center`}>{woStageLabel(wo.stage)}</Badge>
-          {isLate(wo) && <Badge cls="bg-ink text-lime self-center">Terlambat</Badge>}
+          {isLate(wo) && <Badge cls="bg-night text-lime self-center">Terlambat</Badge>}
           <button className="btn btn-ghost" onClick={() => window.print()}><Printer size={16} />Cetak SPK</button>
           {editable && prev && <button className="btn btn-ghost" disabled={busy} onClick={() => moveStage(prev.key)}><ArrowLeft size={16} />{prev.label}</button>}
           {editable && next && (
@@ -282,7 +282,7 @@ export default function WorkOrderDetail() {
                 const done = i <= idx
                 return (
                   <tr key={st.key}>
-                    <td><span className={`inline-block h-[4.5mm] w-[4.5mm] rounded-sm border border-ink text-center text-[8pt] leading-[4.5mm] ${done ? 'bg-ink text-white' : ''}`}>{done ? '✓' : ''}</span></td>
+                    <td><span className={`inline-block h-[4.5mm] w-[4.5mm] rounded-sm border border-ink text-center text-[8pt] leading-[4.5mm] ${done ? 'bg-night text-white' : ''}`}>{done ? '✓' : ''}</span></td>
                     <td className="font-semibold">{st.label}</td>
                     <td className="text-slate-600">{st.hint}</td>
                     <td>{log ? tanggal(log.changed_at) : ''}</td>

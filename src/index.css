@@ -19,6 +19,8 @@
   --color-lime-60: #C8FF66;
   --color-lime-20: #EDFFCC;
   --color-ink: #0A0F1D;
+  /* dark fills (badges, pills, overlays); stays dark in dark mode while --color-ink (text) turns light */
+  --color-night: #0A0F1D;
   --color-platinum: #F2F2F2;
 
   /* neutral greys = Midnight Black shades (replaces Tailwind slate) */
@@ -61,12 +63,54 @@ h1, h2 { letter-spacing: -0.03em; }
 @utility btn-primary { @apply bg-brand text-white hover:bg-brand-dark; }
 @utility btn-lime { @apply bg-lime text-ink hover:brightness-95; }
 @utility btn-ghost { @apply border border-slate-200 bg-white text-ink hover:border-ink; }
-@utility btn-danger { @apply border border-ink bg-white text-ink hover:bg-ink hover:text-white; }
+@utility btn-danger { @apply border border-ink bg-white text-ink hover:bg-night hover:text-white; }
 @utility input { @apply w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/20; }
 @utility label { @apply mb-1 block text-xs font-medium text-slate-500; }
 @utility card { @apply rounded-2xl border border-slate-100 bg-white shadow-[0_1px_3px_rgba(10,15,29,0.06),0_4px_16px_rgba(10,15,29,0.04)]; }
 @utility th { @apply px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500; }
 @utility td { @apply px-4 py-3 text-sm; }
+
+/* ---------- appearance (Pengaturan → Tampilan) ---------- */
+html[data-size="small"] { font-size: 13px; }
+html[data-size="large"] { font-size: 15.5px; }
+html[data-density="compact"] .td { padding-top: .4rem; padding-bottom: .4rem; }
+html[data-density="compact"] .th { padding-top: .5rem; padding-bottom: .5rem; }
+
+@media screen {
+  html.dark {
+    color-scheme: dark;
+    --surface: #131A2C;
+    --color-ink: #E7EBF4;
+    --color-night: #04060D;
+    --color-platinum: #1F2840;
+    --color-slate-50: #182035;
+    --color-slate-100: #1F2840;
+    --color-slate-200: #2C3754;
+    --color-slate-300: #424E6C;
+    --color-slate-400: #7B86A1;
+    --color-slate-500: #9EA8BF;
+    --color-slate-600: #C3CADB;
+    --color-slate-700: #D6DBE7;
+    --color-brand-20: #1B2C5E;
+    --color-lime-20: #263617;
+    --color-red-50: #1F2840;
+    --color-red-200: #2C3754;
+    --color-red-500: #C3CADB;
+    --color-red-600: #E7EBF4;
+    --color-red-700: #E7EBF4;
+    --color-amber-50: #1F2840;
+    --color-amber-700: #C3CADB;
+    --color-green-800: #E7EBF4;
+    --color-blue-50: #1B2C5E;
+  }
+  html.dark body { background: #0B1020; }
+  html.dark :is(.bg-white, .card, .input, .btn-ghost, .btn-danger) { background-color: var(--surface); }
+  html.dark .bg-white\/60 { background-color: rgb(19 26 44 / 0.6); }
+  html.dark .text-brand { color: #86A8FF; }
+  html.dark :is(.bg-lime, .bg-lime-60, .bg-lime-20, .btn-lime) { color: #0A0F1D; }
+  html.dark .bg-lime-20 { color: #E7EBF4; }
+  html.dark .btn-danger:hover { color: #fff; }
+}
 
 /* ---------- print ---------- */
 @page { size: A4; margin: 14mm 15mm 18mm; }

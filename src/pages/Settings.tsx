@@ -1,88 +1,45 @@
-import { useEffect, useState } from 'react'
-import { supabase } from '../lib/supabase'
+import { NavLink, Navigate, useParams } from 'react-router-dom'
+import { Building2, History, KanbanSquare, Palette, SlidersHorizontal, UserCircle, Users } from 'lucide-react'
 import { isOwner, useAuth } from '../lib/auth'
-import { ErrorBox, Field, PageHeader } from '../components/ui'
-import { loadCompany, type CompanyProfile } from '../components/PrintDoc'
-import { errMsg } from '../lib/format'
+import { PageHeader } from '../components/ui'
+import CompanyTab from './settings/CompanyTab'
+import GeneralTab from './settings/GeneralTab'
+import StagesTab from './settings/StagesTab'
+import UsersTab from './settings/UsersTab'
+import AuditTab from './settings/AuditTab'
+import AppearanceTab from './settings/AppearanceTab'
+import AccountTab from './settings/AccountTab'
 
-type Form = Record<keyof CompanyProfile, string>
-const EMPTY: Form = {
-  name: '', tagline: '', address: '', phone: '', email: '', website: '', npwp: '', bank_info: '',
-  quotation_terms: '', invoice_notes: '', po_terms: '', signer_name: '', signer_title: '',
-}
+const TABS = [
+  { key: 'perusahaan', label: 'Perusahaan & Dokumen', icon: Building2, owner: true, el: CompanyTab },
+  { key: 'umum', label: 'Umum & Bisnis', icon: SlidersHorizontal, owner: true, el: GeneralTab },
+  { key: 'tahapan', label: 'Tahapan CRM & WO', icon: KanbanSquare, owner: true, el: StagesTab },
+  { key: 'pengguna', label: 'Pengguna & Akses', icon: Users, owner: true, el: UsersTab },
+  { key: 'riwayat', label: 'Riwayat Aktivitas', icon: History, owner: false, el: AuditTab },
+  { key: 'tampilan', label: 'Tampilan', icon: Palette, owner: false, el: AppearanceTab },
+  { key: 'akun', label: 'Akun Saya', icon: UserCircle, owner: false, el: AccountTab },
+] as const
 
 export default function Settings() {
   const { user } = useAuth()
-  const owner = isOwner(user)
-  const [f, setF] = useState<Form>(EMPTY)
-  const [error, setError] = useState<string | null>(null)
-  const [saved, setSaved] = useState(false)
-  const [busy, setBusy] = useState(false)
-
-  useEffect(() => {
-    loadCompany(true).then((c) => {
-      if (!c) return
-      setF(Object.fromEntries(Object.keys(EMPTY).map((k) => [k, (c[k as keyof CompanyProfile] as string | null) ?? ''])) as Form)
-    })
-  }, [])
-
-  const set = (k: keyof Form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => { setF({ ...f, [k]: e.target.value }); setSaved(false) }
-  const save = async () => {
-    setBusy(true); setError(null)
-    const payload = Object.fromEntries(Object.entries(f).map(([k, v]) => [k, v.trim() || null]))
-    payload.name = f.name.trim() || 'Pinnacle Event'
-    const { error } = await supabase.from('company_profile').update({ ...payload, updated_at: new Date().toISOString() }).eq('id', true)
-    setBusy(false)
-    if (error) return setError(errMsg(error))
-    await loadCompany(true)
-    setSaved(true)
-  }
-
-  const input = (k: keyof Form, label: string, placeholder?: string) => (
-    <Field label={label}><input className="input" disabled={!owner} value={f[k]} placeholder={placeholder} onChange={set(k)} /></Field>
-  )
-  const area = (k: keyof Form, label: string, hint: string, rows = 4) => (
-    <Field label={label}>
-      <textarea className="input" rows={rows} disabled={!owner} value={f[k]} onChange={set(k)} />
-      <span className="mt-1 block text-xs text-slate-400">{hint}</span>
-    </Field>
-  )
-
+  const { tab } = useParams()
+  const tabs = TABS.filter((t) => !t.owner || isOwner(user))
+  const active = tabs.find((t) => t.key === tab)
+  if (!active) return <Navigate to={`/pengaturan/${tabs[0].key}`} replace />
+  const Tab = active.el
   return (
     <div>
-      <PageHeader
-        title="Pengaturan Dokumen"
-        subtitle="Kop surat, rekening pembayaran, dan syarat yang tercetak di Penawaran, Invoice, PO, SPK dan Surat Jalan."
-        actions={owner && <button className="btn btn-primary" disabled={busy} onClick={save}>{saved ? 'Tersimpan ✓' : 'Simpan'}</button>}
-      />
-      <ErrorBox error={error} />
-      {!owner && <p className="mb-4 text-sm text-slate-500">Hanya Owner yang bisa mengubah pengaturan ini.</p>}
-      <div className="grid gap-6 lg:grid-cols-2">
-        <div className="card space-y-4 p-6">
-          <h2 className="font-semibold">Kop surat</h2>
-          <div className="grid gap-4 md:grid-cols-2">
-            {input('name', 'Nama usaha')}
-            {input('tagline', 'Tagline')}
-          </div>
-          {area('address', 'Alamat', 'Boleh beberapa baris.', 3)}
-          <div className="grid gap-4 md:grid-cols-3">
-            {input('phone', 'Telepon / WhatsApp')}
-            {input('email', 'Email')}
-            {input('website', 'Website / Instagram')}
-          </div>
-          {input('npwp', 'NPWP (opsional)')}
-          <div className="grid gap-4 md:grid-cols-2">
-            {input('signer_name', 'Nama penanda tangan')}
-            {input('signer_title', 'Jabatan', 'mis. Owner')}
-          </div>
-        </div>
-        <div className="card space-y-4 p-6">
-          <h2 className="font-semibold">Isi dokumen</h2>
-          {area('bank_info', 'Rekening pembayaran (Invoice)', 'Satu rekening per baris, mis. "BCA 1234567890 a.n. Pinnacle Event".', 3)}
-          {area('quotation_terms', 'Syarat & ketentuan (Penawaran)', 'Satu poin per baris. Tercetak bernomor.')}
-          {area('invoice_notes', 'Catatan (Invoice)', 'Satu poin per baris.', 3)}
-          {area('po_terms', 'Ketentuan (Purchase Order)', 'Satu poin per baris.', 3)}
-        </div>
+      <PageHeader title="Pengaturan" subtitle={isOwner(user) ? 'Profil perusahaan, aturan bisnis, tahapan, pengguna, riwayat aktivitas, dan tampilan.' : 'Tampilan, akun, dan riwayat aktivitas Anda.'} />
+      <div className="grid gap-6 lg:grid-cols-[220px_1fr]">
+        <nav className="card h-fit p-2">
+          {tabs.map((t) => (
+            <NavLink key={t.key} to={`/pengaturan/${t.key}`}
+              className={({ isActive }) => `flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm ${isActive ? 'bg-brand text-white' : 'text-slate-600 hover:bg-slate-50'}`}>
+              <t.icon size={16} />{t.label}
+            </NavLink>
+          ))}
+        </nav>
+        <div className="min-w-0"><Tab /></div>
       </div>
     </div>
   )

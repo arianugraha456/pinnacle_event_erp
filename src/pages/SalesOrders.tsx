@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { Badge, Empty, ListToolbar, matches, PageHeader } from '../components/ui'
-import { PeriodFilter, Pick } from '../components/filters'
+import { PeriodFilter } from '../components/filters'
 import { ALL_TIME, inPeriod } from '../lib/period'
 import { downloadExcel } from '../lib/excel'
 import { rupiah, tanggal } from '../lib/format'
@@ -11,7 +11,7 @@ import type { SalesOrder } from '../lib/types'
 export const SO_STATUS: Record<string, { label: string; cls: string }> = {
   draft: { label: 'Draft', cls: 'bg-slate-100 text-slate-600' },
   confirmed: { label: 'Confirmed', cls: 'bg-brand-20 text-brand' },
-  cancelled: { label: 'Batal', cls: 'bg-ink text-white' },
+  cancelled: { label: 'Batal', cls: 'bg-night text-white' },
 }
 
 export default function SalesOrders() {
@@ -19,7 +19,7 @@ export default function SalesOrders() {
   const [q, setQ] = useState('')
   const [filter, setFilter] = useState('')
   const [period, setPeriod] = useState(ALL_TIME)
-  const [basis, setBasis] = useState<'so' | 'event'>('so')
+  const [basis, setBasis] = useState('so')
   useEffect(() => {
     supabase.from('sales_orders').select('*, contacts(name, organization_name)').order('created_at', { ascending: false })
       .then(({ data }) => setRows((data as SalesOrder[]) ?? []))
@@ -29,7 +29,7 @@ export default function SalesOrders() {
     if (filter === 'proses' && (!r.dp_reconciled || r.delivered_at || r.status === 'cancelled')) return false
     if (filter === 'kirim' && !r.delivered_at) return false
     if (filter === 'batal' && r.status !== 'cancelled') return false
-    if (!inPeriod(basis === 'so' ? r.created_at : r.event_date, period)) return false
+    if (!inPeriod(basis === 'event' ? r.event_date : basis === 'kirim' ? r.delivered_at : r.created_at, period)) return false
     return matches(q, r.so_number, r.contacts?.organization_name, r.contacts?.name)
   }), [rows, q, filter, period, basis])
 
@@ -57,9 +57,7 @@ export default function SalesOrders() {
           <option value="kirim">Sudah dikirim</option>
           <option value="batal">Batal</option>
         </select>
-        <Pick label="Tanggal acuan" all="Tanggal SO" value={basis === 'so' ? '' : 'event'} onChange={(v) => setBasis(v ? 'event' : 'so')}
-          options={[['event', 'Tanggal event']]} />
-        <PeriodFilter value={period} onChange={setPeriod} label={basis === 'so' ? 'Tgl SO' : 'Tgl event'} />
+        <PeriodFilter value={period} onChange={setPeriod} basis={basis} onBasis={setBasis} bases={[['so', 'Tgl SO'], ['event', 'Tgl event'], ['kirim', 'Tgl kirim']]} />
       </ListToolbar>
       <div className="card overflow-hidden">
         <table className="w-full">
