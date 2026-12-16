@@ -131,7 +131,7 @@ At the end it renumbers documents by date and re-posts the journals. Result: abo
 - DP percentage is not confirmed by the client. 50% is a placeholder in `app_settings.dp_percent`.
 - Create a `main` branch so PRs have a base (waiting for aria's OK).
 - Create a separate read-only or demo account for the client.
-- **Temporary test accounts** (created 16 Dec 2026 for the browser test): e2e-owner@example.test, e2e-sales@example.test, e2e-produksi@example.test (shown as "UJI …"). Their password is not in the repo. Delete them before go-live: remove from `app_users` and from Supabase Auth.
+- The temporary test accounts (e2e-*@example.test) were deleted after the browser test. Their history (WO stage changes, delivery of SO/2026/12/0008) was reassigned to the demo account with the same role.
 - Confirm the real daily capacity per staff member with the client (seeded values 150 to 250 pcs per day are examples).
 - Supabase Auth: enable leaked password protection (dashboard setting).
 - Swap demo emails for real staff emails before go-live.
