@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { FileSpreadsheet, Plus, Trash2 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { Badge, Empty, ErrorBox, Field, ListToolbar, matches, Modal, PageHeader } from '../components/ui'
+import { PeriodFilter, Pick } from '../components/filters'
+import { ALL_TIME, inPeriod } from '../lib/period'
 import { downloadExcel } from '../lib/excel'
 import { OwnerOnly } from '../components/Owner'
 import { balances, iso, type Balance } from '../lib/finance'
@@ -25,6 +27,9 @@ export default function Journal() {
   const [acc, setAcc] = useState({ code: '', name: '', type: 'expense' })
   const [error, setError] = useState<string | null>(null)
   const [q, setQ] = useState('')
+  const [period, setPeriod] = useState(ALL_TIME)
+  const [src, setSrc] = useState('')
+  const [account, setAccount] = useState('')
 
   const load = useCallback(async () => {
     const [{ data: e }, { data: c }, b] = await Promise.all([
@@ -71,7 +76,8 @@ export default function Journal() {
     load()
   }
 
-  const shownEntries = entries.filter((e) => matches(q, e.description, SOURCE[e.source_type], ...e.journal_lines.map((l) => name(l.account_id))))
+  const shownEntries = entries.filter((e) => inPeriod(e.entry_date, period) && (!src || e.source_type === src)
+    && (!account || e.journal_lines.some((l) => l.account_id === account)) && matches(q, e.description, SOURCE[e.source_type], ...e.journal_lines.map((l) => name(l.account_id))))
 
   return (
     <OwnerOnly>
@@ -97,7 +103,12 @@ export default function Journal() {
             { header: 'Akun', value: (r) => name(r.l.account_id), width: 34 },
             { header: 'Debit', value: (r) => Number(r.l.debit) || null, type: 'money' },
             { header: 'Kredit', value: (r) => Number(r.l.credit) || null, type: 'money' },
-          ], shownEntries.flatMap((e) => e.journal_lines.map((l) => ({ e, l }))), 'Jurnal Umum')} />
+          ], shownEntries.flatMap((e) => e.journal_lines.map((l) => ({ e, l }))), 'Jurnal Umum')}
+          onReset={period.preset || src || account ? () => { setPeriod(ALL_TIME); setSrc(''); setAccount('') } : undefined}>
+          <PeriodFilter value={period} onChange={setPeriod} label="Tanggal" />
+          <Pick label="Sumber" all="Semua sumber" value={src} onChange={setSrc} options={Object.entries(SOURCE)} />
+          <Pick label="Akun" all="Semua akun" value={account} onChange={setAccount} options={coa.map((c) => [c.id, `${c.code} ${c.name}`] as const)} />
+        </ListToolbar>
       )}
       {tab === 'akun' && (
         <div className="no-print mb-4 flex justify-end">

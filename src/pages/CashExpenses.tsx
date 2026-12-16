@@ -3,6 +3,8 @@ import { Landmark, Plus, Trash2 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { Empty, ErrorBox, Field, ListToolbar, matches, Modal, PageHeader } from '../components/ui'
+import { PeriodFilter, Pick } from '../components/filters'
+import { ALL_TIME, inPeriod } from '../lib/period'
 import { downloadExcel } from '../lib/excel'
 import { OwnerOnly } from '../components/Owner'
 import { balances, iso, type Balance } from '../lib/finance'
@@ -24,6 +26,9 @@ export default function CashExpenses() {
   const [exp, setExp] = useState({ expense_date: iso(new Date()), description: '', coa_id: '', bank_account_id: '', amount: '' })
   const [error, setError] = useState<string | null>(null)
   const [q, setQ] = useState('')
+  const [period, setPeriod] = useState(ALL_TIME)
+  const [fCoa, setFCoa] = useState('')
+  const [fBank, setFBank] = useState('')
 
   const load = useCallback(async () => {
     const [{ data: b }, { data: c }, { data: e }, bl] = await Promise.all([
@@ -85,7 +90,7 @@ export default function CashExpenses() {
     load()
   }
 
-  const shownExp = expenses.filter((e) => matches(q, e.description, coaName(e.coa_id), bankName(e.bank_account_id)))
+  const shownExp = expenses.filter((e) => inPeriod(e.expense_date, period) && (!fCoa || e.coa_id === fCoa) && (!fBank || e.bank_account_id === fBank) && matches(q, e.description, coaName(e.coa_id), bankName(e.bank_account_id)))
 
   return (
     <OwnerOnly>
@@ -125,7 +130,13 @@ export default function CashExpenses() {
           { header: 'Akun beban', value: (e) => coaName(e.coa_id), width: 30 },
           { header: 'Dibayar dari', value: (e) => bankName(e.bank_account_id), width: 20 },
           { header: 'Jumlah', value: (e) => e.amount, type: 'money' },
-        ], shownExp, 'Biaya Operasional')} />
+        ], shownExp, 'Biaya Operasional')}
+        onReset={period.preset || fCoa || fBank ? () => { setPeriod(ALL_TIME); setFCoa(''); setFBank('') } : undefined}>
+        <PeriodFilter value={period} onChange={setPeriod} label="Tanggal" />
+        <Pick label="Akun beban" all="Semua akun beban" value={fCoa} onChange={setFCoa}
+          options={[...new Set(expenses.map((e) => e.coa_id).filter((x): x is string => !!x))].map((id) => [id, coaName(id)] as const)} />
+        <Pick label="Rekening" all="Semua rekening" value={fBank} onChange={setFBank} options={banks.map((b) => [b.id, b.name] as const)} />
+      </ListToolbar>
       <div className="card overflow-hidden">
         <table className="w-full">
           <thead className="bg-slate-50"><tr><th className="th">Tanggal</th><th className="th">Keterangan</th><th className="th">Akun beban</th><th className="th">Dibayar dari</th><th className="th text-right">Jumlah</th><th className="th w-10" /></tr></thead>

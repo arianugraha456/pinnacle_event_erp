@@ -104,6 +104,11 @@ Users who are not in `app_users` see nothing.
     - Status: >100% Overload, >80% Hampir penuh, otherwise Aman. The page shows daily and weekly load, load per staff member, and a job queue with PIC assignment.
 11. **Dashboard.** It shows KPIs, a finance panel (owner), a "Perlu tindakan" list, sales by month (lanyard vs maklun), project profitability (material + maklun, with margin flags), top customers, production and capacity status, a lead funnel, and invoices to collect.
 12. **Search & Excel.** Every list page has a search box and a "Download Excel" button (`ListToolbar` and `matches` in `components/ui.tsx`, `lib/excel.ts`). The download uses the `write-excel-file` library, loaded only on click. Pages covered: Lead, Kontak, Quotation, SO, Invoice, WO, PO, Produk, Jurnal, Biaya. Laba Rugi and Neraca also export as statements. The file contains what is currently filtered, with real dates and numbers and a TOTAL row.
+    - **Filters** (`components/filters.tsx`: `PeriodFilter`, `Pick`; `lib/period.ts`: `inPeriod`). They run client-side, and Excel exports what they show. "Reset filter" appears when any filter is on.
+      - Period choices: Bulan ini, Bulan lalu, 3 bulan, Tahun ini, Pilih tanggal.
+      - Quotation: period, validity. SO: status, and period on SO date or event date. Invoice: period, termin, due (overdue / ≤ 7 days).
+      - PO: period, supplier, payment. WO: target period, team member (or no team), stage, late. Lead: entry date, source, priority, category, sales.
+      - Produk: stock condition. Jurnal: period, source, account. Biaya: period, expense account, bank account.
 13. **Printing.** All printed documents use one A4 template (`components/PrintDoc.tsx`): Penawaran, Invoice (with a LUNAS stamp when paid), Purchase Order, SPK Produksi (QC checkboxes and a stage checklist), Sales Order and Surat Jalan (from the SO page). While a template is on the page, `index.css` prints only that template. Laba Rugi and Neraca use the same letterhead (`DocHeader`).
 
 ## Railway

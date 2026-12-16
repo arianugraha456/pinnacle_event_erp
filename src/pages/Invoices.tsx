@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { Badge, Empty, ListToolbar, matches, PageHeader } from '../components/ui'
+import { PeriodFilter, Pick } from '../components/filters'
+import { ALL_TIME, inPeriod } from '../lib/period'
 import { downloadExcel } from '../lib/excel'
 import { INVOICE_STATUS, rupiah, tanggal } from '../lib/format'
 import type { Invoice } from '../lib/types'
@@ -10,13 +12,23 @@ export default function Invoices() {
   const [rows, setRows] = useState<Invoice[]>([])
   const [status, setStatus] = useState('')
   const [q, setQ] = useState('')
+  const [period, setPeriod] = useState(ALL_TIME)
+  const [termin, setTermin] = useState('')
+  const [due, setDue] = useState('')
   useEffect(() => {
     let q = supabase.from('invoices').select('*, sales_orders(so_number, contact_id, contacts(name, organization_name))').order('created_at', { ascending: false })
     if (status) q = q.eq('status', status)
     q.then(({ data }) => setRows((data as Invoice[]) ?? []))
   }, [status])
   const today = new Date().toISOString().slice(0, 10)
-  const shown = rows.filter((r) => matches(q, r.invoice_number, r.sales_orders?.so_number, r.sales_orders?.contacts?.organization_name, r.sales_orders?.contacts?.name))
+  const in7 = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10)
+  const shown = rows.filter((r) => {
+    if (!inPeriod(r.created_at, period)) return false
+    if (termin && r.invoice_type !== termin) return false
+    if (due === 'lewat' && !(r.status !== 'paid' && r.due_date && r.due_date < today)) return false
+    if (due === '7hari' && !(r.status !== 'paid' && r.due_date && r.due_date >= today && r.due_date <= in7)) return false
+    return matches(q, r.invoice_number, r.sales_orders?.so_number, r.sales_orders?.contacts?.organization_name, r.sales_orders?.contacts?.name)
+  })
   return (
     <div>
       <PageHeader title="Invoice Penjualan" subtitle="Hanya dua termin: DP dan Pelunasan. Pembayaran dicatat oleh Owner." />
@@ -33,7 +45,13 @@ export default function Invoices() {
           { header: 'Sisa', value: (r) => Number(r.amount) - Number(r.amount_paid), type: 'money' },
           { header: 'Status', value: (r) => INVOICE_STATUS[r.status].label },
           { header: 'Lewat jatuh tempo', value: (r) => (r.status !== 'paid' && r.due_date && r.due_date < today ? 'Ya' : '') },
-        ], shown, 'Daftar Invoice')} />
+        ], shown, 'Daftar Invoice')}
+        onReset={period.preset || termin || due || status ? () => { setPeriod(ALL_TIME); setTermin(''); setDue(''); setStatus('') } : undefined}>
+        <PeriodFilter value={period} onChange={setPeriod} label="Tanggal" />
+        <Pick label="Termin" all="Semua termin" value={termin} onChange={setTermin} options={[['dp', 'DP'], ['pelunasan', 'Pelunasan']]} />
+        <Pick label="Jatuh tempo" all="Semua jatuh tempo" value={due} onChange={setDue}
+          options={[['lewat', 'Lewat jatuh tempo'], ['7hari', 'Jatuh tempo ≤ 7 hari']]} />
+      </ListToolbar>
       <div className="card overflow-hidden">
         <div className="flex gap-2 border-b border-slate-100 p-4">
           {['', 'unpaid', 'partial', 'paid'].map((s) => (

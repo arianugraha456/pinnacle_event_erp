@@ -3,6 +3,8 @@ import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { canSell, useAuth } from '../lib/auth'
 import { Badge, Empty, ErrorBox, Field, ListToolbar, matches, Modal, PageHeader } from '../components/ui'
+import { PeriodFilter, Pick } from '../components/filters'
+import { ALL_TIME, inPeriod } from '../lib/period'
 import { downloadExcel } from '../lib/excel'
 import { errMsg, QUOTATION_STATUS, rupiah, tanggal } from '../lib/format'
 import type { Contact, Quotation } from '../lib/types'
@@ -13,6 +15,8 @@ export default function Quotations() {
   const [rows, setRows] = useState<Quotation[]>([])
   const [status, setStatus] = useState('')
   const [q, setQ] = useState('')
+  const [period, setPeriod] = useState(ALL_TIME)
+  const [validity, setValidity] = useState('')
   const [creating, setCreating] = useState(false)
   const [contacts, setContacts] = useState<Contact[]>([])
   const [contactId, setContactId] = useState('')
@@ -40,7 +44,14 @@ export default function Quotations() {
     nav(`/quotation/${data.id}`)
   }
 
-  const shown = rows.filter((r) => matches(q, r.quotation_number, r.contacts?.organization_name, r.contacts?.name, r.notes))
+  const todayIso = new Date().toISOString().slice(0, 10)
+  const open = (r: Quotation) => r.status === 'draft' || r.status === 'sent'
+  const shown = rows.filter((r) => {
+    if (!inPeriod(r.created_at, period)) return false
+    if (validity === 'aktif' && !(open(r) && (!r.valid_until || r.valid_until >= todayIso))) return false
+    if (validity === 'lewat' && !(open(r) && r.valid_until && r.valid_until < todayIso)) return false
+    return matches(q, r.quotation_number, r.contacts?.organization_name, r.contacts?.name, r.notes)
+  })
 
   return (
     <div>
@@ -61,7 +72,12 @@ export default function Quotations() {
           { header: 'Diskon', value: (r) => r.discount, type: 'money' },
           { header: 'Total', value: (r) => r.total, type: 'money' },
           { header: 'Status', value: (r) => QUOTATION_STATUS[r.status].label },
-        ], shown, 'Daftar Quotation')} />
+        ], shown, 'Daftar Quotation')}
+        onReset={period.preset || validity || status ? () => { setPeriod(ALL_TIME); setValidity(''); setStatus('') } : undefined}>
+        <PeriodFilter value={period} onChange={setPeriod} label="Tanggal" />
+        <Pick label="Masa berlaku" all="Semua masa berlaku" value={validity} onChange={setValidity}
+          options={[['aktif', 'Masih berlaku'], ['lewat', 'Sudah lewat masa berlaku']]} />
+      </ListToolbar>
       <div className="card overflow-hidden">
         <div className="flex gap-2 border-b border-slate-100 p-4">
           {['', 'draft', 'sent', 'accepted', 'rejected'].map((s) => (

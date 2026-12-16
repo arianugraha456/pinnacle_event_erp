@@ -3,6 +3,8 @@ import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { canSell, useAuth } from '../lib/auth'
 import { Badge, Empty, ErrorBox, Field, ListToolbar, matches, Modal, PageHeader } from '../components/ui'
+import { PeriodFilter, Pick } from '../components/filters'
+import { ALL_TIME, inPeriod } from '../lib/period'
 import { downloadExcel } from '../lib/excel'
 import { ContactForm } from './Contacts'
 import { CUSTOMER_CATEGORIES, errMsg, PRIORITIES, QUOTATION_STATUS, rupiah, SOURCES, STAGES, stageLabel, tanggal } from '../lib/format'
@@ -168,6 +170,8 @@ export default function Leads() {
   const [view, setView] = useState<'kanban' | 'table'>('kanban')
   const [editing, setEditing] = useState<Partial<Lead> | null>(null)
   const [q, setQ] = useState('')
+  const [period, setPeriod] = useState(ALL_TIME)
+  const [fs, setFs] = useState({ source: '', priority: '', category: '', sales: '' })
   const [error, setError] = useState<string | null>(null)
   const [lostFor, setLostFor] = useState<Lead | null>(null)
   const [lostReason, setLostReason] = useState('')
@@ -203,7 +207,12 @@ export default function Leads() {
     if (lead) moveTo(lead, stage)
   }
 
-  const filtered = leads.filter((l) => matches(q, l.contacts?.name, l.contacts?.organization_name, l.contacts?.phone, l.product_interest,
+  const salesNames = [...new Map(leads.filter((l) => l.sales_id).map((l) => [l.sales_id!, l.app_users?.full_name ?? '?'])).entries()]
+  const anyFilter = !!(period.preset || fs.source || fs.priority || fs.category || fs.sales)
+  const filtered = leads.filter((l) => inPeriod(l.created_at, period)
+    && (!fs.source || l.source === fs.source) && (!fs.priority || l.priority === fs.priority)
+    && (!fs.category || l.customer_category === fs.category) && (!fs.sales || l.sales_id === fs.sales)
+    && matches(q, l.contacts?.name, l.contacts?.organization_name, l.contacts?.phone, l.product_interest,
     l.customer_category, SOURCES.find((s) => s.key === l.source)?.label, l.app_users?.full_name, stageLabel(l.stage), l.notes))
   const canEdit = canSell(user)
 
@@ -239,7 +248,14 @@ export default function Leads() {
           { header: 'Tahap', value: (l) => stageLabel(l.stage), width: 12 },
           { header: 'Alasan lost', value: (l) => l.lost_reason, width: 28 },
           { header: 'Dibuat', value: (l) => l.created_at, type: 'date' },
-        ], filtered, 'Daftar Lead')} />
+        ], filtered, 'Daftar Lead')}
+        onReset={anyFilter ? () => { setPeriod(ALL_TIME); setFs({ source: '', priority: '', category: '', sales: '' }) } : undefined}>
+        <PeriodFilter value={period} onChange={setPeriod} label="Tgl masuk" />
+        <Pick label="Sumber" all="Semua sumber" value={fs.source} onChange={(v) => setFs({ ...fs, source: v })} options={SOURCES.map((x) => [x.key, x.label] as const)} />
+        <Pick label="Prioritas" all="Semua prioritas" value={fs.priority} onChange={(v) => setFs({ ...fs, priority: v })} options={PRIORITIES.map((x) => [x.key, x.label] as const)} />
+        <Pick label="Kategori" all="Semua kategori" value={fs.category} onChange={(v) => setFs({ ...fs, category: v })} options={CUSTOMER_CATEGORIES.map((c) => [c, c] as const)} />
+        {salesNames.length > 1 && <Pick label="Sales" all="Semua sales" value={fs.sales} onChange={(v) => setFs({ ...fs, sales: v })} options={salesNames} />}
+      </ListToolbar>
 
       {view === 'kanban' ? (
         <div className="grid grid-cols-5 gap-4">

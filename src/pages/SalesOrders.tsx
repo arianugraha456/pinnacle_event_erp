@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { Badge, Empty, ListToolbar, matches, PageHeader } from '../components/ui'
+import { PeriodFilter, Pick } from '../components/filters'
+import { ALL_TIME, inPeriod } from '../lib/period'
 import { downloadExcel } from '../lib/excel'
 import { rupiah, tanggal } from '../lib/format'
 import type { SalesOrder } from '../lib/types'
@@ -16,6 +18,8 @@ export default function SalesOrders() {
   const [rows, setRows] = useState<SalesOrder[]>([])
   const [q, setQ] = useState('')
   const [filter, setFilter] = useState('')
+  const [period, setPeriod] = useState(ALL_TIME)
+  const [basis, setBasis] = useState<'so' | 'event'>('so')
   useEffect(() => {
     supabase.from('sales_orders').select('*, contacts(name, organization_name)').order('created_at', { ascending: false })
       .then(({ data }) => setRows((data as SalesOrder[]) ?? []))
@@ -25,8 +29,9 @@ export default function SalesOrders() {
     if (filter === 'proses' && (!r.dp_reconciled || r.delivered_at || r.status === 'cancelled')) return false
     if (filter === 'kirim' && !r.delivered_at) return false
     if (filter === 'batal' && r.status !== 'cancelled') return false
+    if (!inPeriod(basis === 'so' ? r.created_at : r.event_date, period)) return false
     return matches(q, r.so_number, r.contacts?.organization_name, r.contacts?.name)
-  }), [rows, q, filter])
+  }), [rows, q, filter, period, basis])
 
   return (
     <div>
@@ -43,7 +48,8 @@ export default function SalesOrders() {
           { header: 'Pengiriman', value: (r) => (r.delivered_at ? 'Terkirim' : 'Belum') },
           { header: 'Tanggal kirim', value: (r) => r.delivered_at, type: 'date' },
           { header: 'Status', value: (r) => SO_STATUS[r.status].label },
-        ], shown, 'Daftar Sales Order')}>
+        ], shown, 'Daftar Sales Order')}
+        onReset={filter || period.preset ? () => { setFilter(''); setPeriod(ALL_TIME) } : undefined}>
         <select className="input w-auto" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filter status">
           <option value="">Semua status</option>
           <option value="dp">Menunggu DP</option>
@@ -51,6 +57,9 @@ export default function SalesOrders() {
           <option value="kirim">Sudah dikirim</option>
           <option value="batal">Batal</option>
         </select>
+        <Pick label="Tanggal acuan" all="Tanggal SO" value={basis === 'so' ? '' : 'event'} onChange={(v) => setBasis(v ? 'event' : 'so')}
+          options={[['event', 'Tanggal event']]} />
+        <PeriodFilter value={period} onChange={setPeriod} label={basis === 'so' ? 'Tgl SO' : 'Tgl event'} />
       </ListToolbar>
       <div className="card overflow-hidden">
         <table className="w-full">

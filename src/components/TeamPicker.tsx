@@ -18,7 +18,7 @@ export function TeamPicker({ staff, value, onChange, disabled, compact }: {
         </span>
       ))}
       {free.length > 0 && (
-        <select className={`input ${compact ? 'w-32 py-1 text-xs' : 'w-44 py-1.5'}`} value="" onChange={(e) => e.target.value && onChange([...value, e.target.value])}>
+        <select className={`input ${compact ? 'w-36 py-1 text-xs' : 'w-44 py-1.5'}`} value="" onChange={(e) => e.target.value && onChange([...value, e.target.value])}>
           <option value="">{value.length ? '+ Tambah orang' : 'Pilih tim…'}</option>
           {free.map((s) => <option key={s.id} value={s.id}>{s.name}{s.daily_capacity !== undefined ? ` · ${s.daily_capacity} pcs/hari` : ''}</option>)}
         </select>

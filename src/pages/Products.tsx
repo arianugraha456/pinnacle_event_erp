@@ -4,6 +4,7 @@ import { PackagePlus, Plus, SlidersHorizontal } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { canProduce, useAuth } from '../lib/auth'
 import { Badge, Empty, ErrorBox, Field, ListToolbar, matches, Modal, PageHeader, Stat } from '../components/ui'
+import { Pick } from '../components/filters'
 import { downloadExcel } from '../lib/excel'
 import { angka, errMsg, PRODUCT_TYPE, rupiah } from '../lib/format'
 import type { Product } from '../lib/types'
@@ -44,6 +45,7 @@ export default function Products() {
   const [rows, setRows] = useState<Product[]>([])
   const [type, setType] = useState('')
   const [q, setQ] = useState('')
+  const [stock, setStock] = useState('')
   const [editing, setEditing] = useState<Partial<Product> | null>(null)
   const [adjusting, setAdjusting] = useState<Product | null>(null)
   const [adj, setAdj] = useState({ qty: '', reason: 'Stok awal' })
@@ -83,11 +85,13 @@ export default function Products() {
     load()
   }
 
-  const filtered = rows.filter((r) => (!type || r.product_type === type) && matches(q, r.sku, r.name, PRODUCT_TYPE[r.product_type]))
   const stockValue = rows.filter(tracked).reduce((a, r) => a + Number(r.current_stock) * Number(r.unit_cost), 0)
   const health = (r: Product) => stockHealth(r, usage[r.id] ?? 0)
   const reorder = rows.filter((r) => health(r) === 'reorder').length
   const over = rows.filter((r) => ['over', 'idle'].includes(health(r))).length
+  const filtered = rows.filter((r) => (!type || r.product_type === type)
+    && (!stock || (stock === 'over' ? ['over', 'idle'].includes(health(r)) : stock === 'ok' ? !health(r) || health(r) === 'ok' : health(r) === stock))
+    && matches(q, r.sku, r.name, PRODUCT_TYPE[r.product_type]))
 
   return (
     <div>
@@ -114,7 +118,11 @@ export default function Products() {
           { header: 'Harga pokok', value: (r) => r.unit_cost, type: 'money' },
           { header: 'Nilai stok', value: (r) => (tracked(r) ? Number(r.current_stock) * Number(r.unit_cost) : 0), type: 'money' },
           { header: 'Status', value: (r) => HEALTH[health(r)]?.label ?? '' },
-        ], filtered, 'Produk & Stok')} />
+        ], filtered, 'Produk & Stok')}
+        onReset={stock || type ? () => { setStock(''); setType('') } : undefined}>
+        <Pick label="Kondisi stok" all="Semua kondisi stok" value={stock} onChange={setStock}
+          options={[['reorder', 'Perlu reorder'], ['over', 'Overstock / tidak bergerak'], ['ok', 'Aman']]} />
+      </ListToolbar>
       <div className="card overflow-hidden">
         <div className="flex gap-2 border-b border-slate-100 p-4">
           {['', 'raw_material', 'manufactured', 'maklun'].map((t) => (

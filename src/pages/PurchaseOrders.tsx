@@ -4,6 +4,8 @@ import { Plus } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { canProduce, isOwner, useAuth } from '../lib/auth'
 import { Badge, Empty, ErrorBox, Field, ListToolbar, matches, Modal, PageHeader, Stat } from '../components/ui'
+import { PeriodFilter, Pick } from '../components/filters'
+import { ALL_TIME, inPeriod } from '../lib/period'
 import { downloadExcel } from '../lib/excel'
 import { errMsg, PO_KIND, PO_STATUS, rupiah, tanggal } from '../lib/format'
 import type { Contact, Product, PurchaseOrder, SalesOrder } from '../lib/types'
@@ -114,6 +116,9 @@ export default function PurchaseOrders() {
   const [status, setStatus] = useState('')
   const [kind, setKind] = useState('')
   const [q, setQ] = useState('')
+  const [period, setPeriod] = useState(ALL_TIME)
+  const [supplier, setSupplier] = useState('')
+  const [pay, setPay] = useState('')
   const [creating, setCreating] = useState(false)
   const reorder = params.get('reorder') === '1'
 
@@ -126,7 +131,15 @@ export default function PurchaseOrders() {
 
   const open = rows.filter((r) => r.status === 'ordered')
   const unpaid = rows.filter((r) => r.status === 'received' && !r.paid_at)
-  const shown = rows.filter((r) => matches(q, r.po_number, r.contacts?.organization_name, r.contacts?.name, r.sales_orders?.so_number, r.notes))
+  const supplierName = (r: PurchaseOrder) => r.contacts?.organization_name || r.contacts?.name || ''
+  const suppliers = [...new Map(rows.map((r) => [r.supplier_id, supplierName(r)])).entries()].sort((a, b) => a[1].localeCompare(b[1]))
+  const shown = rows.filter((r) => {
+    if (!inPeriod(r.created_at, period)) return false
+    if (supplier && r.supplier_id !== supplier) return false
+    if (pay === 'belum' && !(r.status === 'received' && !r.paid_at)) return false
+    if (pay === 'lunas' && !r.paid_at) return false
+    return matches(q, r.po_number, r.contacts?.organization_name, r.contacts?.name, r.sales_orders?.so_number, r.notes)
+  })
 
   return (
     <div>
@@ -149,7 +162,13 @@ export default function PurchaseOrders() {
           { header: 'Status', value: (r) => PO_STATUS[r.status].label },
           { header: 'Dibayar', value: (r) => r.paid_at, type: 'date' },
           { header: 'Total', value: (r) => r.total, type: 'money' },
-        ], shown, 'Daftar Purchase Order')} />
+        ], shown, 'Daftar Purchase Order')}
+        onReset={period.preset || supplier || pay || status || kind ? () => { setPeriod(ALL_TIME); setSupplier(''); setPay(''); setStatus(''); setKind('') } : undefined}>
+        <PeriodFilter value={period} onChange={setPeriod} label="Tanggal" />
+        <Pick label="Supplier" all="Semua supplier" value={supplier} onChange={setSupplier} options={suppliers} />
+        <Pick label="Pembayaran" all="Semua pembayaran" value={pay} onChange={setPay}
+          options={[['belum', 'Diterima · belum dibayar'], ['lunas', 'Sudah dibayar']]} />
+      </ListToolbar>
       <div className="card overflow-hidden">
         <div className="flex flex-wrap gap-2 border-b border-slate-100 p-4">
           {['', 'draft', 'ordered', 'received', 'cancelled'].map((s) => (

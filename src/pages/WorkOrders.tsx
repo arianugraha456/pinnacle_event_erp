@@ -6,6 +6,8 @@ import { canProduce, useAuth } from '../lib/auth'
 import { Badge, Empty, ErrorBox, Field, ListToolbar, matches, Modal, PageHeader } from '../components/ui'
 import { TeamPicker } from '../components/TeamPicker'
 import { saveWoTeam } from '../lib/team'
+import { PeriodFilter, Pick } from '../components/filters'
+import { ALL_TIME, inPeriod } from '../lib/period'
 import { downloadExcel } from '../lib/excel'
 import { errMsg, tanggal, WO_STAGES, woStageLabel } from '../lib/format'
 import type { SalesOrder, WorkOrder } from '../lib/types'
@@ -99,6 +101,10 @@ export default function WorkOrders() {
   const [rows, setRows] = useState<WorkOrder[]>([])
   const [view, setView] = useState<'kanban' | 'table'>('kanban')
   const [q, setQ] = useState('')
+  const [period, setPeriod] = useState(ALL_TIME)
+  const [member, setMember] = useState('')
+  const [late, setLate] = useState('')
+  const [stage, setStage] = useState('')
   const [creating, setCreating] = useState(params.get('new') === '1')
   const [error, setError] = useState<string | null>(null)
 
@@ -109,7 +115,13 @@ export default function WorkOrders() {
   useEffect(load, [load])
 
   const customer = (w: WorkOrder) => w.sales_orders?.contacts?.organization_name || w.sales_orders?.contacts?.name
-  const shown = rows.filter((w) => matches(q, w.wo_number, w.sales_orders?.so_number, customer(w), w.sales_orders?.contacts?.name, teamNames(w), woStageLabel(w.stage), w.notes))
+  const members = [...new Map(rows.flatMap((w) => (w.work_order_staff ?? []).map((x) => [x.staff_id, x.production_staff?.name ?? '?'] as const))).entries()]
+    .sort((a, b) => a[1].localeCompare(b[1]))
+  const shown = rows.filter((w) => inPeriod(w.target_date, period)
+    && (!member || (member === 'none' ? !(w.work_order_staff ?? []).length : (w.work_order_staff ?? []).some((x) => x.staff_id === member)))
+    && (!late || (late === 'ya' ? isLate(w) : !isLate(w)))
+    && (!stage || w.stage === stage)
+    && matches(q, w.wo_number, w.sales_orders?.so_number, customer(w), w.sales_orders?.contacts?.name, teamNames(w), woStageLabel(w.stage), w.notes))
 
   return (
     <div>
@@ -140,7 +152,13 @@ export default function WorkOrders() {
           { header: 'Selesai', value: (w) => w.finished_at, type: 'date' },
           { header: 'Terlambat', value: (w) => (isLate(w) ? 'Ya' : ''), width: 10 },
           { header: 'Catatan', value: (w) => w.notes, width: 30 },
-        ], shown, 'Daftar Work Order')} />
+        ], shown, 'Daftar Work Order')}
+        onReset={period.preset || member || late || stage ? () => { setPeriod(ALL_TIME); setMember(''); setLate(''); setStage('') } : undefined}>
+        <PeriodFilter value={period} onChange={setPeriod} label="Target" />
+        <Pick label="Tim" all="Semua anggota tim" value={member} onChange={setMember} options={[...members, ['none', 'Belum ada tim']]} />
+        <Pick label="Tahap" all="Semua tahap" value={stage} onChange={setStage} options={WO_STAGES.map((s) => [s.key, s.label] as const)} />
+        <Pick label="Ketepatan" all="Tepat & terlambat" value={late} onChange={setLate} options={[['ya', 'Terlambat'], ['tidak', 'Tidak terlambat']]} />
+      </ListToolbar>
 
       {view === 'kanban' ? (
         <div className="grid grid-cols-4 gap-4">

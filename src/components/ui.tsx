@@ -76,9 +76,9 @@ export function matches(q: string, ...fields: unknown[]) {
 }
 
 // Search box + optional filters + result count + Excel download, above a list.
-export function ListToolbar({ q, onQ, placeholder, shown, total, onExport, children }: {
+export function ListToolbar({ q, onQ, placeholder, shown, total, onExport, onReset, children }: {
   q: string; onQ: (v: string) => void; placeholder: string; shown: number; total: number
-  onExport?: () => Promise<void> | void; children?: ReactNode
+  onExport?: () => Promise<void> | void; onReset?: () => void; children?: ReactNode
 }) {
   const [busy, setBusy] = useState(false)
   return (
@@ -90,6 +90,7 @@ export function ListToolbar({ q, onQ, placeholder, shown, total, onExport, child
       </div>
       {children}
       <span className="text-xs text-slate-500">{shown === total ? `${total} data` : `${shown} dari ${total} data`}</span>
+      {onReset && <button className="text-xs font-semibold text-brand hover:underline" onClick={onReset}>Reset filter</button>}
       {onExport && (
         <button className="btn btn-ghost ml-auto" disabled={busy || shown === 0} onClick={async () => { setBusy(true); try { await onExport() } finally { setBusy(false) } }}>
           <FileSpreadsheet size={16} />{busy ? 'Menyiapkan…' : 'Download Excel'}
