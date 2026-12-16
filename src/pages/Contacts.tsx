@@ -75,7 +75,7 @@ export default function Contacts() {
         subtitle="Customer (ormawa, instansi, perusahaan) dan supplier"
         actions={canSell(user) && <button className="btn btn-primary" onClick={() => setEditing({})}>+ Tambah Kontak</button>}
       />
-      <div className="card">
+      <div className="card overflow-hidden">
         <div className="border-b border-slate-100 p-4">
           <input className="input max-w-sm" placeholder="Cari nama, organisasi, nomor…" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>

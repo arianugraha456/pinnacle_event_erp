@@ -12,6 +12,8 @@ import SalesOrderDetail from './pages/SalesOrderDetail'
 import Invoices from './pages/Invoices'
 import InvoiceDetail from './pages/InvoiceDetail'
 import Products from './pages/Products'
+import WorkOrders from './pages/WorkOrders'
+import WorkOrderDetail from './pages/WorkOrderDetail'
 
 function Protected() {
   const { session, user, loading, signOut } = useAuth()
@@ -50,6 +52,8 @@ export default function App() {
             <Route path="invoice" element={<Invoices />} />
             <Route path="invoice/:id" element={<InvoiceDetail />} />
             <Route path="produk" element={<Products />} />
+            <Route path="work-order" element={<WorkOrders />} />
+            <Route path="work-order/:id" element={<WorkOrderDetail />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

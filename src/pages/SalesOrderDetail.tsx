@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
-import { canSell, useAuth } from '../lib/auth'
+import { canProduce, canSell, useAuth } from '../lib/auth'
+import { CreateWorkOrder, STAGE_CLS } from './WorkOrders'
 import { Badge, ErrorBox, Field, PageHeader } from '../components/ui'
 import { ItemsEditor, saveItems } from '../components/ItemsEditor'
-import { errMsg, INVOICE_STATUS, rupiah, tanggal } from '../lib/format'
+import { errMsg, INVOICE_STATUS, rupiah, tanggal, woStageLabel } from '../lib/format'
 import { SO_STATUS } from './SalesOrders'
-import type { Contact, Invoice, Item, Product, SalesOrder } from '../lib/types'
+import type { Contact, Invoice, Item, Product, SalesOrder, WorkOrder } from '../lib/types'
 
 export default function SalesOrderDetail() {
   const { id } = useParams()
@@ -24,6 +25,8 @@ export default function SalesOrderDetail() {
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [saved, setSaved] = useState(false)
+  const [wos, setWos] = useState<WorkOrder[]>([])
+  const [creatingWo, setCreatingWo] = useState(false)
 
   const load = useCallback(async () => {
     const { data } = await supabase.from('sales_orders').select('*').eq('id', id!).single()
@@ -32,6 +35,8 @@ export default function SalesOrderDetail() {
     setDriveLink(s.drive_link ?? '')
     setEventDate(s.event_date ?? '')
     setDiscount(Number(s.discount))
+    const { data: w } = await supabase.from('work_orders').select('*').eq('sales_order_id', id!)
+    setWos((w as WorkOrder[]) ?? [])
     const [{ data: its }, { data: c }, { data: inv }, { data: qt }] = await Promise.all([
       supabase.from('sales_order_items').select('*').eq('sales_order_id', id!).order('id'),
       supabase.from('contacts').select('*').eq('id', s.contact_id).single(),
@@ -160,8 +165,20 @@ export default function SalesOrderDetail() {
             </button>
           )}
           {!so.dp_reconciled && <p className="mt-3 text-xs text-slate-500">Purchase Order proyek dan Work Order baru bisa dibuat setelah DP direkonsiliasi oleh Owner.</p>}
+          <h2 className="mb-4 mt-8 font-semibold">Produksi</h2>
+          {wos.map((w) => (
+            <Link key={w.id} to={`/work-order/${w.id}`} className="mb-3 flex items-center justify-between rounded-xl border border-slate-200 p-4 hover:border-brand">
+              <div><div className="text-sm font-semibold">{w.wo_number}</div><div className="text-xs text-slate-500">target {tanggal(w.target_date)}</div></div>
+              <Badge cls={STAGE_CLS[w.stage]}>{woStageLabel(w.stage)}</Badge>
+            </Link>
+          ))}
+          {wos.length === 0 && (so.dp_reconciled
+            ? (canProduce(user) ? <button className="btn btn-primary w-full" onClick={() => setCreatingWo(true)}>Buat Work Order</button>
+              : <p className="text-xs text-slate-500">DP lunas. Menunggu tim produksi membuat Work Order.</p>)
+            : <p className="text-xs text-slate-500">Belum bisa dibuat: menunggu DP lunas.</p>)}
         </div>
       </div>
+      <CreateWorkOrder open={creatingWo} onClose={() => setCreatingWo(false)} presetSo={so} />
     </div>
   )
 }

@@ -45,7 +45,7 @@ export default function Quotations() {
         subtitle="Penawaran harga ke customer. Bisa direvisi selama negosiasi."
         actions={canSell(user) && <button className="btn btn-primary" onClick={openCreate}>+ Quotation Baru</button>}
       />
-      <div className="card">
+      <div className="card overflow-hidden">
         <div className="flex gap-2 border-b border-slate-100 p-4">
           {['', 'draft', 'sent', 'accepted', 'rejected'].map((s) => (
             <button key={s} onClick={() => setStatus(s)}

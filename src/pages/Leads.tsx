@@ -259,7 +259,7 @@ export default function Leads() {
           })}
         </div>
       ) : (
-        <div className="card">
+        <div className="card overflow-hidden">
           <table className="w-full">
             <thead className="bg-slate-50"><tr>
               <th className="th">Customer</th><th className="th">Produk</th><th className="th">Sumber</th><th className="th">Estimasi</th>

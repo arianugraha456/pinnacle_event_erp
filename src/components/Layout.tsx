@@ -2,18 +2,20 @@ import { NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import { ROLE_LABEL } from '../lib/format'
 import { Logo } from './Logo'
+import { Boxes, ClipboardList, Factory, FileText, LayoutDashboard, LogOut, Receipt, Target, Users } from 'lucide-react'
 
 const NAV = [
-  { to: '/', label: 'Dashboard', icon: '◧', end: true },
+  { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { section: 'CRM' },
-  { to: '/leads', label: 'Lead', icon: '◎' },
-  { to: '/kontak', label: 'Kontak / Mitra', icon: '☺' },
+  { to: '/leads', label: 'Lead', icon: Target },
+  { to: '/kontak', label: 'Kontak / Mitra', icon: Users },
   { section: 'Penjualan' },
-  { to: '/quotation', label: 'Quotation', icon: '✎' },
-  { to: '/sales-order', label: 'Sales Order', icon: '▤' },
-  { to: '/invoice', label: 'Invoice', icon: '₹' },
-  { section: 'Master' },
-  { to: '/produk', label: 'Produk', icon: '▦' },
+  { to: '/quotation', label: 'Quotation', icon: FileText },
+  { to: '/sales-order', label: 'Sales Order', icon: ClipboardList },
+  { to: '/invoice', label: 'Invoice', icon: Receipt },
+  { section: 'Produksi' },
+  { to: '/work-order', label: 'Work Order', icon: Factory },
+  { to: '/produk', label: 'Produk & Stok', icon: Boxes },
 ] as const
 
 export default function Layout() {
@@ -40,7 +42,7 @@ export default function Layout() {
                   }`
                 }
               >
-                <span className="w-4 text-center">{n.icon}</span>
+                <n.icon size={17} strokeWidth={1.8} />
                 {n.label}
               </NavLink>
             ),
@@ -49,7 +51,7 @@ export default function Layout() {
         <div className="m-3 rounded-2xl bg-white/15 p-4 backdrop-blur">
           <div className="text-sm font-medium">{user?.full_name}</div>
           <div className="mb-3 text-xs text-white/75">{ROLE_LABEL[user?.role ?? '']}</div>
-          <button onClick={signOut} className="text-xs text-white/80 hover:text-white">Keluar →</button>
+          <button onClick={signOut} className="text-xs text-white/80 hover:text-white"><LogOut size={13} className="mr-1 inline" />Keluar</button>
         </div>
       </aside>
       <main className="ml-60 flex-1 p-8 print:ml-0 print:p-0">

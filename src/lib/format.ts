@@ -47,3 +47,16 @@ export const INVOICE_STATUS: Record<string, { label: string; cls: string }> = {
 }
 
 export const ROLE_LABEL: Record<string, string> = { owner: 'Owner', sales: 'Sales', production: 'Produksi' }
+
+export const WO_STAGES = [
+  { key: 'persiapan', label: 'Persiapan', hint: 'Cek desain, siapkan bahan & PO' },
+  { key: 'produksi', label: 'Produksi', hint: 'Cetak / sablon / jahit' },
+  { key: 'finishing', label: 'Finishing', hint: 'Pasang aksesoris, QC, packing' },
+  { key: 'selesai', label: 'Selesai', hint: 'Siap kirim / diambil' },
+] as const
+
+export const woStageLabel = (s: string) => WO_STAGES.find((x) => x.key === s)?.label ?? s
+
+export const angka = (n: number | null | undefined) => new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }).format(Number(n ?? 0))
+
+export const PRODUCT_TYPE: Record<string, string> = { manufactured: 'Produksi sendiri', maklun: 'Maklun', raw_material: 'Bahan baku' }

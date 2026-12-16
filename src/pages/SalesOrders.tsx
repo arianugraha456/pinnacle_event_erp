@@ -20,7 +20,7 @@ export default function SalesOrders() {
   return (
     <div>
       <PageHeader title="Sales Order" subtitle="SO dibuat dari quotation yang diterima. Invoice DP terbit otomatis." />
-      <div className="card">
+      <div className="card overflow-hidden">
         <table className="w-full">
           <thead className="bg-slate-50"><tr>
             <th className="th">No. SO</th><th className="th">Customer</th><th className="th">Tanggal</th><th className="th">Event</th>

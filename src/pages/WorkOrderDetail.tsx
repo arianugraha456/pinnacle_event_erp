@@ -1,0 +1,244 @@
+import { useCallback, useEffect, useState } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import { ArrowLeft, ArrowRight, Check, ExternalLink, Printer, Trash2 } from 'lucide-react'
+import { supabase } from '../lib/supabase'
+import { canProduce, useAuth } from '../lib/auth'
+import { Badge, Empty, ErrorBox, Field, PageHeader } from '../components/ui'
+import { DocHeader } from '../components/DocHeader'
+import { angka, errMsg, rupiah, tanggal, WO_STAGES, woStageLabel } from '../lib/format'
+import { isLate, STAGE_CLS } from './WorkOrders'
+import type { AppUser, Contact, Item, MaterialUsage, Product, SalesOrder, WorkOrder } from '../lib/types'
+
+interface StageLog { id: string; from_stage: string | null; to_stage: string; changed_at: string; app_users?: { full_name: string } | null }
+
+export default function WorkOrderDetail() {
+  const { id } = useParams()
+  const { user } = useAuth()
+  const [wo, setWo] = useState<WorkOrder | null>(null)
+  const [so, setSo] = useState<SalesOrder | null>(null)
+  const [contact, setContact] = useState<Contact | null>(null)
+  const [items, setItems] = useState<Item[]>([])
+  const [usage, setUsage] = useState<MaterialUsage[]>([])
+  const [logs, setLogs] = useState<StageLog[]>([])
+  const [materials, setMaterials] = useState<Product[]>([])
+  const [users, setUsers] = useState<AppUser[]>([])
+  const [form, setForm] = useState({ target_date: '', assigned_to: '', notes: '', drive_link: '' })
+  const [use, setUse] = useState({ product_id: '', qty: '' })
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const editable = canProduce(user)
+
+  const load = useCallback(async () => {
+    const { data } = await supabase.from('work_orders').select('*, app_users(full_name)').eq('id', id!).single()
+    if (!data) return
+    const w = data as WorkOrder
+    const { data: s } = await supabase.from('sales_orders').select('*').eq('id', w.sales_order_id).single()
+    const [{ data: c }, { data: its }, { data: u }, { data: l }] = await Promise.all([
+      supabase.from('contacts').select('*').eq('id', (s as SalesOrder).contact_id).single(),
+      supabase.from('sales_order_items').select('*').eq('sales_order_id', w.sales_order_id).order('id'),
+      supabase.from('wo_material_usage').select('*, products(name, sku, uom)').eq('work_order_id', w.id).order('recorded_at'),
+      supabase.from('wo_stage_logs').select('*, app_users(full_name)').eq('work_order_id', w.id).order('changed_at'),
+    ])
+    setSo(s as SalesOrder)
+    setContact(c as Contact)
+    setItems((its as Item[]) ?? [])
+    setUsage((u as MaterialUsage[]) ?? [])
+    setLogs((l as StageLog[]) ?? [])
+    setForm({ target_date: w.target_date ?? '', assigned_to: w.assigned_to ?? '', notes: w.notes ?? '', drive_link: w.drive_link ?? '' })
+    setWo(w)
+  }, [id])
+
+  const loadMaterials = useCallback(() => {
+    supabase.from('products').select('*').eq('product_type', 'raw_material').order('name').then(({ data }) => setMaterials((data as Product[]) ?? []))
+  }, [])
+
+  useEffect(() => {
+    load()
+    loadMaterials()
+    supabase.from('app_users').select('*').eq('is_active', true).then(({ data }) => setUsers((data as AppUser[]) ?? []))
+  }, [load, loadMaterials])
+
+  if (!wo || !so) return <div className="text-sm text-slate-400">Memuat…</div>
+
+  const idx = WO_STAGES.findIndex((s) => s.key === wo.stage)
+  const next = WO_STAGES[idx + 1]
+  const prev = WO_STAGES[idx - 1]
+  const hpp = usage.reduce((a, u) => a + Number(u.line_cost), 0)
+  const revenue = Number(so.total)
+  const margin = revenue - hpp
+  const enteredAt = (stage: string) => logs.filter((l) => l.to_stage === stage).at(-1)
+
+  const run = async (fn: () => PromiseLike<{ error: unknown }>) => {
+    setBusy(true)
+    setError(null)
+    const { error } = await fn()
+    if (error) setError(errMsg(error))
+    await Promise.all([load(), loadMaterials()])
+    setBusy(false)
+  }
+
+  const moveStage = (stage: string) => run(() => supabase.from('work_orders').update({ stage }).eq('id', wo.id))
+  const saveInfo = () => run(() => supabase.from('work_orders').update({
+    target_date: form.target_date || null, assigned_to: form.assigned_to || null, notes: form.notes || null, drive_link: form.drive_link || null,
+  }).eq('id', wo.id))
+  const addUsage = () => run(async () => {
+    const r = await supabase.from('wo_material_usage').insert({ work_order_id: wo.id, product_id: use.product_id, qty_used: Number(use.qty), unit_cost: 0, line_cost: 0 })
+    if (!r.error) setUse({ product_id: '', qty: '' })
+    return r
+  })
+  const removeUsage = (u: MaterialUsage) => run(() => supabase.from('wo_material_usage').delete().eq('id', u.id))
+  const selected = materials.find((m) => m.id === use.product_id)
+
+  return (
+    <div>
+      <PageHeader
+        title={wo.wo_number}
+        subtitle={`${contact?.organization_name || contact?.name || ''} · ${so.so_number}`}
+        actions={<>
+          <Badge cls={`${STAGE_CLS[wo.stage]} self-center`}>{woStageLabel(wo.stage)}</Badge>
+          {isLate(wo) && <Badge cls="bg-ink text-lime self-center">Terlambat</Badge>}
+          <button className="btn btn-ghost" onClick={() => window.print()}><Printer size={16} />Cetak SPK</button>
+          {editable && prev && <button className="btn btn-ghost" disabled={busy} onClick={() => moveStage(prev.key)}><ArrowLeft size={16} />{prev.label}</button>}
+          {editable && next && (
+            <button className={`btn ${next.key === 'selesai' ? 'btn-lime' : 'btn-primary'}`} disabled={busy} onClick={() => moveStage(next.key)}>
+              {next.key === 'selesai' ? <><Check size={16} />Tandai Selesai</> : <>Lanjut ke {next.label}<ArrowRight size={16} /></>}
+            </button>
+          )}
+        </>}
+      />
+      <ErrorBox error={error} />
+
+      {/* stepper */}
+      <div className="card no-print mb-6 p-6">
+        <ol className="grid grid-cols-4 gap-2">
+          {WO_STAGES.map((s, i) => {
+            const done = i < idx || wo.stage === 'selesai'
+            const current = i === idx && wo.stage !== 'selesai'
+            const log = enteredAt(s.key)
+            return (
+              <li key={s.key} className="relative">
+                <div className={`h-1.5 rounded-full ${done ? 'bg-lime' : current ? 'bg-brand' : 'bg-slate-100'}`} />
+                <div className="mt-3 flex items-center gap-2">
+                  <span className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold ${done ? 'bg-lime text-ink' : current ? 'bg-brand text-white' : 'bg-slate-100 text-slate-500'}`}>
+                    {done ? <Check size={14} /> : i + 1}
+                  </span>
+                  <span className={`text-sm font-semibold ${current ? 'text-brand' : ''}`}>{s.label}</span>
+                </div>
+                <div className="mt-1 pl-8 text-xs text-slate-500">
+                  {log ? <>{tanggal(log.changed_at)}{log.app_users?.full_name ? ` · ${log.app_users.full_name}` : ''}</> : s.hint}
+                </div>
+              </li>
+            )
+          })}
+        </ol>
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-3">
+        <div className="space-y-6 lg:col-span-2">
+          <div className="card print-area p-6">
+            <div className="hidden print:block"><DocHeader title="Surat Perintah Kerja" number={wo.wo_number} /></div>
+            <h2 className="mb-4 font-semibold">Yang harus diproduksi</h2>
+            <table className="w-full">
+              <thead className="bg-slate-50"><tr><th className="th">Deskripsi</th><th className="th text-right">Qty</th></tr></thead>
+              <tbody className="divide-y divide-slate-100">
+                {items.map((it) => <tr key={it.id}><td className="td">{it.description}</td><td className="td text-right font-semibold">{angka(it.qty)}</td></tr>)}
+              </tbody>
+            </table>
+            <div className="mt-4 grid gap-4 text-sm md:grid-cols-3">
+              <div><div className="label">Tanggal event</div>{tanggal(so.event_date)}</div>
+              <div><div className="label">Target selesai</div>{tanggal(wo.target_date)}</div>
+              <div><div className="label">Desain</div>{wo.drive_link ? <a className="inline-flex items-center gap-1 text-brand" href={wo.drive_link} target="_blank" rel="noreferrer">Buka Google Drive <ExternalLink size={13} /></a> : '-'}</div>
+            </div>
+            {wo.notes && <p className="mt-4 whitespace-pre-wrap rounded-xl bg-slate-50 p-3 text-sm">{wo.notes}</p>}
+          </div>
+
+          <div className="card no-print p-6">
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="font-semibold">Pemakaian bahan baku</h2>
+              <span className="text-xs text-slate-500">Mengurangi stok otomatis dan menjadi HPP</span>
+            </div>
+            <table className="w-full">
+              <thead className="bg-slate-50"><tr>
+                <th className="th">Bahan</th><th className="th text-right">Qty</th><th className="th text-right">Harga pokok</th><th className="th text-right">Biaya</th>{editable && <th className="th w-10" />}
+              </tr></thead>
+              <tbody className="divide-y divide-slate-100">
+                {usage.map((u) => (
+                  <tr key={u.id}>
+                    <td className="td">{u.products?.name} <span className="text-xs text-slate-400">{u.products?.sku}</span></td>
+                    <td className="td text-right">{angka(u.qty_used)} {u.products?.uom}</td>
+                    <td className="td text-right">{rupiah(u.unit_cost)}</td>
+                    <td className="td text-right font-semibold">{rupiah(u.line_cost)}</td>
+                    {editable && <td className="td text-center"><button className="text-slate-400 hover:text-ink" aria-label="Hapus" disabled={busy} onClick={() => removeUsage(u)}><Trash2 size={15} /></button></td>}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {usage.length === 0 && <Empty>Belum ada bahan yang dicatat.</Empty>}
+            {editable && (
+              <div className="mt-4 flex flex-wrap items-end gap-3 rounded-xl bg-slate-50 p-4">
+                <Field label="Bahan baku" className="min-w-56 flex-1">
+                  <select className="input" value={use.product_id} onChange={(e) => setUse({ ...use, product_id: e.target.value })}>
+                    <option value="">Pilih bahan…</option>
+                    {materials.map((m) => <option key={m.id} value={m.id}>{m.name} (stok {angka(m.current_stock)} {m.uom})</option>)}
+                  </select>
+                </Field>
+                <Field label={`Qty${selected ? ` (${selected.uom})` : ''}`} className="w-32">
+                  <input className="input" type="number" min="0" step="any" value={use.qty} onChange={(e) => setUse({ ...use, qty: e.target.value })} />
+                </Field>
+                <button className="btn btn-primary" disabled={busy || !use.product_id || !Number(use.qty)} onClick={addUsage}>Catat</button>
+                {materials.length === 0 && <p className="w-full text-xs text-slate-500">Belum ada produk bertipe bahan baku. Tambahkan di menu Produk & Stok.</p>}
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="no-print space-y-6">
+          <div className="card p-6">
+            <h2 className="mb-4 font-semibold">HPP & margin</h2>
+            <div className="space-y-2 text-sm">
+              <div className="flex justify-between"><span className="text-slate-500">Nilai SO</span><span>{rupiah(revenue)}</span></div>
+              <div className="flex justify-between"><span className="text-slate-500">HPP bahan</span><span>{rupiah(hpp)}</span></div>
+              <div className="flex justify-between border-t border-slate-100 pt-2 font-semibold"><span>Margin kotor</span><span>{rupiah(margin)}</span></div>
+              <div className="flex justify-between text-xs text-slate-500"><span>Margin %</span><span>{revenue ? angka((margin / revenue) * 100) : 0}%</span></div>
+            </div>
+            <Link to={`/sales-order/${so.id}`} className="mt-4 inline-block text-sm text-brand">Lihat Sales Order →</Link>
+          </div>
+
+          <div className="card p-6">
+            <h2 className="mb-4 font-semibold">Info WO</h2>
+            <div className="space-y-3">
+              <Field label="Target selesai">
+                <input className="input" type="date" disabled={!editable} value={form.target_date} onChange={(e) => setForm({ ...form, target_date: e.target.value })} />
+              </Field>
+              <Field label="PIC produksi">
+                <select className="input" disabled={!editable} value={form.assigned_to} onChange={(e) => setForm({ ...form, assigned_to: e.target.value })}>
+                  <option value="">-</option>
+                  {users.filter((u) => u.role !== 'sales').map((u) => <option key={u.id} value={u.id}>{u.full_name}</option>)}
+                </select>
+              </Field>
+              <Field label="Link desain (Google Drive)">
+                <input className="input" type="url" disabled={!editable} value={form.drive_link} onChange={(e) => setForm({ ...form, drive_link: e.target.value })} />
+              </Field>
+              <Field label="Catatan produksi">
+                <textarea className="input" rows={3} disabled={!editable} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
+              </Field>
+              {editable && <button className="btn btn-ghost w-full" disabled={busy} onClick={saveInfo}>Simpan info</button>}
+            </div>
+          </div>
+
+          <div className="card p-6">
+            <h2 className="mb-4 font-semibold">Riwayat</h2>
+            <ol className="space-y-3 border-l-2 border-slate-100 pl-4 text-sm">
+              {logs.map((l) => (
+                <li key={l.id}>
+                  <div className="font-semibold">{l.from_stage ? `${woStageLabel(l.from_stage)} → ${woStageLabel(l.to_stage)}` : 'WO dibuat'}</div>
+                  <div className="text-xs text-slate-500">{new Date(l.changed_at).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })}{l.app_users?.full_name ? ` · ${l.app_users.full_name}` : ''}</div>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}

@@ -17,7 +17,7 @@ export default function Invoices() {
   return (
     <div>
       <PageHeader title="Invoice Penjualan" subtitle="Hanya dua termin: DP dan Pelunasan. Pembayaran dicatat oleh Owner." />
-      <div className="card">
+      <div className="card overflow-hidden">
         <div className="flex gap-2 border-b border-slate-100 p-4">
           {['', 'unpaid', 'partial', 'paid'].map((s) => (
             <button key={s} onClick={() => setStatus(s)} className={`rounded-full px-3 py-1 text-sm ${status === s ? 'bg-ink text-white' : 'bg-slate-100 text-slate-600'}`}>

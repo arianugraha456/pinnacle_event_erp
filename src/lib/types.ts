@@ -41,3 +41,16 @@ export interface Invoice {
   amount: number; amount_paid: number; status: InvoiceStatus; due_date: string | null; created_at: string
   sales_orders?: (Pick<SalesOrder, 'so_number' | 'contact_id'> & { contacts?: Pick<Contact, 'name' | 'organization_name'> | null }) | null
 }
+
+export type WoStage = 'persiapan' | 'produksi' | 'finishing' | 'selesai'
+export interface WorkOrder {
+  id: string; sales_order_id: string; wo_number: string; stage: WoStage; drive_link: string | null
+  started_at: string | null; finished_at: string | null; created_at: string; updated_at: string
+  target_date: string | null; assigned_to: string | null; notes: string | null
+  sales_orders?: (Pick<SalesOrder, 'so_number' | 'event_date' | 'total'> & { contacts?: Pick<Contact, 'name' | 'organization_name'> | null }) | null
+  app_users?: Pick<AppUser, 'full_name'> | null
+}
+export interface MaterialUsage {
+  id: string; work_order_id: string; product_id: string; qty_used: number; unit_cost: number; line_cost: number; recorded_at: string
+  products?: Pick<Product, 'name' | 'sku' | 'uom'> | null
+}

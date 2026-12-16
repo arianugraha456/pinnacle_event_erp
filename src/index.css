@@ -10,7 +10,7 @@
   --font-weight-bold: 600;
 
   --color-brand: #004BFF;
-  --color-brand-dark: #0000F0;
+  --color-brand-dark: #0039C2;
   --color-brand-80: #336FFF;
   --color-brand-60: #6693FF;
   --color-brand-40: #99B7FF;
@@ -43,12 +43,13 @@
   --color-blue-50: #CCDBFF;
 }
 
+html { font-size: 14px; }
 html, body, #root { height: 100%; }
-body { @apply bg-[#F5F7FA] text-ink antialiased; }
+body { @apply bg-[#F1F3F7] text-ink antialiased; }
 h1, h2 { letter-spacing: -0.03em; }
 
-.sidebar-gradient { background: linear-gradient(180deg, #0033B8 0%, #004BFF 45%, #3D8BFF 100%); }
-.brand-gradient { background: linear-gradient(180deg, #0000F0 0%, #004BFF 55%, #0080FF 100%); }
+.sidebar-gradient { background: linear-gradient(180deg, #0A1D4F 0%, #0B2A72 45%, #0F3C99 100%); }
+.brand-gradient { background: linear-gradient(160deg, #0A1D4F 0%, #0B2A72 50%, #0F3C99 100%); }
 .brand-grid {
   background-image:
     linear-gradient(rgba(255,255,255,.10) 1px, transparent 1px),
