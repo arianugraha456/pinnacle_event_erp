@@ -188,6 +188,8 @@ Users who are not in `app_users` see nothing.
     - The same "Tracking pesanan" strip is on the Quotation, SO, Invoice, WO and project PO pages.
 22. **Access matrix** (`components/AccessMatrix.tsx`, under Pengaturan → Pengguna & Akses). It is a per-area, per-role table of what each role can manage or view, plus the flow and account rules. It **documents** the rules that RLS and triggers enforce; it is not editable per user.
 
+23. **Master SKU Pinnacle** (migrations `20261217150000_service_product_type`, `20261217151000_pinnacle_master_sku`): the 45 SKUs from the client's sheet "Master SKU" (LAN, TIC, MERCH, PACK, ADD). Name = "Produk · Deskripsi". Type: lanyard-strap items are Produksi sendiri (LAN001–004, LAN008–011, TIC008–011, MERCH004), ADD001–003 are the new type **Jasa** (`service`: sold on QT/SO/invoice, no stock, no WO, no PO; `move_stock` and delivery skip it), the rest Maklun. No prices in the sheet (prices are set per quotation).
+
 ## Railway
 - Project "pinnacle-event-erp", service `erp-web` (id 428ac78a-91a8-41c0-a0b6-ee06aca7af90), env production. It deploys from branch `claude/project-thread-64h63v`.
 - Build variables: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`. They are build-time, so a change needs a rebuild.

@@ -14,7 +14,7 @@ export interface Contact {
   phone: string | null; email: string | null; address: string | null; notes: string | null; created_at: string
 }
 export interface Product {
-  id: string; sku: string; name: string; product_type: 'manufactured' | 'maklun' | 'raw_material'
+  id: string; sku: string; name: string; product_type: 'manufactured' | 'maklun' | 'service' | 'raw_material'
   uom: string; is_stocked: boolean; current_stock: number; unit_cost: number; reorder_point: number
 }
 export interface Lead {

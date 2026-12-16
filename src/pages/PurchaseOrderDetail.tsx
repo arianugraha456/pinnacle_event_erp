@@ -38,7 +38,7 @@ export default function PurchaseOrderDetail() {
 
   useEffect(() => {
     load()
-    supabase.from('products').select('*').neq('product_type', 'manufactured').order('product_type').order('name').then(({ data }) => setProducts((data as Product[]) ?? []))
+    supabase.from('products').select('*').in('product_type', ['maklun', 'raw_material']).order('product_type').order('name').then(({ data }) => setProducts((data as Product[]) ?? []))
   }, [load])
 
   if (!po) return <div className="text-sm text-slate-400">Memuat…</div>

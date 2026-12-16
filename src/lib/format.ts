@@ -88,7 +88,7 @@ export const woStageLabel = (s: string) => WO_STAGES.find((x) => x.key === s)?.l
 
 export const angka = (n: number | null | undefined) => new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }).format(Number(n ?? 0))
 
-export const PRODUCT_TYPE: Record<string, string> = { manufactured: 'Produksi sendiri', maklun: 'Maklun', raw_material: 'Bahan baku' }
+export const PRODUCT_TYPE: Record<string, string> = { manufactured: 'Produksi sendiri', maklun: 'Maklun', service: 'Jasa', raw_material: 'Bahan baku' }
 
 export const PO_STATUS: Record<string, { label: string; cls: string }> = {
   draft: { label: 'Draft', cls: 'bg-slate-100 text-slate-600' },

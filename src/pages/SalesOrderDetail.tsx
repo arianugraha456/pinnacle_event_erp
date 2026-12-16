@@ -69,7 +69,7 @@ export default function SalesOrderDetail() {
 
   useEffect(() => {
     load()
-    supabase.from('products').select('*').in('product_type', ['manufactured', 'maklun']).order('name').then(({ data }) => setProducts((data as Product[]) ?? []))
+    supabase.from('products').select('*').in('product_type', ['manufactured', 'maklun', 'service']).order('sku').order('name').then(({ data }) => setProducts((data as Product[]) ?? []))
   }, [load])
 
   if (!so) return <div className="text-sm text-slate-400">Memuat…</div>

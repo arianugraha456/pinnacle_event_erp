@@ -65,7 +65,7 @@ export default function QuotationEdit() {
 
   useEffect(() => {
     load()
-    supabase.from('products').select('*').in('product_type', ['manufactured', 'maklun']).order('name').then(({ data }) => setProducts((data as Product[]) ?? []))
+    supabase.from('products').select('*').in('product_type', ['manufactured', 'maklun', 'service']).order('sku').order('name').then(({ data }) => setProducts((data as Product[]) ?? []))
     supabase.from('app_settings').select('value').eq('key', 'dp_percent').maybeSingle().then(({ data }) => data && setDpPercent(Number(data.value)))
   }, [load])
 

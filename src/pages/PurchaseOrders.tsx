@@ -52,7 +52,7 @@ export function CreatePurchaseOrder({ open, onClose, presetSo, reorder }: {
       if (error) throw error
       if (reorder) {
         // pre-fill with every regular stock item at or below its reorder point
-        const [{ data: prods }, usage] = await Promise.all([supabase.from('products').select('*').neq('product_type', 'manufactured'), loadUsage90()])
+        const [{ data: prods }, usage] = await Promise.all([supabase.from('products').select('*').in('product_type', ['maklun', 'raw_material']), loadUsage90()])
         const low = ((prods as Product[]) ?? []).filter((p) => stockHealth(p, usage[p.id] ?? 0) === 'reorder')
         if (low.length) {
           const rows = low.map((p) => ({

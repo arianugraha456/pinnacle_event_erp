@@ -11,8 +11,8 @@ import type { Product } from '../lib/types'
 
 const UOM = ['pcs', 'meter', 'roll', 'kg', 'gram', 'lusin', 'set', 'unit']
 
-// stock is tracked for every product except lanyard (made to order)
-export const tracked = (p: Pick<Product, 'product_type'>) => p.product_type !== 'manufactured'
+// stock is tracked for every product except lanyard (made to order) and services
+export const tracked = (p: Pick<Product, 'product_type'>) => p.product_type !== 'manufactured' && p.product_type !== 'service'
 export type StockHealth = 'reorder' | 'over' | 'idle' | 'ok'
 export function stockHealth(p: Product, usage90: number): StockHealth {
   const stock = Number(p.current_stock)
@@ -125,7 +125,7 @@ export default function Products() {
       </ListToolbar>
       <div className="card overflow-hidden">
         <div className="flex gap-2 border-b border-slate-100 p-4">
-          {['', 'raw_material', 'manufactured', 'maklun'].map((t) => (
+          {['', 'raw_material', 'manufactured', 'maklun', 'service'].map((t) => (
             <button key={t} onClick={() => setType(t)} className={`rounded-full px-3 py-1 text-sm ${type === t ? 'bg-night text-white' : 'bg-slate-100 text-slate-600'}`}>
               {t ? PRODUCT_TYPE[t] : 'Semua'}
             </button>
@@ -139,7 +139,7 @@ export default function Products() {
                 <td className="td font-mono text-xs">{r.sku}</td>
                 <td className={`td font-semibold ${canEdit ? 'cursor-pointer hover:text-brand' : ''}`} onClick={() => canEdit && setEditing(r)}>{r.name}</td>
                 <td className="td">{PRODUCT_TYPE[r.product_type]}</td>
-                <td className={`td text-right ${health(r) === 'reorder' ? 'font-semibold text-brand' : ''}`}>{tracked(r) ? `${angka(r.current_stock)} ${r.uom}` : 'dibuat per pesanan'}</td>
+                <td className={`td text-right ${health(r) === 'reorder' ? 'font-semibold text-brand' : ''}`}>{tracked(r) ? `${angka(r.current_stock)} ${r.uom}` : r.product_type === 'service' ? 'jasa' : 'dibuat per pesanan'}</td>
                 <td className="td text-right">{tracked(r) && r.is_stocked ? angka(r.reorder_point) : '-'}</td>
                 <td className="td text-right">{tracked(r) ? angka(usage[r.id] ?? 0) : '-'}</td>
                 <td className="td text-right">{rupiah(r.unit_cost)}</td>
