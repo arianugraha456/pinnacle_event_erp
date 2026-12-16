@@ -8,8 +8,8 @@ import { BookOpen, Boxes, Gauge, ClipboardList, Factory, FileText, LayoutDashboa
 const NAV = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { section: 'CRM' },
-  { to: '/leads', label: 'Lead', icon: Target },
   { to: '/kontak', label: 'Kontak / Mitra', icon: Users },
+  { to: '/leads', label: 'Lead', icon: Target },
   { section: 'Penjualan' },
   { to: '/quotation', label: 'Quotation', icon: FileText },
   { to: '/sales-order', label: 'Sales Order', icon: ClipboardList },
