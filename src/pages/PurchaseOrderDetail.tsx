@@ -116,7 +116,7 @@ export default function PurchaseOrderDetail() {
       />
       <ErrorBox error={error} />
       {po.status === 'ordered' && <div className="no-print mb-4 rounded-lg bg-blue-50 px-4 py-3 text-sm text-brand">{po.kind === 'project'
-        ? 'Saat barang datang, klik Barang Diterima. Barang dicatat sebagai persediaan proyek (tidak masuk stok umum) dan utang supplier. Saat Sales Order dikirim, nilai PO ini menjadi HPP pesanan tersebut.'
+        ? 'Saat barang datang, klik Barang Diterima. Nilai PO ini langsung dibukukan sebagai HPP pesanan tersebut (tidak masuk stok umum maupun BOM) dan sebagai utang supplier.'
         : 'Saat barang datang, klik Barang Diterima. Stok bertambah, harga pokok dihitung ulang (rata-rata bergerak), dan nilai PO masuk sebagai persediaan dan utang supplier.'}</div>}
 
       <div className="card print-area p-8">

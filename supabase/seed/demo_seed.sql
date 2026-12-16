@@ -424,13 +424,9 @@ begin
            left join public.sales_orders s on s.id = po.sales_order_id loop
     if r.status = 'received' then
       perform private.post_journal('po_receipt', r.id, (r.received_at at time zone 'Asia/Jakarta')::date,
-        'Penerimaan ' || r.po_number || ' · ' || r.sup,
-        case when r.kind = 'stock' then private.coa('1-1400') when r.delivered_at < r.received_at then private.coa('5-2000') else private.coa('1-1410') end,
+        case when r.kind = 'project' then 'HPP maklun ' else 'Penerimaan ' end || r.po_number || ' · ' || r.sup,
+        case when r.kind = 'stock' then private.coa('1-1400') else private.coa('5-2000') end,
         private.coa('2-1100'), r.total);
-      if r.kind = 'project' and r.delivered_at >= r.received_at then
-        perform private.post_journal('po_project_cost', r.id, (r.delivered_at at time zone 'Asia/Jakarta')::date,
-          'HPP ' || r.po_number || ' · ' || r.so_number, private.coa('5-2000'), private.coa('1-1410'), r.total);
-      end if;
     end if;
     if r.paid_at is not null then
       perform private.post_journal('po_payment', r.id, (r.paid_at at time zone 'Asia/Jakarta')::date,

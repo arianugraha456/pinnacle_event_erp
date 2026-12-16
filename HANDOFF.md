@@ -45,6 +45,7 @@ supabase/
   6. `20261216200000_fix_po_role_guard.sql`: fixes the PO role guard in `po_before`. It used `current_user = 'authenticated'`, which is never true inside a security definer trigger, so production could create a project PO or set `paid_at` directly. Now it checks `auth.uid() is not null`.
   7. `20261216210000_project_po_hpp.sql`: project PO cost becomes the HPP of its SO. It adds COA 1-1410, rewrites `po_after` and `deliver_sales_order`, and adds `maklun_cost`/`po_open` to `v_sales_order_hpp`.
   8. `20261216220000_production_capacity.sql`: `production_staff` table (daily capacity in pcs per day), `work_orders.staff_id`, and `app_settings.work_days_per_week` = 6.
+  9. `20261216230000_maklun_direct_hpp.sql`: client rule. A maklun (project) PO is **not** part of the BOM or WO material and is not held as inventory. When it is received, its cost goes straight to the HPP of its SO (Dr 5-2000 / Cr 2-1100). The old 1-1410 journals were re-posted. 1-1410 stays in the COA but is unused.
 - Postgres functions live in schema `private`, run as security definer with search_path `''`. Public RPCs are security invoker.
 
 ## Roles (enforced in the database by RLS and triggers, not only in the UI)
@@ -74,12 +75,11 @@ Users who are not in `app_users` see nothing.
 5. **Purchase Order.**
    - Status flow: draft → ordered → received, or cancelled.
    - **Stock PO** received: stock goes up, `unit_cost` is recalculated as a moving average, and the journal posts Dr Persediaan (1-1400) / Cr Utang Usaha (2-1100).
-   - **Project PO** (maklun for one SO) received: general stock is **not** changed. The journal posts Dr Persediaan Barang Proyek (1-1410) / Cr Utang Usaha. If the SO has already been delivered, it posts Dr HPP 5-2000 directly.
+   - **Project PO** (maklun for one SO) received: general stock and the BOM are **not** touched. The journal posts Dr **HPP 5-2000** / Cr Utang Usaha right away, so the cost is the HPP of that sale.
    - Supplier payment uses `pay_purchase_order` (owner only) and posts Dr Utang Usaha / Cr Kas or Bank.
 6. **Stock.** Every product except `manufactured` (lanyards, made to order) is tracked and cannot go negative. `is_stocked` means "regular stock, watch the reorder point". `reorder_point` is set per SKU. The Products page shows reorder, overstock and idle-for-90-days items and can create a stock PO for low items.
 7. **Work Order.** Stages are persiapan → produksi → finishing → selesai. Material usage reduces stock and posts HPP bahan baku (5-1000).
 8. **Delivery.** `deliver_sales_order` requires the DP paid and the WO selesai if the SO contains lanyards. A project PO that is still draft or ordered **blocks delivery**: the maklun goods must arrive first. It then:
-   - moves each received project PO from 1-1410 to HPP 5-2000 (`po_project_cost`)
    - issues from general stock only the non-manufactured items that a project PO does not cover (`so_stock_issues`, HPP 5-2000)
    - sets `delivered_at`
    - creates the Pelunasan invoice automatically
@@ -110,9 +110,9 @@ All data is dummy data. `supabase/seed/demo_seed.sql` **wipes all transactional 
 - WO with staff, material and stages
 - delivery (HPP) → pelunasan
 
-At the end it renumbers documents by date and re-posts the journals. Result: about 141 leads, 88 SO, 87 WO, plus stock and project POs. It includes 4 production staff (one inactive) and leaves some December work open (WOs in progress, POs not received, invoices and supplier bills unpaid). Checked: every journal is balanced; 1-1400 = stock subledger; 1-1410 = received project POs not yet delivered; AP = unpaid POs; HPP GL = `v_sales_order_hpp`. Deleting data through Supabase asks for user confirmation.
+At the end it renumbers documents by date and re-posts the journals. Result: about 141 leads, 88 SO, 87 WO, plus stock and project POs. It includes 4 production staff (one inactive) and leaves some December work open (WOs in progress, POs not received, invoices and supplier bills unpaid). Checked: every journal is balanced; 1-1400 = stock subledger; AP = unpaid POs; HPP GL = `v_sales_order_hpp`. Deleting data through Supabase asks for user confirmation.
 
-**E2E test (database, rolled back), 16 Dec 2026:** ran the full flow with impersonation of each role. All steps pass: the gates (WO/PO before DP, delivery before the project PO is received) and the role blocks (sales cannot pay or add staff; production cannot pay a PO or create a project PO). Final HPP = material + maklun, and the journals are balanced.
+**E2E test (database, rolled back), 16 Dec 2026:** ran the full flow with impersonation of each role. All steps pass: the gates (WO/PO before DP, delivery before the project PO is received) and the role blocks (sales cannot pay or add staff; production cannot pay a PO or create a project PO). Final HPP = material + maklun, and the journals are balanced. After migration 9: receiving a maklun PO adds exactly the PO value to HPP, and delivery does not add it again.
 
 ## Open items
 - DP percentage is not confirmed by the client. 50% is a placeholder in `app_settings.dp_percent`.

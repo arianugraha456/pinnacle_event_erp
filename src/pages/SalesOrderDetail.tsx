@@ -100,7 +100,7 @@ export default function SalesOrderDetail() {
   const readyToShip = so.dp_reconciled && !so.delivered_at && so.status !== 'cancelled' && (!needsWo || woDone) && openPo.length === 0
 
   const deliver = async () => {
-    if (!window.confirm('Tandai barang sudah dikirim? Biaya PO proyek dan barang dari stok dibukukan sebagai HPP pesanan ini, lalu Invoice Pelunasan terbit otomatis.')) return
+    if (!window.confirm('Tandai barang sudah dikirim? Barang dari stok dibukukan sebagai HPP pesanan ini (PO maklun sudah jadi HPP saat diterima), lalu Invoice Pelunasan terbit otomatis.')) return
     setBusy(true)
     setError(null)
     const { error } = await supabase.rpc('deliver_sales_order', { p_so: so.id })
@@ -200,7 +200,7 @@ export default function SalesOrderDetail() {
           {hpp && Number(hpp.total_hpp) > 0 && (
             <>
               <h2 className="mb-1 mt-8 font-semibold">HPP & Margin proyek</h2>
-              <p className="mb-3 text-xs text-slate-500">{so.delivered_at ? 'Final, sudah dibukukan saat barang dikirim.' : 'Perkiraan: biaya PO proyek dihitung sejak dipesan, dibukukan sebagai HPP saat barang dikirim.'}</p>
+              <p className="mb-3 text-xs text-slate-500">{so.delivered_at ? 'Final: pesanan sudah dikirim.' : 'Biaya PO maklun langsung menjadi HPP pesanan ini saat barang diterima (tidak lewat BOM). Barang dari stok dibukukan saat dikirim.'}</p>
               <div className="space-y-1 text-sm">
                 <div className="flex justify-between"><span className="text-slate-500">Bahan baku (WO)</span><span>{rupiah(hpp.material_cost)}</span></div>
                 <div className="flex justify-between"><span className="text-slate-500">PO maklun proyek</span><span>{rupiah(hpp.maklun_cost)}</span></div>
