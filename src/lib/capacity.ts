@@ -1,14 +1,23 @@
 import { supabase } from './supabase'
 import { iso } from './finance'
 
-// Production capacity: lanyard pieces still to be made vs what the active team can make per working day.
+// Production capacity.
+//
+// Two modes (app_settings.capacity_per_staff):
+//   0 = per product (default): products.daily_capacity = pcs per working day the whole team makes of that product.
+//   1 = per person per product: staff_product_capacity, falling back to the person's default daily_capacity; 0 = does not make it.
+//
+// Work is measured in person-days so both modes share one scale: the team has one person-day per active member per
+// working day. A job's effort = sum over its products of remaining pcs / pcs per person-day.
 // Remaining work per stage: a WO in "produksi" is roughly 40% done, in "finishing" 80% done.
 export const REMAINING: Record<string, number> = { persiapan: 1, produksi: 0.6, finishing: 0.2, selesai: 0 }
 
 export interface Staff {
   id: string; name: string; position: string | null; daily_capacity: number; is_active: boolean; notes: string | null
 }
+export interface MadeProduct { id: string; sku: string; name: string; daily_capacity: number | null }
 
+export interface JobLine { productId: string; qty: number; remaining: number }
 export interface Job {
   key: string                 // WO id, or "so:<id>" for a sales order that is ready but has no WO yet
   woId: string | null
@@ -18,12 +27,18 @@ export interface Job {
   stage: string               // WO stage, "antre" when there is no WO yet
   qty: number                 // lanyard pcs in the order
   remaining: number           // pcs still to produce
+  lines: JobLine[]
   start: string               // yyyy-mm-dd, first day the work can be scheduled
   due: string | null          // target date
   staffId: string | null
 }
 
-export interface DayLoad { date: string; load: number; capacity: number }
+export interface CapacityData {
+  staff: Staff[]; jobs: Job[]; perWeek: number; products: MadeProduct[]
+  perStaff: boolean; staffCaps: Map<string, number>   // key `${staffId}:${productId}`
+}
+
+export interface DayLoad { date: string; load: number; pcs: number; capacity: number }
 export interface StaffLoad { staff: Staff | null; jobs: Job[]; remaining: number; daysNeeded: number; daysAvailable: number; utilization: number }
 
 const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n)
@@ -54,45 +69,88 @@ export const statusOf = (u: number) =>
     : u > 0.8 ? { label: 'Hampir penuh', cls: 'bg-brand text-white', bar: 'bg-brand' }
     : { label: 'Aman', cls: 'bg-lime text-ink', bar: 'bg-brand-40' }
 
-/** Spread each job's remaining pcs evenly over the working days from its start to its due date. */
-export function dailyLoad(jobs: Job[], dailyCapacity: number, perWeek: number, horizon: number, today = new Date()): DayLoad[] {
-  const t0 = nextWorkday(new Date(today.getFullYear(), today.getMonth(), today.getDate()), perWeek)
-  const days = workdaysBetween(t0, addDays(t0, horizon * 2 + 7), perWeek).slice(0, horizon)
-  const map = new Map(days.map((d) => [d, 0]))
-  for (const j of jobs) {
-    if (j.remaining <= 0) continue
-    const start = j.start > iso(t0) ? parse(j.start) : t0
-    const due = j.due ? parse(j.due) : addDays(start, 10)
-    const span = workdaysBetween(start, due < start ? start : due, perWeek)
-    const slots = span.length ? span : [iso(nextWorkday(start, perWeek))]
-    const per = j.remaining / slots.length
-    for (const s of slots) if (map.has(s)) map.set(s, map.get(s)! + per)
+/** Capacity model built from the data: rates in pcs per person-day. */
+export function model(d: CapacityData) {
+  const active = d.staff.filter((s) => s.is_active)
+  const n = Math.max(active.length, 1)
+  const sumDefault = active.reduce((a, s) => a + s.daily_capacity, 0)
+  const product = (id: string) => d.products.find((p) => p.id === id)
+  /** a person's own pcs/day for a product (per-person mode) */
+  const personCap = (s: Staff, pid: string) => d.staffCaps.get(`${s.id}:${pid}`) ?? s.daily_capacity
+  /** team pcs/day for a product */
+  const teamCap = (pid: string) => d.perStaff
+    ? active.reduce((a, s) => a + personCap(s, pid), 0)
+    : Number(product(pid)?.daily_capacity ?? 0) || sumDefault
+  /** pcs per person-day for this product, for a given person or for an average team member */
+  const rate = (pid: string, s: Staff | null) => {
+    if (d.perStaff) return s ? personCap(s, pid) : teamCap(pid) / n
+    const tc = teamCap(pid)
+    if (!s) return tc / n
+    return sumDefault ? tc * (s.daily_capacity / sumDefault) : tc / n
   }
-  return days.map((d) => ({ date: d, load: map.get(d) ?? 0, capacity: dailyCapacity }))
+  /** person-days a job needs, done by `s` (or by an average member when null); Infinity when nobody can make a product */
+  const effort = (j: Job, s: Staff | null) => j.lines.reduce((a, l) => {
+    const r = rate(l.productId, s)
+    return a + (l.remaining > 0 ? (r > 0 ? l.remaining / r : Infinity) : 0)
+  }, 0)
+  const staffOf = (j: Job) => active.find((s) => s.id === j.staffId) ?? null
+  const jobEffort = (j: Job) => effort(j, staffOf(j))
+  return { active, n, teamCap, rate, effort, jobEffort, personCap, product }
 }
 
-export function staffLoads(jobs: Job[], staff: Staff[], perWeek: number, today = new Date()): StaffLoad[] {
-  const t0 = nextWorkday(new Date(today.getFullYear(), today.getMonth(), today.getDate()), perWeek)
+/** Spread each job's effort (person-days) and pcs evenly over the working days from its start to its due date. */
+export function dailyLoad(d: CapacityData, horizon: number, today = new Date()): DayLoad[] {
+  const m = model(d)
+  const t0 = nextWorkday(new Date(today.getFullYear(), today.getMonth(), today.getDate()), d.perWeek)
+  const days = workdaysBetween(t0, addDays(t0, horizon * 2 + 7), d.perWeek).slice(0, horizon)
+  const map = new Map(days.map((x) => [x, { load: 0, pcs: 0 }]))
+  for (const j of d.jobs) {
+    if (j.remaining <= 0) continue
+    const e = m.jobEffort(j)
+    const start = j.start > iso(t0) ? parse(j.start) : t0
+    const due = j.due ? parse(j.due) : addDays(start, 10)
+    const span = workdaysBetween(start, due < start ? start : due, d.perWeek)
+    const slots = span.length ? span : [iso(nextWorkday(start, d.perWeek))]
+    for (const s of slots) {
+      const v = map.get(s)
+      if (v) { v.load += (Number.isFinite(e) ? e : 0) / slots.length; v.pcs += j.remaining / slots.length }
+    }
+  }
+  return days.map((x) => ({ date: x, load: map.get(x)!.load, pcs: map.get(x)!.pcs, capacity: m.active.length }))
+}
+
+export function staffLoads(d: CapacityData, today = new Date()): StaffLoad[] {
+  const m = model(d)
+  const t0 = nextWorkday(new Date(today.getFullYear(), today.getMonth(), today.getDate()), d.perWeek)
   const rows: StaffLoad[] = []
-  const groups = [...staff.filter((s) => s.is_active), null]
-  for (const s of groups) {
-    const mine = jobs.filter((j) => (s ? j.staffId === s.id : !j.staffId || !staff.some((x) => x.id === j.staffId && x.is_active)))
+  for (const s of [...m.active, null]) {
+    const mine = d.jobs.filter((j) => (s ? j.staffId === s.id : !m.active.some((x) => x.id === j.staffId)))
     if (!s && mine.length === 0) continue
     const remaining = mine.reduce((a, j) => a + j.remaining, 0)
-    const cap = s ? Number(s.daily_capacity) : 0
     const latest = mine.reduce<string | null>((a, j) => (j.due && (!a || j.due > a) ? j.due : a), null)
-    const daysAvailable = latest ? Math.max(workdaysBetween(t0, parse(latest), perWeek).length, 1) : 10
-    const daysNeeded = cap ? remaining / cap : 0
-    rows.push({ staff: s, jobs: mine, remaining, daysNeeded, daysAvailable, utilization: cap ? daysNeeded / daysAvailable : 0 })
+    const daysAvailable = latest ? Math.max(workdaysBetween(t0, parse(latest), d.perWeek).length, 1) : 10
+    const daysNeeded = s ? mine.reduce((a, j) => a + m.effort(j, s), 0) : 0
+    rows.push({ staff: s, jobs: mine, remaining, daysNeeded, daysAvailable, utilization: s ? daysNeeded / daysAvailable : 0 })
   }
   return rows
+}
+
+/** Headline numbers used by the Capacity page and the Dashboard. */
+export function summary(d: CapacityData, horizon = 10) {
+  const m = model(d)
+  const days = dailyLoad(d, horizon)
+  const util = days.reduce((a, x) => a + x.load, 0) / Math.max(days.reduce((a, x) => a + x.capacity, 0), 1)
+  const remaining = d.jobs.reduce((a, j) => a + j.remaining, 0)
+  const effort = d.jobs.reduce((a, j) => { const e = m.jobEffort(j); return a + (Number.isFinite(e) ? e : 0) }, 0)
+  const unassigned = d.jobs.filter((j) => j.woId && !j.staffId).length
+  return { util, remaining, queueDays: m.active.length ? effort / m.active.length : 0, unassigned, active: m.active.length }
 }
 
 type SoRow = {
   id: string; so_number: string; event_date: string | null; created_at: string; dp_reconciled: boolean
   delivered_at: string | null; status: string
   contacts: { name: string; organization_name: string | null } | null
-  sales_order_items: { qty: number; products: { product_type: string } | null }[]
+  sales_order_items: { qty: number; product_id: string | null; products: { product_type: string } | null }[]
 }
 type WoRow = {
   id: string; wo_number: string; stage: string; target_date: string | null; created_at: string; started_at: string | null
@@ -100,34 +158,46 @@ type WoRow = {
 }
 
 /** Active jobs: unfinished WOs plus sales orders with DP paid that have no WO yet. */
-export async function loadCapacity() {
-  const [{ data: st }, { data: wo }, { data: so }, { data: set }] = await Promise.all([
+export async function loadCapacity(): Promise<CapacityData> {
+  const [{ data: st }, { data: wo }, { data: so }, { data: set }, { data: pr }, { data: sc }] = await Promise.all([
     supabase.from('production_staff').select('*').order('name'),
     supabase.from('work_orders').select('id, wo_number, stage, target_date, created_at, started_at, staff_id, sales_order_id'),
-    supabase.from('sales_orders').select('id, so_number, event_date, created_at, dp_reconciled, delivered_at, status, contacts(name, organization_name), sales_order_items(qty, products(product_type))')
+    supabase.from('sales_orders').select('id, so_number, event_date, created_at, dp_reconciled, delivered_at, status, contacts(name, organization_name), sales_order_items(qty, product_id, products(product_type))')
       .neq('status', 'cancelled').is('delivered_at', null),
-    supabase.from('app_settings').select('key, value').eq('key', 'work_days_per_week'),
+    supabase.from('app_settings').select('key, value').in('key', ['work_days_per_week', 'capacity_per_staff']),
+    supabase.from('products').select('id, sku, name, daily_capacity').eq('product_type', 'manufactured').order('sku'),
+    supabase.from('staff_product_capacity').select('staff_id, product_id, daily_capacity'),
   ])
   const staff = ((st as Staff[]) ?? []).map((s) => ({ ...s, daily_capacity: Number(s.daily_capacity) }))
-  const perWeek = Number(set?.[0]?.value ?? 6)
+  const setting = (k: string) => (set as { key: string; value: number }[] | null)?.find((x) => x.key === k)?.value
+  const perWeek = Number(setting('work_days_per_week') ?? 6)
+  const perStaff = Number(setting('capacity_per_staff') ?? 0) === 1
+  const products = ((pr as MadeProduct[]) ?? []).map((p) => ({ ...p, daily_capacity: p.daily_capacity === null ? null : Number(p.daily_capacity) }))
+  const staffCaps = new Map(((sc as { staff_id: string; product_id: string; daily_capacity: number }[]) ?? []).map((x) => [`${x.staff_id}:${x.product_id}`, Number(x.daily_capacity)]))
   const sos = (so as unknown as SoRow[]) ?? []
   const wos = (wo as WoRow[]) ?? []
-  const lanyard = (s: SoRow) => s.sales_order_items.filter((i) => i.products?.product_type === 'manufactured').reduce((a, i) => a + Number(i.qty), 0)
   const today = iso(new Date())
   const jobs: Job[] = []
   for (const s of sos) {
-    const qty = lanyard(s)
+    const made = s.sales_order_items.filter((i) => i.products?.product_type === 'manufactured' && i.product_id)
+    const qty = made.reduce((a, i) => a + Number(i.qty), 0)
     if (!qty) continue
     const w = wos.find((x) => x.sales_order_id === s.id)
+    if (w && w.stage === 'selesai') continue
+    if (!w && !s.dp_reconciled) continue
     const customer = s.contacts?.organization_name || s.contacts?.name || ''
+    const factor = w ? REMAINING[w.stage] : 1
+    const byProduct = new Map<string, number>()
+    for (const i of made) byProduct.set(i.product_id!, (byProduct.get(i.product_id!) ?? 0) + Number(i.qty))
+    const lines = [...byProduct].map(([productId, q]) => ({ productId, qty: q, remaining: q * factor }))
     if (w) {
-      if (w.stage === 'selesai') continue
-      jobs.push({ key: w.id, woId: w.id, soId: s.id, label: w.wo_number, customer, stage: w.stage, qty, remaining: qty * REMAINING[w.stage],
-        start: (w.started_at ?? w.created_at).slice(0, 10) < today ? today : (w.started_at ?? w.created_at).slice(0, 10), due: w.target_date, staffId: w.staff_id })
-    } else if (s.dp_reconciled) {
-      jobs.push({ key: `so:${s.id}`, woId: null, soId: s.id, label: s.so_number, customer, stage: 'antre', qty, remaining: qty,
+      const st0 = (w.started_at ?? w.created_at).slice(0, 10)
+      jobs.push({ key: w.id, woId: w.id, soId: s.id, label: w.wo_number, customer, stage: w.stage, qty, remaining: qty * factor, lines,
+        start: st0 < today ? today : st0, due: w.target_date, staffId: w.staff_id })
+    } else {
+      jobs.push({ key: `so:${s.id}`, woId: null, soId: s.id, label: s.so_number, customer, stage: 'antre', qty, remaining: qty, lines,
         start: today, due: s.event_date, staffId: null })
     }
   }
-  return { staff, jobs, perWeek }
+  return { staff, jobs, perWeek, products, perStaff, staffCaps }
 }

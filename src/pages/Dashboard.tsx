@@ -4,7 +4,7 @@ import { AlertTriangle, ArrowDownRight, ArrowUpRight, ChevronRight } from 'lucid
 import { supabase } from '../lib/supabase'
 import { isOwner, useAuth } from '../lib/auth'
 import { balances, iso, monthlyProfit, type MonthRow } from '../lib/finance'
-import { dailyLoad, loadCapacity, statusOf, type Job, type Staff } from '../lib/capacity'
+import { loadCapacity, statusOf, summary, type CapacityData } from '../lib/capacity'
 import { NetChart } from './ProfitLoss'
 import { Badge, PageHeader } from '../components/ui'
 import { angka, INVOICE_STATUS, rupiah, SOURCES, STAGES, tanggal, WO_STAGES } from '../lib/format'
@@ -56,7 +56,7 @@ export default function Dashboard() {
   const [pos, setPos] = useState<PurchaseOrder[]>([])
   const [products, setProducts] = useState<Product[]>([])
   const [quotes, setQuotes] = useState<OpenQuote[]>([])
-  const [cap, setCap] = useState<{ staff: Staff[]; jobs: Job[]; perWeek: number } | null>(null)
+  const [cap, setCap] = useState<CapacityData | null>(null)
   const [loading, setLoading] = useState(true)
   const [fin, setFin] = useState<{ months: MonthRow[]; cash: number; inventory: number } | null>(null)
 
@@ -141,15 +141,7 @@ export default function Dashboard() {
   const unpaidPo = pos.filter((p) => p.status === 'received' && !p.paid_at)
   const payable = unpaidPo.reduce((a, p) => a + Number(p.total), 0)
 
-  const capView = useMemo(() => {
-    if (!cap) return null
-    const daily = cap.staff.filter((s) => s.is_active).reduce((a, s) => a + Number(s.daily_capacity), 0)
-    const days = dailyLoad(cap.jobs, daily, cap.perWeek, 10)
-    const util = days.reduce((a, d) => a + d.load, 0) / Math.max(days.reduce((a, d) => a + d.capacity, 0), 1)
-    const remaining = cap.jobs.reduce((a, j) => a + j.remaining, 0)
-    const unassigned = cap.jobs.filter((j) => j.woId && !j.staffId).length
-    return { daily, util, remaining, queue: daily ? remaining / daily : 0, unassigned }
-  }, [cap])
+  const capView = useMemo(() => (cap ? summary(cap, 10) : null), [cap])
 
   const sources = SOURCES.map((s) => {
     const ls = leads.filter((l) => l.source === s.key)
@@ -210,7 +202,7 @@ export default function Dashboard() {
         <Kpi to="/quotation" label="Penawaran terbuka" value={rupiah(pipeline)} sub={`${quotes.length} quotation · win rate ${angka(winRate)}%`} />
         <Kpi to="/invoice" label="Tagihan belum dibayar" value={rupiah(outstanding)} sub={overdue.length ? `${overdue.length} lewat jatuh tempo (${rupiah(overdueAmt)})` : `${openInv.length} invoice terbuka`} />
         <Kpi to="/kapasitas" label="Beban produksi 10 hari" value={capView ? <span className="flex items-center gap-2">{angka(Math.round(capView.util * 100))}%{capStatus && <Badge cls={capStatus.cls}>{capStatus.label}</Badge>}</span> : '-'}
-          sub={capView ? `${angka(Math.round(capView.remaining))} pcs antre · ${angka(Math.round(capView.queue * 10) / 10)} hari kerja` : undefined} />
+          sub={capView ? `${angka(Math.round(capView.remaining))} pcs antre · ${angka(Math.round(capView.queueDays * 10) / 10)} hari kerja` : undefined} />
       </div>
 
       {fin && (() => {
@@ -337,7 +329,7 @@ export default function Dashboard() {
             <div className="mb-5">
               <div className="mb-1 flex justify-between text-sm"><span>Beban 10 hari kerja ke depan</span><span className="font-semibold">{angka(Math.round(capView.util * 100))}% <Badge cls={capStatus.cls}>{capStatus.label}</Badge></span></div>
               <div className="h-2 rounded-full bg-slate-100"><div className={`h-2 rounded-full ${capStatus.bar}`} style={{ width: `${Math.min(capView.util, 1) * 100}%` }} /></div>
-              <div className="mt-1 text-xs text-slate-500">Kapasitas tim {angka(capView.daily)} pcs/hari · sisa {angka(Math.round(capView.remaining))} pcs</div>
+              <div className="mt-1 text-xs text-slate-500">{capView.active} orang aktif · sisa {angka(Math.round(capView.remaining))} pcs · {angka(Math.round(capView.queueDays * 10) / 10)} hari kerja</div>
             </div>
           )}
           {lateWo.length > 0 ? (

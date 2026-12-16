@@ -47,6 +47,7 @@ supabase/
   8. `20261216220000_production_capacity.sql`: `production_staff` table (daily capacity in pcs per day), `work_orders.staff_id`, and `app_settings.work_days_per_week` = 6.
   9. `20261216230000_maklun_direct_hpp.sql`: client rule. A maklun (project) PO is **not** part of the BOM or WO material and is not held as inventory. When it is received, its cost goes straight to the HPP of its SO (Dr 5-2000 / Cr 2-1100). The old 1-1410 journals were re-posted. 1-1410 stays in the COA but is unused.
   10. `20261216240000_company_profile.sql`: `company_profile` (single row). It holds the letterhead (name, address, phone, email, NPWP), the payment accounts printed on invoices, the terms for quotations, invoices and POs, and the signer. Everyone can read it; only the owner can edit it, on the **Pengaturan Dokumen** page (`/pengaturan`).
+  11. `20261216250000_staff_product_capacity.sql`: capacity per product. Adds `products.daily_capacity` (team pcs per day), table `staff_product_capacity` (staff × product pcs per day), and `app_settings.capacity_per_staff` (0 = per product, the default; 1 = per person per product).
 - Postgres functions live in schema `private`, run as security definer with search_path `''`. Public RPCs are security invoker.
 
 ## Roles (enforced in the database by RLS and triggers, not only in the UI)
@@ -92,7 +93,11 @@ Users who are not in `app_users` see nothing.
    - The balance sheet comes from `account_balances`.
    - `v_sales_order_hpp` = material cost (WO) + maklun cost (project PO, not cancelled) + goods issued from stock. `po_open` = number of project POs not yet received.
 10. **Production capacity** (`/kapasitas`, `src/lib/capacity.ts`).
-    - Team capacity = sum of `daily_capacity` for active staff, in pcs per workday. Sunday is off, and Saturday is also off when `work_days_per_week` ≤ 5.
+    - Capacity is counted **per product**. There are two modes, chosen by the owner under **Pengaturan** on the page (`app_settings.capacity_per_staff`):
+      - **Per produk (tim)**, the default: `products.daily_capacity` = pcs per day the whole active team makes of that product. If it is blank, the sum of the staff's standard `daily_capacity` is used.
+      - **Per orang per produk**, to be switched on later: `staff_product_capacity`, where blank = the person's standard capacity and 0 = the person does not make that product.
+    - Work is measured in person-days, so both modes share one scale: the team has one person-day per active member per workday, and a job needs Σ remaining pcs ÷ pcs per person-day for each product.
+    - Sunday is off, and Saturday is also off when `work_days_per_week` ≤ 5. The owner can change this on the page.
     - Workload = remaining pcs of unfinished WOs (persiapan 100%, produksi 60%, finishing 20% of qty), plus DP-paid SOs that have no WO yet. It is spread evenly over the workdays from today to the target date (WO) or event date (SO).
     - Status: >100% Overload, >80% Hampir penuh, otherwise Aman. The page shows daily and weekly load, load per staff member, and a job queue with PIC assignment.
 11. **Dashboard.** It shows KPIs, a finance panel (owner), a "Perlu tindakan" list, sales by month (lanyard vs maklun), project profitability (material + maklun, with margin flags), top customers, production and capacity status, a lead funnel, and invoices to collect.
@@ -135,7 +140,7 @@ At the end it renumbers documents by date and re-posts the journals. Result: abo
 - Create a `main` branch so PRs have a base (waiting for aria's OK).
 - Create a separate read-only or demo account for the client.
 - The temporary test accounts (e2e-*@example.test) were deleted after the browser test. Their history (WO stage changes, delivery of SO/2026/12/0008) was reassigned to the demo account with the same role.
-- Confirm the real daily capacity per staff member with the client (seeded values 150 to 250 pcs per day are examples).
+- Confirm the real capacity per product with the client. The seeded team values are examples: LY-SB20 700, LY-SB25 550, LY-SL20 400 pcs per day. The standard per-staff values (150 to 250) are examples too.
 - Supabase Auth: enable leaked password protection (dashboard setting).
 - Swap demo emails for real staff emails before go-live.
 - Project rules: no data migration from old systems; design documents are stored as Google Drive links (SO `drive_link`), not uploads; do not add paid services without asking.
