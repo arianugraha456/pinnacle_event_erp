@@ -51,6 +51,8 @@ body { @apply bg-[#F1F3F7] text-ink antialiased; }
 h1, h2 { letter-spacing: -0.03em; }
 
 .sidebar-gradient { background: linear-gradient(180deg, #0A1D4F 0%, #0B2A72 45%, #0F3C99 100%); }
+.sidebar-scroll { scrollbar-width: none; -ms-overflow-style: none; }
+.sidebar-scroll::-webkit-scrollbar { display: none; }
 .brand-gradient { background: linear-gradient(160deg, #0A1D4F 0%, #0B2A72 50%, #0F3C99 100%); }
 .brand-grid {
   background-image:
