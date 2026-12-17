@@ -25,7 +25,7 @@ src/
                 Invoices, InvoiceDetail, WorkOrders, WorkOrderDetail, PurchaseOrders, PurchaseOrderDetail,
                 Products, ProfitLoss, BalanceSheet, CashExpenses, Journal
 supabase/
-  migrations/   SQL migrations, all already applied to the live project
+  migrations/   one baseline (20261217170000_baseline.sql) = the whole live schema + setup data; older step migrations are in git history
   seed/demo_seed.sql   demo data generator (Jul to Dec 2026)
 ```
 
@@ -193,7 +193,8 @@ Users who are not in `app_users` see nothing.
 24. **Slimmer app and schema** (migration `20261217160000_slim_schema`):
     - Dropped the empty legacy `expenses` table (and `private.gl_expense`), `work_orders.staff_id` (teams live in `work_order_staff`), `bank_accounts.current_balance` (never used; balances come from the GL), and 4 duplicate/unused indexes. Followed by `VACUUM FULL`: app tables went from 6,3 MB to 2,3 MB.
     - Frontend: every page is lazy-loaded (`src/App.tsx` route table), and `src/lib/supabase.ts` is a slim client built on `@supabase/auth-js` + `@supabase/postgrest-js` (same storage key, headers and token handling as `createClient`; `functions.invoke` is a small fetch wrapper for `admin-users`). `@supabase/supabase-js` is no longer a dependency. First download: 915 KB → 425 KB (gzip 250 → 129 KB).
-    - Known gap: `supabase/migrations` cannot rebuild the database from zero. The first 4 migrations (enums and base tables) were applied to the live project but are not in the repo, and the live history (29 versions) does not match the file names here. A single baseline generated from the live catalog would fix this; it needs a temporary, token-gated export function on the live project, which was not created (blocked pending approval).
+    - Migrations squashed (17 Dec 2026): `supabase/migrations/20261217170000_baseline.sql` is the only migration. It was generated from the live catalog and holds the extensions, `private` schema, 15 enums, 75 functions, 34 tables, constraints, indexes, 2 views, 67 triggers (incl. the `auth.users` signup trigger), RLS + 91 policies, grants and comments, plus setup data (29 accounts, 10 stages, 7 settings, company profile, 3 cash/bank accounts, 45 master SKUs). Checked on an empty Postgres: every function body and grant, column, constraint, index, trigger, policy and view fingerprint equals the live project; running `supabase/seed/demo_seed.sql` on it gives exactly the live demo numbers with all balance/P&L checks at 0.
+    - Do NOT run the baseline on the live project (it already has all of it). The live `supabase_migrations.schema_migrations` table still lists the old versions; that history was left as is. For a new project: run the baseline, create the owner in Auth and add the `app_users` row (signup is closed by default), then optionally the demo seed.
 25. **Phone and tablet layout** (no flow changes; desktop ≥1024px looks as before):
     - Below 1024px the sidebar becomes a slide-in menu: a top bar with ☰, the logo and the current page name; tapping a menu item, the dark backdrop or Esc closes it (`src/components/Layout.tsx`).
     - `src/index.css` "phone & tablet" block: wide tables scroll sideways inside their card (cells don't wrap), `table-fixed` item tables keep a 46rem minimum, filter pills stay on one line, and below 1280px grid children may shrink (`min-width: 0`) so charts can't push the page wider than the screen.

@@ -24,7 +24,7 @@ truncate public.journal_lines, public.journal_entries, public.payments, public.p
   public.so_stock_issues, public.cash_transactions, public.purchase_order_items, public.purchase_orders,
   public.wo_material_usage, public.wo_stage_logs, public.work_order_staff, public.work_orders, public.invoices,
   public.sales_order_items, public.sales_orders, public.quotation_items, public.quotations, public.lead_activities,
-  public.leads, public.stock_adjustments, public.expenses, public.staff_product_capacity, public.production_staff;
+  public.leads, public.stock_adjustments, public.staff_product_capacity, public.production_staff;
 delete from public.contacts;
 delete from public.products where sku !~ '^(LAN|TIC|MERCH|PACK|ADD)[0-9]{3}$';
 update public.products set current_stock = 0, unit_cost = 0, reorder_point = 0, is_stocked = false,
