@@ -164,3 +164,15 @@ html[data-density="compact"] .th { padding-top: .5rem; padding-bottom: .5rem; }
   /* let grid columns shrink to the screen instead of growing to fit charts or wide rows */
   .grid > * { min-width: 0; }
 }
+
+/* ---------- WhatsApp ---------- */
+/* chat wallpaper: soft brand gradient + a light doodle of bubbles, stars and dots */
+.wa-wallpaper {
+  background-color: #eef2fb;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cg fill='none' stroke='%230047FF' stroke-opacity='0.07' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 24h30a8 8 0 0 1 8 8v12a8 8 0 0 1-8 8H30l-9 7v-7h-3a8 8 0 0 1-8-8V32a8 8 0 0 1 8-8z'/%3E%3Cpath d='M112 18l4 9 9 1-7 6 2 9-8-5-8 5 2-9-7-6 9-1z'/%3E%3Ccircle cx='128' cy='96' r='10'/%3E%3Cpath d='M30 112c8-10 22-10 30 0M34 124h22'/%3E%3Cpath d='M92 132l14-14m0 14l-14-14'/%3E%3Cpath d='M78 70a6 6 0 1 0 12 0a6 6 0 1 0-12 0'/%3E%3C/g%3E%3Cg fill='%23C4F82A' fill-opacity='0.35'%3E%3Ccircle cx='70' cy='20' r='3'/%3E%3Ccircle cx='148' cy='140' r='3'/%3E%3Ccircle cx='12' cy='84' r='2.5'/%3E%3C/g%3E%3C/svg%3E"),
+    radial-gradient(circle at 0% 0%, rgb(0 71 255 / 0.10), transparent 45%),
+    radial-gradient(circle at 100% 100%, rgb(196 248 42 / 0.22), transparent 40%);
+}
+html.dark .wa-wallpaper { background-color: #0e1528; }
+.wa-bubble-out { background: linear-gradient(135deg, var(--color-brand), #2f6bff); color: #fff; }

@@ -1,6 +1,7 @@
-// WhatsApp connector, running inside the ERP web server (like WhatsApp Web: a linked device).
-// The Owner presses "Hubungkan" in the ERP (menu WhatsApp), the QR appears there, they scan it
-// with the phone, done. Text chats are stored in the ERP; replies typed in the ERP are sent here.
+// WhatsApp connector, running inside the ERP web server (like WhatsApp Web: linked devices).
+// Up to 3 numbers (public.wa_accounts). The Owner presses "Hubungkan" on a number in the ERP, the QR
+// appears there, they scan it with that phone, done. Text chats are stored in the ERP (automatic
+// replies are queued by the database), replies and documents queued in the ERP are sent here.
 //
 // Needs these environment variables (Railway):
 //   VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY  the same values the ERP page is built with
@@ -33,7 +34,7 @@ export function startWhatsApp({ agent } = {}) { // agent: optional proxy for the
     if (error) throw new Error(`${fn}: ${error.message}`)
     return data
   }
-  const c = new Connector(rpc, agent)
+  const c = new Manager(rpc, agent)
   c.run()
   return { stop: () => c.stop() }
 }
@@ -130,49 +131,101 @@ function chatOf(k) {
   return { jid: pnJid ?? jid, phone: pnJid ? pnJid.split('@')[0] : null }
 }
 
-// ---------- connector ----------
-class Connector {
+// ---------- connector: up to 3 WhatsApp numbers ----------
+class Manager {
   constructor(rpc, agent) {
     this.rpc = rpc; this.agent = agent
     this.instance = randomUUID()
-    this.auth = new DbAuth(rpc)
-    this.holder = false
-    this.status = 'offline'; this.qr = null; this.phone = null
-    this.sock = null; this.wantConnect = false; this.stopping = false
-    this.sentIds = new Set(); this.sending = false; this.tick = 0
+    this.accounts = new Map() // id -> Account
+    this.holder = false; this.stopping = false; this.tick = 0; this.sending = false
   }
 
   async run() {
     // wait for our turn: during a redeploy the old server keeps WhatsApp until it shuts down
     while (!this.stopping) {
-      try {
-        if (await this.rpc('wa_claim', { p_instance: this.instance })) break
-      } catch (e) { log(e.message) }
+      try { if (await this.rpc('wa_claim', { p_instance: this.instance })) break } catch (e) { log(e.message) }
       await sleep(5000)
     }
     if (this.stopping) return
     this.holder = true
-    for (;;) {
-      try { await this.auth.load(); break } catch (e) { log(e.message); await sleep(5000) }
-    }
-    log(this.auth.linked ? 'linked device found, connecting' : 'not linked yet, waiting for "Hubungkan" in the ERP')
-    this.status = this.auth.linked ? 'starting' : 'logged_out'
-    if (this.auth.linked) this.connect()
+    await this.sync()
     this.beat = setInterval(() => this.heartbeat(), 5000)
     this.outbox = setInterval(() => this.sendQueued(), 3000)
-    this.heartbeat()
+  }
+
+  // pick up numbers added or removed in the ERP
+  async sync() {
+    let list
+    try { list = await this.rpc('wa_accounts_list') } catch (e) { return log(e.message) }
+    const ids = new Set(list.map((a) => a.id))
+    for (const [id, acc] of this.accounts) if (!ids.has(id)) { await acc.stop(false); this.accounts.delete(id) }
+    for (const a of list) {
+      if (this.accounts.has(a.id)) continue
+      const acc = new Account(this, a.id, a.label)
+      this.accounts.set(a.id, acc)
+      acc.start().catch((e) => log(a.label, e.message))
+    }
   }
 
   async heartbeat() {
     if (this.stopping) return
     try {
-      if (++this.tick % 3 === 0 && !(await this.rpc('wa_claim', { p_instance: this.instance }))) {
-        log('another server took over WhatsApp'); return this.stop(false)
+      if (++this.tick % 3 === 0) {
+        if (!(await this.rpc('wa_claim', { p_instance: this.instance }))) { log('another server took over WhatsApp'); return this.stop(false) }
+        await this.sync()
       }
-      const cmd = await this.rpc('wa_heartbeat', { p_status: this.status, p_qr: this.qr, p_phone: this.phone })
-      if (cmd === 'logout' && this.sock) { log('logout requested from the ERP'); await this.sock.logout().catch(() => {}) }
-      if (cmd === 'connect' && !this.sock) { this.status = 'starting'; this.connect() }
+      await Promise.all([...this.accounts.values()].map((a) => a.heartbeat()))
     } catch (e) { log(e.message) }
+  }
+
+  async sendQueued() {
+    if (this.sending || this.stopping) return
+    this.sending = true
+    try {
+      for (const m of await this.rpc('wa_outbox')) {
+        const acc = this.accounts.get(m.account_id)
+        if (acc?.status === 'online' && acc.sock) await acc.send(m)
+      }
+    } catch (e) { log(e.message) } finally { this.sending = false }
+  }
+
+  // leaves the WhatsApp links in place (no logout): the next server picks them up without a scan
+  async stop(release = true) {
+    if (this.stopping) return
+    this.stopping = true
+    clearInterval(this.beat); clearInterval(this.outbox)
+    await Promise.all([...this.accounts.values()].map((a) => a.stop(release)))
+    if (this.holder && release) await this.rpc('wa_claim', { p_instance: this.instance, p_release: true }).catch(() => {})
+  }
+}
+
+class Account {
+  constructor(manager, id, label) {
+    this.m = manager; this.id = id; this.label = label
+    this.rpc = (fn, args = {}) => manager.rpc(fn, { p_account: id, ...args })
+    this.auth = new DbAuth(this.rpc)
+    this.status = 'offline'; this.qr = null; this.phone = null
+    this.sock = null; this.stopping = false; this.sentIds = new Set()
+  }
+
+  log(...a) { log(`[${this.label}]`, ...a) }
+
+  async start() {
+    for (;;) {
+      try { await this.auth.load(); break } catch (e) { this.log(e.message); await sleep(5000) }
+      if (this.stopping) return
+    }
+    this.status = this.auth.linked ? 'starting' : 'logged_out'
+    if (this.auth.linked) this.connect()
+    this.heartbeat()
+  }
+
+  async heartbeat() {
+    if (this.stopping) return
+    const cmd = await this.rpc('wa_heartbeat', { p_status: this.status, p_qr: this.qr, p_phone: this.phone }).catch((e) => this.log(e.message))
+    if (cmd === 'remove') return this.remove()
+    if (cmd === 'logout' && this.sock) { this.log('logout requested from the ERP'); await this.sock.logout().catch(() => {}) }
+    if (cmd === 'connect' && !this.sock) { this.status = 'starting'; this.connect() }
   }
 
   setStatus(s, qr = null) { this.status = s; this.qr = qr; this.heartbeat() }
@@ -182,18 +235,18 @@ class Connector {
     const latest = await fetchLatestWaWebVersion().catch(() => null)
     const sock = makeWASocket({
       ...(latest?.version ? { version: latest.version } : {}),
-      ...(this.agent ? { agent: this.agent } : {}),
+      ...(this.m.agent ? { agent: this.m.agent } : {}),
       auth: this.auth.state, logger: quiet, browser: Browsers.windows('Pinnacle ERP'),
       markOnlineOnConnect: false, syncFullHistory: false, generateHighQualityLinkPreview: false,
     })
     this.sock = sock
     sock.ev.on('creds.update', this.auth.saveCreds)
-    sock.ev.on('messages.upsert', async ({ messages }) => { for (const m of messages) await this.store(m) })
+    sock.ev.on('messages.upsert', async ({ messages }) => { for (const msg of messages) await this.store(msg) })
     sock.ev.on('connection.update', async (u) => {
       if (u.qr) this.setStatus('qr', await QRCode.toDataURL(u.qr, { margin: 1, width: 280 }))
       if (u.connection === 'open') {
         this.phone = jidNormalizedUser(sock.user?.id).split('@')[0]
-        log('connected')
+        this.log('connected')
         this.setStatus('online')
       }
       if (u.connection !== 'close' || this.sock !== sock) return
@@ -201,17 +254,17 @@ class Connector {
       if (this.stopping) return
       const code = u.lastDisconnect?.error?.output?.statusCode
       if (code === DisconnectReason.loggedOut) {
-        log('logged out')
-        await this.auth.clear().catch((e) => log(e.message))
+        this.log('logged out')
+        await this.auth.clear().catch((e) => this.log(e.message))
         this.phone = null
         return this.setStatus('logged_out')
       }
       if (!this.auth.linked) { // QR not scanned in time (or WhatsApp unreachable): wait for the next "Hubungkan"
-        log(`not linked (${code ?? '-'}: ${u.lastDisconnect?.error?.message ?? 'no detail'}), waiting for "Hubungkan"`)
+        this.log(`not linked (${code ?? '-'}: ${u.lastDisconnect?.error?.message ?? 'no detail'}), waiting for "Hubungkan"`)
         return this.setStatus('logged_out')
       }
       const wait = code === DisconnectReason.connectionReplaced ? 30_000 : 3000
-      log(`connection closed (${code ?? '-'}), reconnecting in ${wait / 1000}s`)
+      this.log(`connection closed (${code ?? '-'}), reconnecting in ${wait / 1000}s`)
       this.status = 'starting'; this.qr = null
       setTimeout(() => this.connect(), wait)
     })
@@ -229,43 +282,49 @@ class Connector {
     await this.rpc('wa_ingest', {
       p_jid: jid, p_phone: phone, p_name: k.fromMe ? null : msg.pushName ?? null, p_wa_id: k.id,
       p_direction: k.fromMe ? 'out' : 'in', p_body: body, p_at: ts ? new Date(ts * 1000).toISOString() : null,
-    }).catch((e) => log(e.message))
+    }).catch((e) => this.log(e.message))
   }
 
-  async sendQueued() {
-    if (this.sending || this.status !== 'online' || !this.sock) return
-    this.sending = true
+  async send(m) {
+    let jid = m.jid
     try {
-      for (const m of await this.rpc('wa_outbox')) {
-        let jid = m.jid
-        try {
-          if (isPnUser(jid)) {
-            const [hit] = (await this.sock.onWhatsApp(jid.split('@')[0])) ?? []
-            if (!hit?.exists) throw new Error('Nomor ini tidak terdaftar di WhatsApp')
-            jid = hit.jid ?? jid
-          }
-          const res = await this.sock.sendMessage(jid, { text: m.body })
-          if (res?.key?.id) this.sentIds.add(res.key.id)
-          await this.rpc('wa_mark_sent', { p_message: m.id, p_wa_id: res?.key?.id ?? null })
-        } catch (e) {
-          await this.rpc('wa_mark_sent', { p_message: m.id, p_wa_id: null, p_error: String(e?.message ?? e).slice(0, 200) }).catch(() => {})
-        }
+      if (isPnUser(jid)) {
+        const [hit] = (await this.sock.onWhatsApp(jid.split('@')[0])) ?? []
+        if (!hit?.exists) throw new Error('Nomor ini tidak terdaftar di WhatsApp')
+        jid = hit.jid ?? jid
       }
-    } catch (e) { log(e.message) } finally { this.sending = false }
+      let content = { text: m.body }
+      if (m.media_name) {
+        const b64 = await this.m.rpc('wa_media_get', { p_message: m.id })
+        if (!b64) throw new Error('File dokumen tidak ditemukan')
+        const caption = m.body.startsWith('[Dokumen] ') ? undefined : m.body
+        content = { document: Buffer.from(b64, 'base64'), mimetype: m.media_mime ?? 'application/pdf', fileName: m.media_name, caption }
+      }
+      const res = await this.sock.sendMessage(jid, content)
+      if (res?.key?.id) this.sentIds.add(res.key.id)
+      await this.m.rpc('wa_mark_sent', { p_message: m.id, p_wa_id: res?.key?.id ?? null })
+    } catch (e) {
+      await this.m.rpc('wa_mark_sent', { p_message: m.id, p_wa_id: null, p_error: String(e?.message ?? e).slice(0, 200) }).catch(() => {})
+    }
   }
 
-  // leaves the WhatsApp link in place (no logout): the next server picks it up without a scan
-  async stop(release = true) {
+  // number removed in the ERP: unlink it from the phone, wipe its login, delete it
+  async remove() {
+    this.log('removing')
+    this.stopping = true
+    const sock = this.sock; this.sock = null
+    if (sock) await sock.logout().catch(() => {})
+    await this.auth.clear().catch(() => {})
+    await this.m.rpc('wa_account_purge', { p_account: this.id }).catch((e) => this.log(e.message))
+    this.m.accounts.delete(this.id)
+  }
+
+  async stop(release) {
     if (this.stopping) return
     this.stopping = true
-    clearInterval(this.beat); clearInterval(this.outbox)
     const sock = this.sock; this.sock = null
     try { sock?.end(undefined) } catch {}
-    if (!this.holder) return
-    await this.auth.flush().catch((e) => log(e.message))
-    if (release) {
-      await this.rpc('wa_heartbeat', { p_status: 'offline' }).catch(() => {})
-      await this.rpc('wa_claim', { p_instance: this.instance, p_release: true }).catch(() => {})
-    }
+    await this.auth.flush().catch((e) => this.log(e.message))
+    if (release) await this.rpc('wa_heartbeat', { p_status: 'offline' }).catch(() => {})
   }
 }
