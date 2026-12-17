@@ -10,16 +10,14 @@ import {
 } from '../../lib/hr'
 import { LeaveForm, OvertimeForm } from './forms'
 import { SlipPrint, SlipView } from './Payslip'
+import { myPosition } from './Locations'
 
 interface Me {
   id: string; code: string; full_name: string; position: string | null; department: string | null; join_date: string
   work_start: number; late_tolerance: number; workday: boolean; leave_quota: number; leave_used: number; today: Attendance | null
+  geofence: { name: string; radius_m: number }[] | null
 }
 
-const where = () => new Promise<{ lat: number; lng: number } | null>((ok) => {
-  if (!navigator.geolocation) return ok(null)
-  navigator.geolocation.getCurrentPosition((p) => ok({ lat: p.coords.latitude, lng: p.coords.longitude }), () => ok(null), { timeout: 8000, maximumAge: 60000 })
-})
 
 export default function MyHr() {
   const { user } = useAuth()
@@ -61,8 +59,8 @@ export default function MyHr() {
 
   const clock = async (kind: 'in' | 'out') => {
     setBusy(true); setError(null)
-    const pos = await where()
-    const { error } = await supabase.rpc('hr_clock', { p_kind: kind, p_lat: pos?.lat ?? null, p_lng: pos?.lng ?? null })
+    const pos = await myPosition()
+    const { error } = await supabase.rpc('hr_clock', { p_kind: kind, p_lat: pos?.lat ?? null, p_lng: pos?.lng ?? null, p_accuracy: pos?.accuracy ?? null })
     setBusy(false)
     if (error) return setError(errMsg(error))
     load()
@@ -110,13 +108,16 @@ export default function MyHr() {
               {t && t.status !== 'hadir' && <span className="rounded-full bg-lime px-3 py-1 text-ink">{ATT_STATUS[t.status]?.label}</span>}
               {!me.workday && !t && <span className="rounded-full bg-white/12 px-3 py-1">Hari ini bukan hari kerja</span>}
             </div>
-            <p className="mt-3 text-xs text-white/60">Jam masuk {startLabel} · toleransi {me.late_tolerance} menit. Lokasi dicatat bila izin lokasi diberikan.</p>
+            <p className="mt-3 text-xs text-white/60">Jam masuk {startLabel} · toleransi {me.late_tolerance} menit.{' '}
+              {me.geofence?.length
+                ? <>Absen hanya bisa di {me.geofence.map((g) => `${g.name} (radius ${g.radius_m} m)`).join(', ')}. Izinkan akses lokasi saat diminta.</>
+                : 'Lokasi dicatat bila izin lokasi diberikan.'}</p>
           </div>
           <div className="flex gap-2">
             {!t?.check_in ? (
-              <button className="btn btn-lime px-6 py-3 text-base" disabled={busy || (!!t && t.status !== 'hadir' && t.status !== 'dinas' && t.status !== 'alpha')} onClick={() => clock('in')}><LogIn size={18} />Absen masuk</button>
+              <button className="btn btn-lime px-6 py-3 text-base" disabled={busy || (!!t && t.status !== 'hadir' && t.status !== 'dinas' && t.status !== 'alpha')} onClick={() => clock('in')}><LogIn size={18} />{busy ? 'Membaca lokasi…' : 'Absen masuk'}</button>
             ) : !t.check_out ? (
-              <button className="btn bg-white px-6 py-3 text-base text-ink hover:bg-white/90" disabled={busy} onClick={() => clock('out')}><LogOut size={18} />Absen pulang</button>
+              <button className="btn bg-white px-6 py-3 text-base text-ink hover:bg-white/90" disabled={busy} onClick={() => clock('out')}><LogOut size={18} />{busy ? 'Membaca lokasi…' : 'Absen pulang'}</button>
             ) : <span className="rounded-full bg-white/12 px-5 py-3 text-sm">Sampai jumpa besok 👋</span>}
           </div>
         </div>

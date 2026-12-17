@@ -246,6 +246,12 @@ Users who are not in `app_users` see nothing.
         - Credit 2-1500 Utang Gaji (net pay), 2-1600 Utang BPJS, 2-1700 Utang PPh 21, 1-1600 Piutang Karyawan (kasbon instalments) and 4-9000 (other deductions).
         - Paying salaries, BPJS and tax is then matched in Mutasi Bank to 2-1500 / 2-1600 / 2-1700. A kasbon payout is matched to 1-1600.
         - A posted run is frozen. "Batalkan posting" is allowed only if no later period is posted.
+    - Lokasi absen (migration `20261218100000_hr_geofence`, `src/pages/sdm/Locations.tsx`):
+        - The Owner sets offices with a radius in Absensi > Lokasi absen.
+        - While `hr_geofence` = 1 and an active location exists, `hr_clock` refuses a self clock in/out outside every radius, without a location, or with a GPS accuracy worse than `hr_gps_max_accuracy` (150 m).
+        - Employees with `remote_allowed` (Karyawan > Pekerjaan) and the Owner's manual entries are not limited.
+        - The distance is stored in `in_distance_m` / `out_distance_m`.
+        - A faked GPS on the phone can still pass; no photos are taken (by choice, to save storage).
     - Employees see only their own data: attendance, requests, kasbon and posted payslips. A payslip can be printed or sent via WhatsApp.
 
 ## Railway

@@ -11,7 +11,7 @@ type Opt = { id: string; label: string }
 
 const BLANK: Partial<Employee> = {
   full_name: '', ptkp: 'TK/0', employment_type: 'tetap', join_date: today(), is_active: true,
-  basic_salary: 0, fixed_allowance: 0, meal_allowance: 0, transport_allowance: 0, bpjs_kes: true, bpjs_tk: true, pph21: true,
+  basic_salary: 0, fixed_allowance: 0, meal_allowance: 0, transport_allowance: 0, bpjs_kes: true, bpjs_tk: true, pph21: true, remote_allowed: false,
 }
 
 const daysTo = (d: string | null) => (d ? Math.round((new Date(d + 'T00:00:00').getTime() - new Date(today() + 'T00:00:00').getTime()) / 864e5) : null)
@@ -97,7 +97,10 @@ function EmployeeForm({ value, users, staff, onClose, onSaved }: {
               <option value="">Tidak ada</option>{staff.map((u) => <option key={u.id} value={u.id}>{u.label}</option>)}
             </select>
           </Field>
-          <div className="sm:col-span-2">{check('is_active', 'Aktif (ikut absensi & payroll)')}</div>
+          <div className="space-y-2 sm:col-span-2">
+            {check('is_active', 'Aktif (ikut absensi & payroll)')}
+            {check('remote_allowed', 'Boleh absen di luar lokasi kantor (sales lapangan, sering dinas)')}
+          </div>
         </>}
         {tab === 2 && <>
           {num('basic_salary', f.employment_type === 'harian' ? 'Upah per hari (Rp)' : 'Gaji pokok per bulan (Rp)')}

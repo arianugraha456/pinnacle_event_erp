@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { ChevronLeft, ChevronRight, MapPin } from 'lucide-react'
+import { ChevronLeft, ChevronRight, MapPin, MapPinned } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { Badge, Empty, ErrorBox, PageHeader } from '../../components/ui'
 import { OwnerOnly } from '../../components/Owner'
@@ -7,8 +7,9 @@ import { errMsg } from '../../lib/format'
 import { downloadExcel } from '../../lib/excel'
 import {
   ATT_STATUS, HR_OWNER, addMonths, atWib, daysOf, hhmm, isWorkday, lateMinutes, loadEmployees, loadHolidays, loadHrSettings,
-  monthEnd, monthLabel, monthStart, today, type Attendance, type Employee,
+  meter, monthEnd, monthLabel, monthStart, today, type Attendance, type Employee,
 } from '../../lib/hr'
+import { LocationsModal } from './Locations'
 
 const shiftDay = (d: string, n: number) => { const x = new Date(d + 'T00:00:00'); x.setDate(x.getDate() + n); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}` }
 const employedOn = (e: Employee, d: string) => e.join_date <= d && (!e.end_date || e.end_date >= d)
@@ -94,7 +95,7 @@ function Daily({ emps, s }: { emps: Employee[]; s: Record<string, number> }) {
                   <td className="td">{a?.late_minutes ? <span className="text-rose-600">{a.late_minutes} mnt</span> : <span className="text-slate-400">–</span>}</td>
                   <td className="td"><input className="input w-48 py-1.5" defaultValue={a?.note ?? ''} key={a?.id ?? 'x' + e.id} onBlur={(ev) => a && ev.target.value !== (a.note ?? '') && save(e, { note: ev.target.value || null })} placeholder={a ? '' : '–'} disabled={!a} /></td>
                   <td className="td text-xs text-slate-500">
-                    {a?.source === 'self' && <span className="inline-flex items-center gap-1">Absen sendiri{a.in_lat != null && <a className="text-brand" href={`https://maps.google.com/?q=${a.in_lat},${a.in_lng}`} target="_blank" rel="noreferrer"><MapPin size={13} /></a>}</span>}
+                    {a?.source === 'self' && <span className="inline-flex items-center gap-1">Absen sendiri{a.in_lat != null && <a className="inline-flex items-center gap-0.5 text-brand" title="Lokasi absen masuk" href={`https://maps.google.com/?q=${a.in_lat},${a.in_lng}`} target="_blank" rel="noreferrer"><MapPin size={13} />{a.in_distance_m != null && meter(a.in_distance_m)}</a>}</span>}
                     {a?.source === 'leave' && 'Dari pengajuan'}
                   </td>
                 </tr>
@@ -184,14 +185,19 @@ export default function AttendancePage() {
   const [view, setView] = useState<'harian' | 'bulanan'>('harian')
   const [emps, setEmps] = useState<Employee[]>([])
   const [s, setS] = useState<Record<string, number>>({})
+  const [locs, setLocs] = useState(false)
   useEffect(() => { Promise.all([loadEmployees(true), loadHrSettings()]).then(([e, x]) => { setEmps(e); setS(x) }) }, [])
   return (
     <OwnerOnly text={HR_OWNER}>
       <PageHeader title="Absensi" subtitle={`Jam masuk ${String(s.hr_work_start ?? 8).replace('.5', ':30')} · toleransi ${s.hr_late_tolerance ?? 10} menit. Karyawan dengan akun ERP bisa absen sendiri di menu "Absen & Slip Saya".`}
-        actions={<div className="flex gap-1 rounded-full bg-white p-1 shadow-sm">
-          {(['harian', 'bulanan'] as const).map((v) => <button key={v} className={`rounded-full px-4 py-1.5 text-sm font-medium capitalize ${view === v ? 'bg-brand text-white' : 'text-slate-600'}`} onClick={() => setView(v)}>{v === 'harian' ? 'Harian' : 'Rekap bulanan'}</button>)}
+        actions={<div className="flex flex-wrap items-center gap-2">
+          <button className="btn btn-ghost" onClick={() => setLocs(true)}><MapPinned size={16} />Lokasi absen</button>
+          <div className="flex gap-1 rounded-full bg-white p-1 shadow-sm">
+            {(['harian', 'bulanan'] as const).map((v) => <button key={v} className={`rounded-full px-4 py-1.5 text-sm font-medium capitalize ${view === v ? 'bg-brand text-white' : 'text-slate-600'}`} onClick={() => setView(v)}>{v === 'harian' ? 'Harian' : 'Rekap bulanan'}</button>)}
+          </div>
         </div>} />
       {view === 'harian' ? <Daily emps={emps} s={s} /> : <Monthly emps={emps} s={s} />}
+      <LocationsModal open={locs} onClose={() => setLocs(false)} geofenceOn={(s.hr_geofence ?? 1) === 1} />
     </OwnerOnly>
   )
 }

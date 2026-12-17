@@ -5,15 +5,28 @@ export interface Employee {
   birth_place: string | null; birth_date: string | null; ptkp: string; address: string | null; phone: string | null; email: string | null
   emergency_contact: string | null; position: string | null; department: string | null; employment_type: string
   join_date: string; contract_end: string | null; end_date: string | null; is_active: boolean
-  app_user_id: string | null; staff_id: string | null
+  app_user_id: string | null; staff_id: string | null; remote_allowed: boolean
   basic_salary: number; fixed_allowance: number; meal_allowance: number; transport_allowance: number
   bpjs_kes: boolean; bpjs_tk: boolean; pph21: boolean; leave_quota: number | null
   bank_name: string | null; bank_account: string | null; bank_holder: string | null; notes: string | null
 }
 export interface Attendance {
   id: string; employee_id: string; date: string; status: string; check_in: string | null; check_out: string | null
-  late_minutes: number; in_lat: number | null; in_lng: number | null; note: string | null; source: string
+  late_minutes: number; in_lat: number | null; in_lng: number | null; out_lat?: number | null; out_lng?: number | null
+  in_distance_m?: number | null; out_distance_m?: number | null; note: string | null; source: string
 }
+export interface HrLocation { id: string; name: string; lat: number; lng: number; radius_m: number; is_active: boolean }
+
+// "-6.2, 106.8", or a Google Maps link (…/@-6.2,106.8,17z, ?q=-6.2,106.8, !3d-6.2!4d106.8)
+export function parseLatLng(text: string): { lat: number; lng: number } | null {
+  const t = decodeURIComponent(text.trim())
+  const m = t.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/) ?? t.match(/@(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)/)
+    ?? t.match(/[?&](?:q|query|ll|destination)=(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)/) ?? t.match(/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/)
+  if (!m) return null
+  const lat = Number(m[1]), lng = Number(m[2])
+  return Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? { lat, lng } : null
+}
+export const meter = (m: number | null | undefined) => m == null ? '' : m >= 1000 ? `${(m / 1000).toLocaleString('id-ID', { maximumFractionDigits: 1 })} km` : `${m} m`
 export interface LeaveRequest {
   id: string; employee_id: string; kind: string; date_from: string; date_to: string; days: number; reason: string | null
   status: string; decision_note: string | null; created_at: string
@@ -89,6 +102,8 @@ export const HR_SETTINGS: { key: string; label: string; step?: number; section?:
   { key: 'hr_late_tolerance', label: 'Toleransi terlambat (menit)' },
   { key: 'hr_leave_quota', label: 'Jatah cuti tahunan (hari)' },
   { key: 'hr_absence_deduct', label: 'Potong gaji hari alpha (1 = ya, 0 = tidak)' },
+  { key: 'hr_geofence', label: 'Absen hanya di lokasi kantor (1 = ya, 0 = tidak)' },
+  { key: 'hr_gps_max_accuracy', label: 'Akurasi GPS terburuk yang diterima (meter)' },
   { key: 'bpjs_kes_emp_pct', label: 'BPJS Kesehatan karyawan (%)', step: 0.01, section: 'BPJS' },
   { key: 'bpjs_kes_co_pct', label: 'BPJS Kesehatan perusahaan (%)', step: 0.01 },
   { key: 'bpjs_kes_cap', label: 'Batas upah BPJS Kesehatan (Rp)' },
