@@ -61,16 +61,16 @@ export function LeadHistory({ leadId, editable, nextFollowUp, onChanged }: {
       {editable && (
         <div className="mb-5 rounded-xl border border-slate-200 bg-slate-50 p-4">
           <div className="mb-3 text-sm font-semibold">Tambah update</div>
-          <div className="grid grid-cols-4 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
             <Field label="Jenis">
               <select className="input" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}>
                 {Object.entries(ACTIVITY_KINDS).filter(([k]) => !['tahap', 'sistem'].includes(k)).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
               </select>
             </Field>
-            <Field label="Apa yang terjadi? *" className="col-span-3">
+            <Field label="Apa yang terjadi? *" className="sm:col-span-3">
               <textarea className="input" rows={2} placeholder="mis. Customer minta revisi warna, kirim mockup ulang besok" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
             </Field>
-            <Field label="Rencana tindak lanjut" className="col-span-2">
+            <Field label="Rencana tindak lanjut" className="sm:col-span-2">
               <input className="input" placeholder="mis. Telepon konfirmasi desain" value={f.next_action} onChange={(e) => setF({ ...f, next_action: e.target.value })} />
             </Field>
             <Field label="Tanggal tindak lanjut">

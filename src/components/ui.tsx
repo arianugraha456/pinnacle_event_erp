@@ -28,8 +28,8 @@ export function Modal({ title, open, onClose, children, wide, full }: {
   }, [open, onClose])
   if (!open) return null
   return (
-    <div className={`no-print fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-night/50 p-4 ${full ? 'pt-6' : 'pt-16'}`} onMouseDown={onClose}>
-      <div className={`card w-full ${full ? 'max-w-[min(1400px,96vw)]' : wide ? 'max-w-3xl' : 'max-w-lg'} p-6 shadow-xl`} onMouseDown={(e) => e.stopPropagation()}>
+    <div className={`no-print fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-night/50 p-2 sm:p-4 ${full ? 'pt-4 sm:pt-6' : 'pt-6 sm:pt-16'}`} onMouseDown={onClose}>
+      <div className={`card w-full ${full ? 'max-w-[min(1400px,96vw)]' : wide ? 'max-w-3xl' : 'max-w-lg'} p-4 shadow-xl sm:p-6`} onMouseDown={(e) => e.stopPropagation()}>
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-lg font-semibold">{title}</h2>
           <button className="text-slate-400 hover:text-ink" onClick={onClose} aria-label="Tutup">✕</button>

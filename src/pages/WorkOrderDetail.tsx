@@ -122,7 +122,7 @@ export default function WorkOrderDetail() {
 
       {/* stepper */}
       <div className="card no-print mb-6 p-6">
-        <ol className="grid grid-cols-4 gap-2">
+        <ol className="grid grid-cols-2 gap-x-2 gap-y-4 md:grid-cols-4">
           {WO_STAGES.map((s, i) => {
             const done = i < idx || wo.stage === 'selesai'
             const current = i === idx && wo.stage !== 'selesai'

@@ -1,9 +1,10 @@
-import { NavLink, Outlet } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { isOwner, useAuth } from '../lib/auth'
 import { ROLE_LABEL } from '../lib/format'
 import { Logo } from './Logo'
 import { ExportDialog } from './ExportDialog'
-import { ArrowLeftRight, BookOpen, Route as RouteIcon, Boxes, Gauge, ClipboardList, Factory, FileText, LayoutDashboard, LogOut, Receipt, ShoppingCart, Scale, Settings, Target, TrendingUp, Users, Wallet } from 'lucide-react'
+import { ArrowLeftRight, BookOpen, Route as RouteIcon, Boxes, Gauge, ClipboardList, Factory, FileText, LayoutDashboard, LogOut, Menu, Receipt, ShoppingCart, Scale, Settings, Target, TrendingUp, Users, Wallet, X } from 'lucide-react'
 
 const NAV = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
@@ -29,13 +30,33 @@ const NAV = [
   { to: '/keuangan/jurnal', label: 'Jurnal & Akun', icon: BookOpen, owner: true },
 ] as const
 
+// Desktop and tablet landscape (≥1024px): fixed sidebar. Phone and tablet portrait: top bar + slide-in menu.
 export default function Layout() {
   const { user, signOut } = useAuth()
+  const [open, setOpen] = useState(false)
+  const { pathname } = useLocation()
+  const current = NAV.filter((n) => 'to' in n).find((n) => 'to' in n && (n.to === '/' ? pathname === '/' : pathname.startsWith(n.to)))
+  const title = current && 'label' in current ? current.label : pathname.startsWith('/pengaturan') ? 'Pengaturan' : 'Pinnacle Event'
+  const close = () => setOpen(false)
+  useEffect(() => {
+    if (!open) return
+    const h = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    window.addEventListener('keydown', h)
+    document.body.style.overflow = 'hidden'
+    return () => { window.removeEventListener('keydown', h); document.body.style.overflow = '' }
+  }, [open])
   return (
     <div className="flex min-h-full">
-      <aside className="sidebar-gradient no-print fixed inset-y-0 left-0 flex w-60 flex-col text-white">
-        <div className="flex items-end gap-2 px-6 pb-3 pt-5">
-          <Logo className="h-[108px] w-[128px]" />
+      <header className="sidebar-gradient no-print fixed inset-x-0 top-0 z-30 flex h-14 items-center gap-3 px-3 text-white lg:hidden">
+        <button className="rounded-full p-2 hover:bg-white/15" onClick={() => setOpen(true)} aria-label="Buka menu"><Menu size={22} /></button>
+        <Logo variant="mark" className="h-7 w-7" />
+        <span className="truncate text-sm font-medium">{title}</span>
+      </header>
+      {open && <div className="no-print fixed inset-0 z-40 bg-night/50 lg:hidden" onClick={close} aria-hidden />}
+      <aside className={`sidebar-gradient no-print fixed inset-y-0 left-0 z-50 flex w-64 flex-col text-white transition-transform duration-200 lg:w-60 lg:translate-x-0 ${open ? 'translate-x-0 shadow-2xl' : '-translate-x-full'}`}>
+        <button className="absolute right-3 top-3 rounded-full p-2 text-white/80 hover:bg-white/15 lg:hidden" onClick={close} aria-label="Tutup menu"><X size={20} /></button>
+        <div className="flex items-end gap-2 px-6 pb-2 pt-4 lg:pb-3 lg:pt-5">
+          <Logo className="h-[76px] w-[90px] lg:h-[108px] lg:w-[128px]" />
           <span className="mb-1 rounded-full bg-white/20 px-2 py-0.5 text-[10px] font-semibold text-white">ERP</span>
         </div>
         <nav className="sidebar-scroll flex-1 space-y-0.5 overflow-y-auto px-3">
@@ -47,8 +68,9 @@ export default function Layout() {
                 key={n.to}
                 to={n.to}
                 end={'end' in n ? n.end : false}
+                onClick={close}
                 className={({ isActive }) =>
-                  `flex items-center gap-3 rounded-full px-4 py-2 text-sm transition ${
+                  `flex items-center gap-3 rounded-full px-4 py-2.5 text-sm transition lg:py-2 ${
                     isActive ? 'bg-white font-medium text-brand shadow-sm' : 'text-white/85 hover:bg-white/15 hover:text-white'
                   }`
                 }
@@ -63,14 +85,14 @@ export default function Layout() {
           <div className="text-sm font-medium">{user?.full_name}</div>
           <div className="mb-3 text-xs text-white/75">{ROLE_LABEL[user?.role ?? '']}</div>
           <div className="flex items-center gap-4">
-            <NavLink to="/pengaturan" className={({ isActive }) => `text-xs hover:text-white ${isActive ? 'font-semibold text-white' : 'text-white/80'}`}>
+            <NavLink to="/pengaturan" onClick={close} className={({ isActive }) => `text-xs hover:text-white ${isActive ? 'font-semibold text-white' : 'text-white/80'}`}>
               <Settings size={13} className="mr-1 inline" />Pengaturan
             </NavLink>
             <button onClick={signOut} className="text-xs text-white/80 hover:text-white"><LogOut size={13} className="mr-1 inline" />Keluar</button>
           </div>
         </div>
       </aside>
-      <main className="ml-60 flex-1 p-8 print:ml-0 print:p-0">
+      <main className="min-w-0 flex-1 px-4 pb-8 pt-[4.5rem] sm:px-6 lg:ml-60 lg:p-8 print:ml-0 print:p-0">
         <Outlet />
       </main>
       <ExportDialog />

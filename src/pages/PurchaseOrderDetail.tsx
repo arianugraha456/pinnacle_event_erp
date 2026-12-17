@@ -147,7 +147,7 @@ export default function PurchaseOrderDetail() {
         {editable && <button className="btn btn-ghost no-print mt-3" onClick={() => { setItems([...items, { product_id: '', qty: 1, unit_cost: 0 }]); setDirty(true) }}>+ Tambah baris</button>}
         <div className="mt-6 flex justify-between gap-6">
           <p className="max-w-md whitespace-pre-wrap text-sm text-slate-500">{po.notes}</p>
-          <div className="flex w-72 justify-between border-t border-slate-200 pt-2 text-base font-semibold"><span>Total</span><span>{rupiah(total)}</span></div>
+          <div className="flex w-full justify-between border-t sm:w-72 border-slate-200 pt-2 text-base font-semibold"><span>Total</span><span>{rupiah(total)}</span></div>
         </div>
       </div>
 

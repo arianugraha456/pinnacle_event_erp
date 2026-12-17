@@ -149,7 +149,7 @@ function CreateUser({ open, onClose, onDone }: { open: boolean; onClose: () => v
           <ErrorBox error={error} />
           <div className="space-y-4">
             <Field label="Nama lengkap *"><input className="input" value={f.full_name} onChange={(e) => setF({ ...f, full_name: e.target.value })} /></Field>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field label="Email login *"><input className="input" type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>
               <Field label="No. WhatsApp"><input className="input" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></Field>
             </div>

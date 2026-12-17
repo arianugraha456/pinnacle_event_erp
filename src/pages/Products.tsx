@@ -157,8 +157,8 @@ export default function Products() {
       </div>
       <Modal title={editing?.id ? 'Ubah Produk' : 'Produk Baru'} open={!!editing} onClose={() => setEditing(null)}>
         {editing && (
-          <div className="grid grid-cols-2 gap-4">
-            <div className="col-span-2"><ErrorBox error={error} /></div>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="sm:col-span-2"><ErrorBox error={error} /></div>
             <Field label="SKU"><input className="input" value={editing.sku ?? ''} onChange={(e) => setEditing({ ...editing, sku: e.target.value })} /></Field>
             <Field label="Nama"><input className="input" value={editing.name ?? ''} onChange={(e) => setEditing({ ...editing, name: e.target.value })} /></Field>
             <Field label="Tipe"><select className="input" value={editing.product_type} onChange={(e) => setEditing({ ...editing, product_type: e.target.value as Product['product_type'] })}>
@@ -168,8 +168,8 @@ export default function Products() {
             <Field label="Harga pokok / satuan"><input className="input" type="number" min="0" value={editing.unit_cost ?? 0} onChange={(e) => setEditing({ ...editing, unit_cost: Number(e.target.value) })} /></Field>
             <Field label="Reorder point (stok minimum)"><input className="input" type="number" min="0" value={editing.reorder_point ?? 0} onChange={(e) => setEditing({ ...editing, reorder_point: Number(e.target.value) })} /></Field>
             <label className="flex items-center gap-2 self-end pb-2 text-sm"><input type="checkbox" checked={editing.is_stocked ?? true} onChange={(e) => setEditing({ ...editing, is_stocked: e.target.checked })} />Stok reguler (pantau reorder)</label>
-            <p className="col-span-2 text-xs text-slate-500">Matikan "stok reguler" untuk barang ad-hoc yang hanya dibeli per pesanan lewat PO proyek.</p>
-            <div className="col-span-2 flex justify-end gap-2">
+            <p className="sm:col-span-2 text-xs text-slate-500">Matikan "stok reguler" untuk barang ad-hoc yang hanya dibeli per pesanan lewat PO proyek.</p>
+            <div className="sm:col-span-2 flex justify-end gap-2">
               <button className="btn btn-ghost" onClick={() => setEditing(null)}>Batal</button>
               <button className="btn btn-primary" disabled={!editing.sku || !editing.name} onClick={save}>Simpan</button>
             </div>
@@ -179,7 +179,7 @@ export default function Products() {
       <Modal title={`Penyesuaian stok: ${adjusting?.name ?? ''}`} open={!!adjusting} onClose={() => setAdjusting(null)}>
         <ErrorBox error={error} />
         <p className="mb-4 text-sm text-slate-500">Stok sekarang {angka(adjusting?.current_stock)} {adjusting?.uom}. Isi angka positif untuk menambah, negatif untuk mengurangi.</p>
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Perubahan qty"><input className="input" type="number" step="any" value={adj.qty} onChange={(e) => setAdj({ ...adj, qty: e.target.value })} /></Field>
           <Field label="Alasan"><input className="input" value={adj.reason} onChange={(e) => setAdj({ ...adj, reason: e.target.value })} /></Field>
         </div>

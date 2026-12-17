@@ -194,6 +194,12 @@ Users who are not in `app_users` see nothing.
     - Dropped the empty legacy `expenses` table (and `private.gl_expense`), `work_orders.staff_id` (teams live in `work_order_staff`), `bank_accounts.current_balance` (never used; balances come from the GL), and 4 duplicate/unused indexes. Followed by `VACUUM FULL`: app tables went from 6,3 MB to 2,3 MB.
     - Frontend: every page is lazy-loaded (`src/App.tsx` route table), and `src/lib/supabase.ts` is a slim client built on `@supabase/auth-js` + `@supabase/postgrest-js` (same storage key, headers and token handling as `createClient`; `functions.invoke` is a small fetch wrapper for `admin-users`). `@supabase/supabase-js` is no longer a dependency. First download: 915 KB → 425 KB (gzip 250 → 129 KB).
     - Known gap: `supabase/migrations` cannot rebuild the database from zero. The first 4 migrations (enums and base tables) were applied to the live project but are not in the repo, and the live history (29 versions) does not match the file names here. A single baseline generated from the live catalog would fix this; it needs a temporary, token-gated export function on the live project, which was not created (blocked pending approval).
+25. **Phone and tablet layout** (no flow changes; desktop ≥1024px looks as before):
+    - Below 1024px the sidebar becomes a slide-in menu: a top bar with ☰, the logo and the current page name; tapping a menu item, the dark backdrop or Esc closes it (`src/components/Layout.tsx`).
+    - `src/index.css` "phone & tablet" block: wide tables scroll sideways inside their card (cells don't wrap), `table-fixed` item tables keep a 46rem minimum, filter pills stay on one line, and below 1280px grid children may shrink (`min-width: 0`) so charts can't push the page wider than the screen.
+    - Forms and summary boxes that had fixed columns now stack on phones (`grid-cols-1 sm:grid-cols-2`, `sm:col-span-*`); the Work Order board scrolls sideways column by column below 1024px; modals use less padding on phones.
+    - `index.html` viewport has `maximum-scale=1` so iOS does not zoom when an input is tapped.
+    - Checked with Playwright on iPhone 13, iPad portrait/landscape and 1440px desktop across 20 pages: no page overflows the screen.
 
 ## Railway
 - Project "pinnacle-event-erp", service `erp-web` (id 428ac78a-91a8-41c0-a0b6-ee06aca7af90), env production. It deploys from branch `claude/project-thread-64h63v`.

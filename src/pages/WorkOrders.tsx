@@ -158,7 +158,7 @@ export default function WorkOrders() {
       </ListToolbar>
 
       {view === 'kanban' ? (
-        <div className="grid grid-cols-4 gap-4">
+        <div className="grid auto-cols-[minmax(16rem,85vw)] grid-flow-col gap-4 overflow-x-auto pb-2 sm:auto-cols-[minmax(16rem,1fr)] lg:grid-flow-row lg:grid-cols-4 lg:overflow-visible lg:pb-0">
           {WO_STAGES.map((s, idx) => {
             const col = shown.filter((w) => w.stage === s.key)
             return (

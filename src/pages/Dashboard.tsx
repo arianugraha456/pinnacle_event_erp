@@ -242,7 +242,7 @@ export default function Dashboard() {
                 <div className="flex justify-between"><span className="text-slate-500">Beban operasional</span><span>{rupiah(cur?.expense)}</span></div>
                 <div className="flex justify-between border-t border-slate-100 pt-2 text-base font-semibold"><span>Laba bersih</span><span>{rupiah(cur?.net)}</span></div>
               </div>
-              <div className="mt-5 grid grid-cols-4 gap-2 border-t border-slate-100 pt-4 text-xs">
+              <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4 border-t border-slate-100 pt-4 text-xs">
                 <Link to="/keuangan/kas" className="hover:text-brand"><div className="text-slate-500">Kas & bank</div><div className="mt-1 text-sm font-semibold">{short(fin.cash)}</div></Link>
                 <Link to="/invoice" className="hover:text-brand"><div className="text-slate-500">Piutang</div><div className="mt-1 text-sm font-semibold">{short(outstanding)}</div></Link>
                 <Link to="/purchase-order" className="hover:text-brand"><div className="text-slate-500">Utang supplier</div><div className="mt-1 text-sm font-semibold">{short(payable)}</div></Link>
@@ -363,7 +363,7 @@ export default function Dashboard() {
 
       <div className="mb-6 grid gap-6 xl:grid-cols-3">
         <Panel title="Status produksi" className="xl:col-span-2" action={more('/kapasitas', 'Kapasitas & Tim')}>
-          <div className="mb-5 grid grid-cols-4 gap-3">
+          <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-4">
             {WO_STAGES.map((s, i) => (
               <div key={s.key} className="rounded-xl bg-slate-50 p-4">
                 <div className="flex items-center gap-2 text-xs text-slate-500"><span className="flex h-4 w-4 items-center justify-center rounded-full bg-night text-[9px] text-white">{i + 1}</span>{s.label}</div>

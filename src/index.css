@@ -147,3 +147,20 @@ html[data-density="compact"] .th { padding-top: .5rem; padding-bottom: .5rem; }
   .doc-footer { position: fixed; bottom: 0; left: 0; right: 0; margin-top: 0; background: white; }
   .doc-page { padding-bottom: 12mm; }
 }
+
+/* ---------- phone & tablet ---------- */
+@media screen and (max-width: 1023px) {
+  /* wide tables scroll sideways inside their card instead of squashing */
+  .card:has(table) { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .card table th, .card table td { white-space: nowrap; }
+  .card table td.whitespace-normal, .card table td .whitespace-normal { white-space: normal; }
+  /* fixed-layout tables (item lines) keep a usable width and scroll */
+  table.table-fixed { min-width: 46rem; }
+  :has(> table.table-fixed) { overflow-x: auto; }
+  /* filter pills keep their label on one line */
+  button.rounded-full { white-space: nowrap; }
+}
+@media screen and (max-width: 1279px) {
+  /* let grid columns shrink to the screen instead of growing to fit charts or wide rows */
+  .grid > * { min-width: 0; }
+}

@@ -341,7 +341,7 @@ export default function CashCards() {
                   className={`flex-1 rounded-xl border px-3 py-2 text-sm font-semibold disabled:opacity-50 ${form.direction === d ? 'border-brand ring-2 ring-brand/30' : 'border-slate-200'}`}>{d === 'in' ? 'Uang masuk' : 'Uang keluar'}</button>
               ))}
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field label="Tanggal"><input className="input" type="date" value={form.trx_date} onChange={(e) => setForm({ ...form, trx_date: e.target.value })} /></Field>
               <Field label="Nominal (Rp)"><input className="input" type="number" min="1" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} /></Field>
             </div>

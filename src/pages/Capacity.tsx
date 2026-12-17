@@ -37,7 +37,7 @@ function StaffModal({ staff, onClose, onSaved }: { staff: Partial<Staff> | null;
       <ErrorBox error={error} />
       <div className="space-y-4">
         <Field label="Nama"><input className="input" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Posisi / keahlian"><input className="input" placeholder="mis. Operator sublim" value={f.position} onChange={(e) => setF({ ...f, position: e.target.value })} /></Field>
           <Field label="Kapasitas standar (pcs / hari)"><input className="input" type="number" min="0" value={f.daily_capacity} onChange={(e) => setF({ ...f, daily_capacity: e.target.value })} /></Field>
         </div>

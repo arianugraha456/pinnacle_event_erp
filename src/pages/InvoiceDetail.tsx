@@ -54,7 +54,7 @@ export default function InvoiceDetail() {
       <DocFlow soId={so.id} current={inv.id} />
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="card print-area p-8 lg:col-span-2">
-          <div className="mb-6 grid grid-cols-3 gap-6 text-sm">
+          <div className="mb-6 grid grid-cols-1 gap-6 text-sm sm:grid-cols-3">
             <div><div className="label">Ditagihkan kepada</div>
               <div className="font-medium">{contact?.organization_name || contact?.name}</div>
               {contact?.organization_name && <div>{contact.name}</div>}
@@ -71,7 +71,7 @@ export default function InvoiceDetail() {
               ))}
             </tbody>
           </table>
-          <div className="ml-auto w-72 space-y-2 text-sm">
+          <div className="ml-auto w-full space-y-2 text-sm sm:w-72">
             {Number(so.discount) > 0 && <div className="flex justify-between"><span className="text-slate-500">Diskon</span><span>-{rupiah(so.discount)}</span></div>}
             <div className="flex justify-between"><span className="text-slate-500">Total Sales Order</span><span>{rupiah(so.total)}</span></div>
             <div className="flex justify-between border-t border-slate-200 pt-2 text-base font-semibold">

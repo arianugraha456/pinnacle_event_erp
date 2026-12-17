@@ -36,8 +36,8 @@ export function ContactForm({ initial, onSaved, onCancel }: {
   }
 
   return (
-    <form onSubmit={submit} className="grid grid-cols-2 gap-4">
-      <div className="col-span-2"><ErrorBox error={error} /></div>
+    <form onSubmit={submit} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <div className="sm:col-span-2"><ErrorBox error={error} /></div>
       <Field label="Nama PIC *"><input className="input" required value={f.name} onChange={(e) => set('name', e.target.value)} /></Field>
       <Field label="Organisasi / Instansi"><input className="input" placeholder="mis. BEM FT UI" value={f.organization_name} onChange={(e) => set('organization_name', e.target.value)} /></Field>
       <Field label="No. WhatsApp"><input className="input" value={f.phone} onChange={(e) => set('phone', e.target.value)} /></Field>
@@ -48,8 +48,8 @@ export function ContactForm({ initial, onSaved, onCancel }: {
         </select>
       </Field>
       <Field label="Alamat"><input className="input" value={f.address} onChange={(e) => set('address', e.target.value)} /></Field>
-      <Field label="Catatan" className="col-span-2"><textarea className="input" rows={2} value={f.notes} onChange={(e) => set('notes', e.target.value)} /></Field>
-      <div className="col-span-2 flex justify-end gap-2">
+      <Field label="Catatan" className="sm:col-span-2"><textarea className="input" rows={2} value={f.notes} onChange={(e) => set('notes', e.target.value)} /></Field>
+      <div className="sm:col-span-2 flex justify-end gap-2">
         <button type="button" className="btn btn-ghost" onClick={onCancel}>Batal</button>
         <button className="btn btn-primary" disabled={busy}>Simpan</button>
       </div>

@@ -376,14 +376,14 @@ export default function CashExpenses() {
 
       <Modal title="Transfer antar rekening" open={!!tf} onClose={() => setTf(null)}>
         {tf && (
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="Dari rekening"><select className="input" value={tf.from} onChange={(e) => setTf({ ...tf, from: e.target.value })}>{banks.map((b) => <option key={b.id} value={b.id}>{b.name} ({rupiah(bal(now, b.coa_id))})</option>)}</select></Field>
             <Field label="Ke rekening"><select className="input" value={tf.to} onChange={(e) => setTf({ ...tf, to: e.target.value })}>{banks.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></Field>
             <Field label="Tanggal"><input className="input" type="date" value={tf.date} onChange={(e) => setTf({ ...tf, date: e.target.value })} /></Field>
             <Field label="Jumlah (Rp)"><input className="input" type="number" min="1" value={tf.amount} onChange={(e) => setTf({ ...tf, amount: e.target.value })} /></Field>
-            <Field label="Catatan (opsional)" className="col-span-2"><input className="input" placeholder="mis. setor tunai hasil event" value={tf.note} onChange={(e) => setTf({ ...tf, note: e.target.value })} /></Field>
-            {Number(tf.amount) > bal(now, banks.find((b) => b.id === tf.from)?.coa_id ?? '') && <p className="col-span-2 flex items-center gap-1.5 text-xs font-semibold text-amber-700"><AlertTriangle size={13} />Jumlah melebihi saldo rekening asal.</p>}
-            <p className="col-span-2 text-xs text-slate-500">Tercatat sebagai mutasi keluar di rekening asal dan mutasi masuk di rekening tujuan, keduanya langsung cocok. Bila mutasi bank yang diupload nanti berisi transfer yang sama, hapus baris duplikatnya di Mutasi Bank.</p>
+            <Field label="Catatan (opsional)" className="sm:col-span-2"><input className="input" placeholder="mis. setor tunai hasil event" value={tf.note} onChange={(e) => setTf({ ...tf, note: e.target.value })} /></Field>
+            {Number(tf.amount) > bal(now, banks.find((b) => b.id === tf.from)?.coa_id ?? '') && <p className="sm:col-span-2 flex items-center gap-1.5 text-xs font-semibold text-amber-700"><AlertTriangle size={13} />Jumlah melebihi saldo rekening asal.</p>}
+            <p className="sm:col-span-2 text-xs text-slate-500">Tercatat sebagai mutasi keluar di rekening asal dan mutasi masuk di rekening tujuan, keduanya langsung cocok. Bila mutasi bank yang diupload nanti berisi transfer yang sama, hapus baris duplikatnya di Mutasi Bank.</p>
           </div>
         )}
         <div className="mt-6 flex justify-end gap-2">
@@ -394,10 +394,10 @@ export default function CashExpenses() {
 
       <Modal title={stmt ? `Saldo rekening koran · ${stmt.bank.name}` : ''} open={!!stmt} onClose={() => setStmt(null)}>
         {stmt && (
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="Per tanggal"><input className="input" type="date" value={stmt.date} onChange={(e) => setStmt({ ...stmt, date: e.target.value })} /></Field>
             <Field label="Saldo akhir di bank (Rp)"><input className="input" type="number" value={stmt.balance} placeholder="kosongkan untuk menghapus" onChange={(e) => setStmt({ ...stmt, balance: e.target.value })} /></Field>
-            <p className="col-span-2 text-xs text-slate-500">Ambil dari rekening koran / internet banking. Sistem membandingkannya dengan saldo buku pada tanggal yang sama. Jika berbeda, biasanya ada mutasi yang belum diupload/dicatat, atau salah nominal.</p>
+            <p className="sm:col-span-2 text-xs text-slate-500">Ambil dari rekening koran / internet banking. Sistem membandingkannya dengan saldo buku pada tanggal yang sama. Jika berbeda, biasanya ada mutasi yang belum diupload/dicatat, atau salah nominal.</p>
           </div>
         )}
         <div className="mt-6 flex justify-end gap-2">
@@ -407,7 +407,7 @@ export default function CashExpenses() {
       </Modal>
 
       <Modal title="Tambah Rekening" open={addBank} onClose={() => setAddBank(false)}>
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Nama rekening"><input className="input" placeholder="mis. BCA Operasional" value={bankForm.name} onChange={(e) => setBankForm({ ...bankForm, name: e.target.value })} /></Field>
           <Field label="Bank"><input className="input" placeholder="BCA" value={bankForm.bank_name} onChange={(e) => setBankForm({ ...bankForm, bank_name: e.target.value })} /></Field>
           <Field label="No. rekening"><input className="input" value={bankForm.account_number} onChange={(e) => setBankForm({ ...bankForm, account_number: e.target.value })} /></Field>

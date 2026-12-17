@@ -95,9 +95,9 @@ function LeadForm({ lead, contacts, users, onSaved, onClose, reloadContacts }: {
     )
 
   return (
-    <form onSubmit={submit} className="grid grid-cols-2 gap-4">
-      <div className="col-span-2"><ErrorBox error={error} /></div>
-      <Field label="Kontak / Customer *" className="col-span-2">
+    <form onSubmit={submit} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <div className="sm:col-span-2"><ErrorBox error={error} /></div>
+      <Field label="Kontak / Customer *" className="sm:col-span-2">
         <div className="flex gap-2">
           <select className="input" value={f.contact_id} onChange={(e) => set('contact_id', e.target.value)} disabled={!editable}>
             <option value="">Pilih kontak…</option>
@@ -139,10 +139,10 @@ function LeadForm({ lead, contacts, users, onSaved, onClose, reloadContacts }: {
       {f.stage === 'lost' && (
         <Field label="Alasan lost *"><input className="input" value={f.lost_reason} onChange={(e) => set('lost_reason', e.target.value)} /></Field>
       )}
-      <Field label="Catatan umum" className="col-span-2"><textarea className="input" rows={3} value={f.notes} onChange={(e) => set('notes', e.target.value)} /></Field>
+      <Field label="Catatan umum" className="sm:col-span-2"><textarea className="input" rows={3} value={f.notes} onChange={(e) => set('notes', e.target.value)} /></Field>
 
       {lead.id && (
-        <div className="col-span-2 rounded-lg bg-slate-50 p-4">
+        <div className="sm:col-span-2 rounded-lg bg-slate-50 p-4">
           <div className="mb-2 text-xs font-semibold uppercase text-slate-500">Quotation</div>
           {quotes.length === 0 && <p className="text-sm text-slate-400">Belum ada quotation.</p>}
           {quotes.map((q) => (
@@ -155,7 +155,7 @@ function LeadForm({ lead, contacts, users, onSaved, onClose, reloadContacts }: {
       )}
 
       {editable && (
-        <div className="col-span-2 flex justify-between gap-2">
+        <div className="sm:col-span-2 flex justify-between gap-2">
           <button type="button" className="btn btn-lime" disabled={busy || f.stage === 'lost'} onClick={makeQuotation}>+ Buat Quotation</button>
           <div className="flex gap-2">
             <button type="button" className="btn btn-ghost" onClick={onClose}>Batal</button>

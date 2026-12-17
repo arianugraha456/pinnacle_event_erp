@@ -193,9 +193,9 @@ export default function Journal() {
       )}
 
       <Modal title="Jurnal Manual" open={adding} onClose={() => setAdding(false)} wide>
-        <div className="mb-4 grid grid-cols-3 gap-4">
+        <div className="mb-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
           <Field label="Tanggal"><input className="input" type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} /></Field>
-          <Field label="Keterangan" className="col-span-2"><input className="input" placeholder="mis. Setoran modal awal" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></Field>
+          <Field label="Keterangan" className="sm:col-span-2"><input className="input" placeholder="mis. Setoran modal awal" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></Field>
         </div>
         <table className="w-full table-fixed">
           <thead className="bg-slate-50"><tr><th className="th">Akun</th><th className="th w-40 text-right">Debit</th><th className="th w-40 text-right">Kredit</th></tr></thead>
@@ -221,11 +221,11 @@ export default function Journal() {
       </Modal>
 
       <Modal title="Tambah Akun" open={addAcc} onClose={() => setAddAcc(false)}>
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Kode"><input className="input" placeholder="6-7000" value={acc.code} onChange={(e) => setAcc({ ...acc, code: e.target.value })} /></Field>
           <Field label="Tipe"><select className="input" value={acc.type} onChange={(e) => setAcc({ ...acc, type: e.target.value })}>
             {Object.entries(TYPE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
-          <Field label="Nama akun" className="col-span-2"><input className="input" value={acc.name} onChange={(e) => setAcc({ ...acc, name: e.target.value })} /></Field>
+          <Field label="Nama akun" className="sm:col-span-2"><input className="input" value={acc.name} onChange={(e) => setAcc({ ...acc, name: e.target.value })} /></Field>
         </div>
         <div className="mt-6 flex justify-end gap-2">
           <button className="btn btn-ghost" onClick={() => setAddAcc(false)}>Batal</button>

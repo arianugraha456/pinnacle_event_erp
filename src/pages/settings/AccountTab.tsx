@@ -32,7 +32,7 @@ export default function AccountTab() {
     <div className="grid gap-6 lg:grid-cols-2">
       <div className="card space-y-4 p-6">
         <h2 className="font-semibold">Profil</h2>
-        <div className="grid grid-cols-2 gap-4 text-sm">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 text-sm">
           <div><div className="label">Email login</div>{session?.user.email}</div>
           <div><div className="label">Peran</div>{ROLE_LABEL[user?.role ?? '']}</div>
         </div>

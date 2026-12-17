@@ -96,7 +96,7 @@ export function CreatePurchaseOrder({ open, onClose, presetSo, reorder }: {
           </select>
         </Field>
         {suppliers.length === 0 && <p className="text-xs text-slate-500">Belum ada kontak bertipe supplier. Tambahkan di menu Kontak / Mitra.</p>}
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Perkiraan barang datang"><input className="input" type="date" value={f.expected_date} onChange={(e) => setF({ ...f, expected_date: e.target.value })} /></Field>
           <Field label="Catatan"><input className="input" value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} /></Field>
         </div>
