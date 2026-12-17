@@ -201,6 +201,10 @@ Users who are not in `app_users` see nothing.
     - Forms and summary boxes that had fixed columns now stack on phones (`grid-cols-1 sm:grid-cols-2`, `sm:col-span-*`); the Work Order board scrolls sideways column by column below 1024px; modals use less padding on phones.
     - `index.html` viewport has `maximum-scale=1` so iOS does not zoom when an input is tapped.
     - Checked with Playwright on iPhone 13, iPad portrait/landscape and 1440px desktop across 20 pages: no page overflows the screen.
+26. **Read-only ChatGPT for the client** (`docs/gpt/`, migration `20261217180000_gpt_report`, edge function `gpt-report`):
+    - `public.gpt_report(report, from, to)` returns JSON reports: ringkasan, penjualan, piutang, utang, produksi, lead, kas, laba_rugi, produk. It is STABLE (cannot write) and only `service_role` may execute it. No contact phone, e-mail or address is returned.
+    - Edge function `gpt-report` is deployed with `verify_jwt = false` (redeploy it that way) and accepts only `GET` with header `X-API-Key` equal to the secret `GPT_REPORT_KEY` (min. 32 chars, constant-time compare). Without the secret every call gets 401.
+    - Client setup (Custom GPT + Action schema + instructions) is in `docs/gpt/README.md`. Revoke by changing `GPT_REPORT_KEY`.
 
 ## Railway
 - Project "pinnacle-event-erp", service `erp-web` (id 428ac78a-91a8-41c0-a0b6-ee06aca7af90), env production. It deploys from branch `claude/project-thread-64h63v`.

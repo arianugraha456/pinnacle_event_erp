@@ -1,0 +1,61 @@
+openapi: 3.1.0
+info:
+  title: Pinnacle Event ERP (baca saja)
+  description: Laporan baca-saja dari ERP Pinnacle Event. Semua nilai uang dalam Rupiah (IDR). Tidak bisa mengubah data.
+  version: 1.0.0
+servers:
+  - url: https://auvllqxfeycbzacvoiop.supabase.co/functions/v1
+paths:
+  /gpt-report:
+    get:
+      operationId: getLaporan
+      summary: Ambil satu laporan ERP
+      description: >
+        ringkasan = angka utama hari ini (penjualan bulan/tahun ini, piutang, utang, saldo kas, quotation, lead, work order).
+        penjualan = Sales Order per periode, per bulan, customer terbesar, produk terlaris.
+        piutang = invoice yang belum lunas dan jatuh temponya.
+        utang = PO supplier yang belum lunas.
+        produksi = Work Order yang sedang berjalan, tahap dan keterlambatannya.
+        lead = pipeline CRM per tahap dan sumber, dan daftar lead terbuka.
+        kas = saldo per rekening dan uang masuk/keluar per bulan.
+        laba_rugi = pendapatan, HPP, beban dan laba bersih per bulan dan per akun.
+        produk = daftar SKU dengan stok, kapasitas harian dan penjualan per periode.
+      parameters:
+        - name: report
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [ringkasan, penjualan, piutang, utang, produksi, lead, kas, laba_rugi, produk]
+        - name: from
+          in: query
+          required: false
+          description: Tanggal awal (YYYY-MM-DD). Default awal tahun berjalan. Dipakai oleh penjualan, lead, kas, laba_rugi, produk.
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          required: false
+          description: Tanggal akhir (YYYY-MM-DD). Default hari ini.
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: Isi laporan
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  laporan: { type: string }
+                  mata_uang: { type: string }
+                  data: { type: object }
+        '401':
+          description: API key tidak valid
+      security:
+        - ApiKey: []
+components:
+  schemas: {}
+  securitySchemes:
+    ApiKey:
+      type: apiKey
+      in: header
+      name: X-API-Key
