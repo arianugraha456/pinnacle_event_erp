@@ -8,7 +8,7 @@
 //   data/wa-auth/          WhatsApp device keys (whoever has this folder can use the WhatsApp)
 import { createClient } from '@supabase/supabase-js'
 import makeWASocket, {
-  Browsers, DisconnectReason, isJidBroadcast, isJidGroup, isJidNewsletter, isLidUser, isPnUser,
+  Browsers, DisconnectReason, fetchLatestWaWebVersion, isJidBroadcast, isJidGroup, isJidNewsletter, isLidUser, isPnUser,
   jidNormalizedUser, normalizeMessageContent, useMultiFileAuthState,
 } from 'baileys'
 import QRCode from 'qrcode'
@@ -73,9 +73,11 @@ async function login() {
 let status = 'starting', qr = null, phone = null, sock = null, stopping = false
 const sentIds = new Set() // ids of messages this program sent, so their echo is not stored twice
 
+let reported = false
 async function heartbeat() {
   const { data, error } = await erp.rpc('wa_heartbeat', { p_status: status, p_qr: qr, p_phone: phone })
-  if (error) { log('ERP:', error.message); return }
+  if (error) { log('Gagal lapor ke ERP:', error.message); return }
+  if (!reported) { reported = true; log('Tersambung ke ERP. Buka menu WhatsApp di ERP.') }
   if (data === 'logout' && sock) { log('ERP meminta WhatsApp diputus'); await sock.logout().catch(() => {}) }
 }
 const setStatus = (s, q = null) => { status = s; qr = q; heartbeat() }
@@ -151,7 +153,11 @@ async function sendQueued() {
 // ---------- WhatsApp connection ----------
 async function connect() {
   const { state, saveCreds } = await useMultiFileAuthState(WA_AUTH)
+  // WhatsApp rejects outdated client versions: ask for the current one, fall back to the built-in one
+  const latest = await fetchLatestWaWebVersion().catch(() => null)
+  log('Menghubungkan ke WhatsApp...')
   sock = makeWASocket({
+    ...(latest?.version ? { version: latest.version } : {}),
     auth: state, logger: quietLogger, browser: Browsers.windows('Pinnacle ERP'),
     markOnlineOnConnect: false, syncFullHistory: false, generateHighQualityLinkPreview: false,
   })
@@ -176,7 +182,7 @@ async function connect() {
         phone = null
         setStatus('logged_out')
       } else {
-        log('Sambungan WhatsApp terputus, menyambung ulang...')
+        log(`Sambungan WhatsApp terputus (kode ${code ?? '-'}: ${u.lastDisconnect?.error?.message ?? 'tanpa keterangan'}), menyambung ulang...`)
         status = 'starting'
       }
       setTimeout(connect, code === DisconnectReason.loggedOut ? 1000 : 3000)
