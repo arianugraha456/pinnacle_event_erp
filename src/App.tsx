@@ -1,7 +1,9 @@
-import { lazy, Suspense, useEffect, useState, type ComponentType, type LazyExoticComponent } from 'react'
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { lazy, Suspense, useEffect, useState, type ComponentType, type LazyExoticComponent, type ReactNode } from 'react'
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { loadStages } from './lib/stages'
-import { AuthProvider, useAuth } from './lib/auth'
+import { AuthProvider, isSuperadmin, useAuth } from './lib/auth'
+import { loadModules, useModulesOff } from './lib/modules'
+import { moduleOfPath } from './lib/nav'
 import Layout from './components/Layout'
 import Login from './pages/Login'
 // pages load on demand, so the first visit only downloads the shell and the page opened
@@ -38,7 +40,7 @@ const loadingView = <div className="flex h-full items-center justify-center text
 function Protected() {
   const { session, user, loading, signOut } = useAuth()
   const [stagesReady, setStagesReady] = useState(false)
-  useEffect(() => { if (user) loadStages().finally(() => setStagesReady(true)) }, [user])
+  useEffect(() => { if (user) Promise.all([loadStages(), loadModules()]).finally(() => setStagesReady(true)) }, [user])
   if (loading || (user && !stagesReady)) return loadingView
   if (!session) return <Navigate to="/login" replace />
   if (!user)
@@ -49,6 +51,21 @@ function Protected() {
       </div>
     )
   return <Layout />
+}
+
+// a module the Super Admin switched off is closed for the client, also by direct link
+function ModuleGate({ children }: { children: ReactNode }) {
+  const { user } = useAuth()
+  const off = useModulesOff()
+  const key = moduleOfPath(useLocation().pathname)
+  if (key && off.has(key) && !isSuperadmin(user))
+    return (
+      <div className="card mx-auto mt-10 max-w-md p-8 text-center text-sm">
+        <div className="mb-1 text-base font-semibold">Menu ini belum aktif</div>
+        <p className="text-slate-500">Fitur ini tidak termasuk dalam paket Anda saat ini. Hubungi penyedia ERP untuk mengaktifkannya.</p>
+      </div>
+    )
+  return children
 }
 
 function LoginRoute() {
@@ -65,7 +82,7 @@ export default function App() {
           <Route path="/login" element={<LoginRoute />} />
           <Route element={<Protected />}>
             {ROUTES.map(([path, Page]) => {
-              const el = <Suspense fallback={loadingView}><Page /></Suspense>
+              const el = <ModuleGate><Suspense fallback={loadingView}><Page /></Suspense></ModuleGate>
               return path ? <Route key={path} path={path} element={el} /> : <Route key="index" index element={el} />
             })}
           </Route>

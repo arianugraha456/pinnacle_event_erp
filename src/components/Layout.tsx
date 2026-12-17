@@ -1,35 +1,13 @@
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
-import { canSell, isOwner, useAuth } from '../lib/auth'
+import { canSell, isOwner, isSuperadmin, useAuth } from '../lib/auth'
+import { NAV, moduleKey } from '../lib/nav'
+import { useModulesOff } from '../lib/modules'
 import { ROLE_LABEL } from '../lib/format'
 import { Logo } from './Logo'
 import { ExportDialog } from './ExportDialog'
-import { ArrowLeftRight, BookOpen, Route as RouteIcon, Boxes, Gauge, ClipboardList, Factory, FileText, LayoutDashboard, LogOut, Menu, MessageCircle, Receipt, ShoppingCart, Scale, Settings, Target, TrendingUp, Users, Wallet, X } from 'lucide-react'
+import { EyeOff, LogOut, Menu, Settings, X } from 'lucide-react'
 
-const NAV = [
-  { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
-  { section: 'CRM' },
-  { to: '/kontak', label: 'Kontak / Mitra', icon: Users },
-  { to: '/leads', label: 'Lead', icon: Target },
-  { to: '/whatsapp', label: 'WhatsApp', icon: MessageCircle, sell: true },
-  { section: 'Penjualan' },
-  { to: '/quotation', label: 'Quotation', icon: FileText },
-  { to: '/sales-order', label: 'Sales Order', icon: ClipboardList },
-  { to: '/invoice', label: 'Invoice', icon: Receipt },
-  { to: '/tracking', label: 'Tracking Pesanan', icon: RouteIcon },
-  { section: 'Produksi' },
-  { to: '/work-order', label: 'Work Order', icon: Factory },
-  { to: '/kapasitas', label: 'Kapasitas & Tim', icon: Gauge },
-  { section: 'Pembelian & Stok' },
-  { to: '/purchase-order', label: 'Purchase Order', icon: ShoppingCart },
-  { to: '/produk', label: 'Produk & Stok', icon: Boxes },
-  { section: 'Keuangan', owner: true },
-  { to: '/keuangan/mutasi', label: 'Mutasi Bank', icon: ArrowLeftRight, owner: true },
-  { to: '/keuangan/kas', label: 'Rekening & Kas', icon: Wallet, owner: true },
-  { to: '/keuangan/laba-rugi', label: 'Laba Rugi', icon: TrendingUp, owner: true },
-  { to: '/keuangan/neraca', label: 'Neraca', icon: Scale, owner: true },
-  { to: '/keuangan/jurnal', label: 'Jurnal & Akun', icon: BookOpen, owner: true },
-] as const
 
 // Desktop and tablet landscape (≥1024px): fixed sidebar. Phone and tablet portrait: top bar + slide-in menu.
 export default function Layout() {
@@ -39,6 +17,12 @@ export default function Layout() {
   const current = NAV.filter((n) => 'to' in n).find((n) => 'to' in n && (n.to === '/' ? pathname === '/' : pathname.startsWith(n.to)))
   const title = current && 'label' in current ? current.label : pathname.startsWith('/pengaturan') ? 'Pengaturan' : 'Pinnacle Event'
   const close = () => setOpen(false)
+  const off = useModulesOff()
+  const superadmin = isSuperadmin(user)
+  // menu for this user: role filter, then modules switched off (the Super Admin still sees them, marked)
+  const items = NAV.filter((n) => (!('owner' in n) || isOwner(user)) && (!('sell' in n) || canSell(user))
+    && (!('to' in n) || superadmin || !off.has(moduleKey(n.to))))
+  const menu = items.filter((n, i) => !('section' in n) || (i + 1 < items.length && !('section' in items[i + 1])))
   useEffect(() => {
     if (!open) return
     const h = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
@@ -61,7 +45,7 @@ export default function Layout() {
           <span className="mb-1 rounded-full bg-white/20 px-2 py-0.5 text-[10px] font-semibold text-white">ERP</span>
         </div>
         <nav className="sidebar-scroll flex-1 space-y-0.5 overflow-y-auto px-3">
-          {NAV.filter((n) => (!('owner' in n) || isOwner(user)) && (!('sell' in n) || canSell(user))).map((n, i) =>
+          {menu.map((n, i) =>
             'section' in n ? (
               <div key={i} className="px-3 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wider text-white/60">{n.section}</div>
             ) : (
@@ -78,13 +62,14 @@ export default function Layout() {
               >
                 <n.icon size={17} strokeWidth={1.8} />
                 {n.label}
+                {off.has(moduleKey(n.to)) && <EyeOff size={13} className="ml-auto opacity-70" aria-label="Disembunyikan dari client" />}
               </NavLink>
             ),
           )}
         </nav>
         <div className="m-3 rounded-2xl bg-white/15 p-4 backdrop-blur">
           <div className="text-sm font-medium">{user?.full_name}</div>
-          <div className="mb-3 text-xs text-white/75">{ROLE_LABEL[user?.role ?? '']}</div>
+          <div className="mb-3 text-xs text-white/75">{superadmin ? 'Super Admin' : ROLE_LABEL[user?.role ?? '']}</div>
           <div className="flex items-center gap-4">
             <NavLink to="/pengaturan" onClick={close} className={({ isActive }) => `text-xs hover:text-white ${isActive ? 'font-semibold text-white' : 'text-white/80'}`}>
               <Settings size={13} className="mr-1 inline" />Pengaturan

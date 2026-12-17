@@ -1,6 +1,6 @@
 import { NavLink, Navigate, useParams } from 'react-router-dom'
-import { Building2, History, KanbanSquare, Palette, SlidersHorizontal, UserCircle, Users } from 'lucide-react'
-import { isOwner, useAuth } from '../lib/auth'
+import { Building2, History, KanbanSquare, Package, Palette, SlidersHorizontal, UserCircle, Users } from 'lucide-react'
+import { isOwner, isSuperadmin, useAuth } from '../lib/auth'
 import { PageHeader } from '../components/ui'
 import CompanyTab from './settings/CompanyTab'
 import GeneralTab from './settings/GeneralTab'
@@ -9,12 +9,14 @@ import UsersTab from './settings/UsersTab'
 import AuditTab from './settings/AuditTab'
 import AppearanceTab from './settings/AppearanceTab'
 import AccountTab from './settings/AccountTab'
+import ModulesTab from './settings/ModulesTab'
 
 const TABS = [
   { key: 'perusahaan', label: 'Perusahaan & Dokumen', icon: Building2, owner: true, el: CompanyTab },
   { key: 'umum', label: 'Umum & Bisnis', icon: SlidersHorizontal, owner: true, el: GeneralTab },
   { key: 'tahapan', label: 'Tahapan CRM & WO', icon: KanbanSquare, owner: true, el: StagesTab },
   { key: 'pengguna', label: 'Pengguna & Akses', icon: Users, owner: true, el: UsersTab },
+  { key: 'modul', label: 'Modul & Paket', icon: Package, owner: true, super: true, el: ModulesTab },
   { key: 'riwayat', label: 'Riwayat Aktivitas', icon: History, owner: false, el: AuditTab },
   { key: 'tampilan', label: 'Tampilan', icon: Palette, owner: false, el: AppearanceTab },
   { key: 'akun', label: 'Akun Saya', icon: UserCircle, owner: false, el: AccountTab },
@@ -23,7 +25,7 @@ const TABS = [
 export default function Settings() {
   const { user } = useAuth()
   const { tab } = useParams()
-  const tabs = TABS.filter((t) => !t.owner || isOwner(user))
+  const tabs = TABS.filter((t) => (!t.owner || isOwner(user)) && (!('super' in t) || isSuperadmin(user)))
   const active = tabs.find((t) => t.key === tab)
   if (!active) return <Navigate to={`/pengaturan/${tabs[0].key}`} replace />
   const Tab = active.el

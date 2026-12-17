@@ -217,6 +217,11 @@ Users who are not in `app_users` see nothing.
     - The server reports every 5 s; the page polls every 3–5 s and shows "tidak aktif" after 45 s without a report. Replies typed while not connected wait in the queue.
     - Uses more server memory than the static site did (Railway usage goes up a little).
 
+28. **Super Admin and modules** (migration `20261217210000_superadmin_modules`; `src/lib/nav.ts`, `src/lib/modules.ts`, Pengaturan > Modul & Paket):
+    - Super Admin = the ERP provider (aria): an active Owner with `app_users.is_superadmin = true`, so all Owner rights apply. Only a Super Admin can edit/deactivate/delete a Super Admin row or make someone Super Admin (trigger `private.app_users_guard`); the client's Owner does not see Super Admin rows in Pengguna (`admin_users()`), and `admin-users` refuses to reset a Super Admin's password for a non-Super Admin. The first Super Admin is set by hand in SQL: `update public.app_users set is_superadmin = true where email = '<email>'`.
+    - Modules: every sidebar item except Dashboard (key = path without '/', e.g. `whatsapp`, `keuangan/jurnal`). `public.app_modules` (no row = on), changed only through `set_module(key, enabled)` (Super Admin). A switched-off module disappears from the menu of every client user (Owner included) and its pages (also detail pages / direct links) show "Menu ini belum aktif". The Super Admin still sees it, marked with a crossed eye. Data is never deleted.
+    - Enforcement is in the app (menu + routes), not in table RLS: a client cannot open the page, but the data tables of a hidden module are still readable through the API by roles that already had access. Enough for package tiers; tighten per table if ever needed.
+
 ## Railway
 - Project "pinnacle-event-erp", service `erp-web` (id 428ac78a-91a8-41c0-a0b6-ee06aca7af90), env production. It deploys from branch `claude/project-thread-64h63v`.
 - Variables: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` (used at build for the page and at run time by the WhatsApp connector; a change needs a rebuild), `WA_CONNECTOR_TOKEN` (secret, see item 27).

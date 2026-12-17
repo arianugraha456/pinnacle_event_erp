@@ -1,7 +1,7 @@
 // admin-users: account management for the Owner.
 //   create         { email, password, full_name, role, phone? }  -> new login + app_users row
 //   reset_password { auth_user_id, password }                    -> set a new password
-// The caller must be an active Owner. The service-role key never leaves this function.
+// The caller must be an active Owner; a Super Admin's password can only be reset by a Super Admin. The service-role key never leaves this function.
 import { createClient } from 'npm:@supabase/supabase-js@2'
 
 const cors = {
@@ -26,7 +26,7 @@ Deno.serve(async (req) => {
 
   const { data: { user } } = await asCaller.auth.getUser()
   if (!user) return json({ error: 'Sesi tidak valid' }, 401)
-  const { data: me } = await admin.from('app_users').select('id, full_name, role, is_active').eq('auth_user_id', user.id).maybeSingle()
+  const { data: me } = await admin.from('app_users').select('id, full_name, role, is_active, is_superadmin').eq('auth_user_id', user.id).maybeSingle()
   if (!me || me.role !== 'owner' || !me.is_active) return json({ error: 'Hanya Owner yang bisa mengelola akun' }, 403)
 
   let body: Record<string, string>
@@ -61,8 +61,8 @@ Deno.serve(async (req) => {
 
   if (body.action === 'reset_password') {
     if ((body.password ?? '').length < 8) return json({ error: 'Password minimal 8 karakter' }, 400)
-    const { data: target } = await admin.from('app_users').select('id, full_name').eq('auth_user_id', body.auth_user_id).maybeSingle()
-    if (!target) return json({ error: 'Pengguna tidak ditemukan' }, 404)
+    const { data: target } = await admin.from('app_users').select('id, full_name, is_superadmin').eq('auth_user_id', body.auth_user_id).maybeSingle()
+    if (!target || (target.is_superadmin && !me.is_superadmin)) return json({ error: 'Pengguna tidak ditemukan' }, 404)
     const { error } = await admin.auth.admin.updateUserById(body.auth_user_id, { password: body.password })
     if (error) return json({ error: error.message }, 400)
     await admin.from('audit_log').insert({

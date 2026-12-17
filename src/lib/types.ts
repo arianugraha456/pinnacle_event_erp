@@ -8,6 +8,7 @@ export type InvoiceStatus = 'unpaid' | 'partial' | 'paid'
 export interface AppUser {
   id: string; auth_user_id: string; full_name: string; role: Role; is_active: boolean
   email?: string | null; phone?: string | null; preferences?: Record<string, unknown>; last_seen_at?: string | null
+  is_superadmin?: boolean
 }
 export interface Contact {
   id: string; name: string; type: 'customer' | 'supplier' | 'both'; organization_name: string | null

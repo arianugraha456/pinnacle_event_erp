@@ -8,7 +8,7 @@ import { errMsg, ROLE_LABEL } from '../../lib/format'
 
 interface UserRow {
   id: string; auth_user_id: string | null; full_name: string; role: string; is_active: boolean; email: string | null; phone: string | null
-  created_at: string; last_sign_in_at: string | null; last_seen_at: string | null
+  created_at: string; last_sign_in_at: string | null; last_seen_at: string | null; is_superadmin?: boolean
 }
 interface Req { id: string; email: string; full_name: string | null; phone: string | null; note: string | null; status: string; created_at: string }
 
@@ -97,7 +97,7 @@ export default function UsersTab() {
                 <td className="td font-semibold">{r.full_name}{r.auth_user_id === user?.auth_user_id && <span className="ml-2 text-xs font-normal text-slate-500">(Anda)</span>}
                   {r.phone && <div className="text-xs font-normal text-slate-500">{r.phone}</div>}</td>
                 <td className="td">{r.email ?? '-'}</td>
-                <td className="td"><Badge cls={r.role === 'owner' ? 'bg-night text-lime' : r.role === 'sales' ? 'bg-brand-20 text-brand' : 'bg-lime-20 text-ink'}>{ROLE_LABEL[r.role]}</Badge></td>
+                <td className="td"><Badge cls={r.role === 'owner' ? 'bg-night text-lime' : r.role === 'sales' ? 'bg-brand-20 text-brand' : 'bg-lime-20 text-ink'}>{r.is_superadmin ? 'Super Admin' : ROLE_LABEL[r.role]}</Badge></td>
                 <td className="td">{r.is_active ? <Badge cls="bg-lime text-ink">Aktif</Badge> : <Badge cls="bg-slate-100 text-slate-500">Nonaktif</Badge>}</td>
                 <td className="td text-sm">{when(r.last_seen_at ?? r.last_sign_in_at)}</td>
                 <td className="td text-right">

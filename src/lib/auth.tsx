@@ -68,3 +68,5 @@ export const useAuth = () => useContext(AuthContext)
 export const canSell = (u: AppUser | null) => u?.role === 'owner' || u?.role === 'sales'
 export const isOwner = (u: AppUser | null) => u?.role === 'owner'
 export const canProduce = (u: AppUser | null) => u?.role === 'owner' || u?.role === 'production'
+// the ERP provider: an Owner who can also switch modules on/off for the client
+export const isSuperadmin = (u: AppUser | null) => u?.role === 'owner' && !!u.is_superadmin
