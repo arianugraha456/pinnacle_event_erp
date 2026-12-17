@@ -8,17 +8,19 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "start": "serve -s dist -l ${PORT:-3000}"
+    "start": "node server/index.js"
   },
   "dependencies": {
     "@supabase/auth-js": "^2.120.1",
     "@supabase/postgrest-js": "^2.120.1",
+    "baileys": "^7.2.3",
     "lucide-react": "^1.93.0",
+    "qrcode": "^1.5.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.7",
     "read-excel-file": "^9.3.29",
-    "serve": "^14.2.8",
+    "serve-handler": "^6.1.8",
     "write-excel-file": "^4.1.17"
   },
   "devDependencies": {

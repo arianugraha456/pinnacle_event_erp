@@ -24,6 +24,7 @@ src/
   pages/        Dashboard, Leads, Contacts, Quotations, QuotationEdit, SalesOrders, SalesOrderDetail,
                 Invoices, InvoiceDetail, WorkOrders, WorkOrderDetail, PurchaseOrders, PurchaseOrderDetail,
                 Products, ProfitLoss, BalanceSheet, CashExpenses, Journal
+server/         production server (index.js: static dist/ + WhatsApp connector in whatsapp.js)
 supabase/
   migrations/   one baseline (20261217170000_baseline.sql) = the whole live schema + setup data; older step migrations are in git history
   seed/demo_seed.sql   demo data generator (Jul to Dec 2026)
@@ -205,16 +206,20 @@ Users who are not in `app_users` see nothing.
     - `public.gpt_report(report, from, to)` returns JSON reports: ringkasan, penjualan, piutang, utang, produksi, lead, kas, laba_rugi, produk. It is STABLE (cannot write) and only `service_role` may execute it. No contact phone, e-mail or address is returned.
     - Edge function `gpt-report` is deployed with `verify_jwt = false` (redeploy it that way) and accepts only `GET` with header `X-API-Key` equal to the secret `GPT_REPORT_KEY` (min. 32 chars, constant-time compare). Without the secret every call gets 401.
     - Client setup (Custom GPT + Action schema + instructions) is in `docs/gpt/README.md`. Revoke by changing `GPT_REPORT_KEY`.
-27. **WhatsApp in the ERP** (menu WhatsApp for Owner + Sales; migration `20261217190000_whatsapp`; program `wa-connector/`):
+27. **WhatsApp in the ERP** (menu WhatsApp for Owner + Sales; migrations `20261217190000_whatsapp` + `20261217200000_whatsapp_server`; code `server/whatsapp.js`):
     - Linked-device WhatsApp (scan QR, like WhatsApp Web) through the open-source `baileys` library. This is NOT the official WhatsApp Business API: the user accepted that. Keep it to normal chatting (no bulk sending).
-    - `wa-connector/` runs on the office PC (Node 20+, `start-whatsapp.bat`), logged in to the ERP as an Owner (session in `wa-connector/data/`, never committed). It calls `wa_heartbeat` every 15 s (status, QR image, linked number; returns `logout` when the Owner presses Putuskan), stores text messages with `wa_ingest`, and sends queued replies (`wa_messages.status = 'queued'`) then `wa_mark_sent`. Groups/status/newsletters are skipped; media show as `[Gambar]` etc.
-    - Tables `wa_session` (one row), `wa_chats` (one per person; `phone` normalised to 62…; linked to `contacts` by phone in both directions via triggers), `wa_messages`. Owner/Sales read; writes only through the RPCs (`wa_send`, `wa_mark_read` for Owner/Sales; connector RPCs Owner only). Production has no access.
-    - The page polls every 3–5 s. "Offline" = no heartbeat for 60 s (PC off). Replies typed while offline wait in the queue.
-    - Could not be tested against real WhatsApp from the build machine (WhatsApp servers unreachable there): DB logic tested on a local Postgres, the page with mock data. First real test = scanning on the office PC.
+    - The connector runs inside the ERP web server (`npm start` = `node server/index.js`: serves `dist/` as a single-page app and starts the connector). Nothing runs on a PC. The first version was a PC program (`wa-connector/`, commits 5f505f0/56d8f7a); it was removed, it is in git history.
+    - Flow: Owner presses **Hubungkan WhatsApp** (sets `wa_session.command = 'connect'`), the server opens a WhatsApp connection and posts the QR image through `wa_heartbeat`, the Owner scans it with the phone (Perangkat tertaut). After that the server reconnects by itself (also after a redeploy). **Putuskan** sets `command = 'logout'`: unlinks and wipes the stored login. A QR not scanned in time falls back to "Belum tersambung".
+    - Server calls are signed with `WA_CONNECTOR_TOKEN` (server environment variable, secret). The database keeps only its sha256 in `private.wa_connector`; the connector RPCs (`wa_claim`, `wa_heartbeat`, `wa_ingest`, `wa_outbox`, `wa_mark_sent`, `wa_auth_load`, `wa_auth_save`) are executable by `anon` but refuse any call without that token. To rotate: new random token (64 hex) in the server variable + `insert into private.wa_connector (token_hash) values (encode(sha256(convert_to('<token>','UTF8')),'hex')) on conflict (id) do update set token_hash = excluded.token_hash`. Without the variable the site works and WhatsApp shows "tidak aktif".
+    - The WhatsApp login (device keys) is in `private.wa_auth` (not reachable through the API). Whoever has it can use the WhatsApp number: never export it.
+    - One server holds the session at a time (`wa_claim` lease, 45 s): during a redeploy the new server waits until the old one releases it on shutdown.
+    - Tables `wa_session` (one row), `wa_chats` (one per person; `phone` normalised to 62…; linked to `contacts` by phone in both directions via triggers), `wa_messages`. Owner/Sales read; writes only through the RPCs (`wa_send`, `wa_mark_read` for Owner/Sales). Production has no access. Groups/status/newsletters are skipped; media show as `[Gambar]` etc.
+    - The server reports every 5 s; the page polls every 3–5 s and shows "tidak aktif" after 45 s without a report. Replies typed while not connected wait in the queue.
+    - Uses more server memory than the static site did (Railway usage goes up a little).
 
 ## Railway
 - Project "pinnacle-event-erp", service `erp-web` (id 428ac78a-91a8-41c0-a0b6-ee06aca7af90), env production. It deploys from branch `claude/project-thread-64h63v`.
-- Build variables: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`. They are build-time, so a change needs a rebuild.
+- Variables: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` (used at build for the page and at run time by the WhatsApp connector; a change needs a rebuild), `WA_CONNECTOR_TOKEN` (secret, see item 27).
 - **Note:** a push did not always auto-deploy. Reconnecting the service source to the same branch (Railway MCP `connect-service-source`), or a manual redeploy in the dashboard, triggers the build.
 
 ## Demo data

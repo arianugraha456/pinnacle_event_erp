@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, Check, Clock, MessageCirclePlus, Send, Unplug, UserPlus } from 'lucide-react'
+import { ArrowLeft, Check, Clock, MessageCirclePlus, QrCode, Send, Unplug, UserPlus } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { canSell, isOwner, useAuth } from '../lib/auth'
 import { Badge, Empty, ErrorBox, Field, Modal, PageHeader, matches } from '../components/ui'
@@ -15,8 +15,8 @@ interface Chat {
 }
 interface Msg { id: string; direction: 'in' | 'out'; body: string; status: string; error: string | null; at: string; app_users: { full_name: string } | null }
 
-// the connector reports every 15 s; older than this = the office PC program is closed
-const STALE_MS = 60_000
+// the connector on the ERP server reports every 5 s; older than this = not running
+const STALE_MS = 45_000
 const fresh = (s: Session | null) => !!s?.heartbeat_at && Date.now() - new Date(s.heartbeat_at).getTime() < STALE_MS
 const phoneLabel = (p: string | null) => (p ? '+' + p.replace(/^(\d{2})(\d{3})(\d{4})(\d+)$/, '$1 $2-$3-$4') : '')
 const chatTitle = (c: Chat) => c.contacts?.organization_name || c.contacts?.name || c.name || phoneLabel(c.phone) || 'Tanpa nama'
@@ -41,12 +41,21 @@ function StatusBadge({ session }: { session: Session | null }) {
   const live = fresh(session)
   if (live && session?.status === 'online') return <Badge cls="bg-lime text-ink">Tersambung{session.phone ? ` · ${phoneLabel(session.phone)}` : ''}</Badge>
   if (live && session?.status === 'qr') return <Badge cls="bg-brand-20 text-brand">Menunggu scan QR</Badge>
+  if (live && session?.status === 'logged_out') return <Badge cls="bg-slate-100 text-ink">Belum tersambung</Badge>
   if (live) return <Badge cls="bg-slate-100 text-ink">Menyambungkan…</Badge>
   return <Badge cls="bg-night text-lime">Offline</Badge>
 }
 
-function ConnectPanel({ session, owner }: { session: Session | null; owner: boolean }) {
+function ConnectPanel({ session, owner, onError }: { session: Session | null; owner: boolean; onError: (e: string) => void }) {
   const live = fresh(session)
+  const [asked, setAsked] = useState(false)
+  const waiting = asked && session?.status === 'logged_out'
+  const connect = async () => {
+    const { error } = await supabase.from('wa_session').update({ command: 'connect' }).eq('id', true)
+    if (error) return onError(errMsg(error))
+    setAsked(true)
+    setTimeout(() => setAsked(false), 60_000)
+  }
   if (live && session?.status === 'qr' && session.qr) {
     return (
       <div className="card mb-4 flex flex-col items-center gap-6 p-6 md:flex-row md:items-start">
@@ -64,21 +73,31 @@ function ConnectPanel({ session, owner }: { session: Session | null; owner: bool
       </div>
     )
   }
+  if (live && session?.status === 'logged_out') {
+    return (
+      <div className="card mb-4 flex flex-col gap-4 p-6 text-sm sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <div className="mb-1 text-base font-semibold">WhatsApp belum tersambung</div>
+          <p className="text-slate-600">
+            {owner ? 'Tekan Hubungkan, lalu scan kode QR yang muncul dengan HP, seperti WhatsApp Web. Cukup sekali; setelah itu ERP tetap tersambung.'
+              : 'Minta Owner membuka halaman ini dan menghubungkan WhatsApp.'}
+          </p>
+        </div>
+        {owner && (
+          <button className="btn btn-primary shrink-0" disabled={waiting} onClick={connect}>
+            <QrCode size={16} />{waiting ? 'Menyiapkan kode QR…' : 'Hubungkan WhatsApp'}
+          </button>
+        )}
+      </div>
+    )
+  }
   if (live) return null
   return (
     <div className="card mb-4 p-6 text-sm">
-      <div className="mb-1 text-base font-semibold">WhatsApp sedang offline</div>
+      <div className="mb-1 text-base font-semibold">Layanan WhatsApp sedang tidak aktif</div>
       <p className="text-slate-600">
-        Chat masuk ke ERP selama program <b>Penghubung WhatsApp</b> berjalan di PC kantor. Saat PC mati, WhatsApp di ERP ikut berhenti;
-        balasan yang diketik di sini menunggu dan terkirim saat PC menyala lagi.
+        Biasanya hanya sebentar, misalnya saat ERP sedang diperbarui. Balasan yang diketik di sini tetap disimpan dan terkirim saat layanan aktif lagi.
       </p>
-      {owner && (
-        <ol className="mt-3 list-decimal space-y-1 pl-5 text-slate-600">
-          <li>Di PC kantor, buka folder <code className="rounded bg-slate-100 px-1">wa-connector</code> lalu klik dua kali <code className="rounded bg-slate-100 px-1">start-whatsapp.bat</code>.</li>
-          <li>Pertama kali saja: masuk dengan email &amp; password Owner di jendela itu.</li>
-          <li>Kode QR akan muncul di halaman ini. Scan dari HP, lalu biarkan jendela program tetap terbuka.</li>
-        </ol>
-      )}
       {session?.heartbeat_at && <p className="mt-3 text-xs text-slate-400">Terakhir aktif {tanggalJam(session.heartbeat_at)}</p>}
     </div>
   )
@@ -165,7 +184,7 @@ export default function WhatsApp() {
         </>}
       />
       <ErrorBox error={error} />
-      <ConnectPanel session={session} owner={owner} />
+      <ConnectPanel session={session} owner={owner} onError={setError} />
 
       <div className="card grid h-[calc(100dvh-13rem)] min-h-[420px] overflow-hidden lg:h-[calc(100vh-12rem)] lg:grid-cols-[340px_1fr]">
         {/* chat list */}
@@ -242,7 +261,7 @@ export default function WhatsApp() {
                 <button className="btn btn-primary !px-3" disabled={busy || !text.trim()} aria-label="Kirim"><Send size={16} /></button>
               </form>
               {!(fresh(session) && session?.status === 'online') && (
-                <div className="border-t border-slate-100 bg-slate-50 px-4 py-2 text-xs text-slate-500">WhatsApp offline: balasan disimpan dan terkirim saat penghubung di PC kantor menyala.</div>
+                <div className="border-t border-slate-100 bg-slate-50 px-4 py-2 text-xs text-slate-500">WhatsApp belum tersambung: balasan disimpan dan terkirim setelah WhatsApp tersambung.</div>
               )}
             </>
           )}
