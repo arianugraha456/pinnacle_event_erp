@@ -14,7 +14,8 @@ export default function Layout() {
   const { user, signOut } = useAuth()
   const [open, setOpen] = useState(false)
   const { pathname } = useLocation()
-  const current = NAV.filter((n) => 'to' in n).find((n) => 'to' in n && (n.to === '/' ? pathname === '/' : pathname.startsWith(n.to)))
+  const current = NAV.filter((n) => 'to' in n && (n.to === '/' ? pathname === '/' : pathname === n.to || pathname.startsWith(n.to + '/')))
+    .sort((a, b) => ('to' in b ? b.to.length : 0) - ('to' in a ? a.to.length : 0))[0]
   const title = current && 'label' in current ? current.label : pathname.startsWith('/pengaturan') ? 'Pengaturan' : 'Pinnacle Event'
   const close = () => setOpen(false)
   const off = useModulesOff()

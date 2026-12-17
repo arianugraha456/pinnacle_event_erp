@@ -15,6 +15,7 @@ const SRC: Record<string, string> = {
   po_receipt: 'Terima PO', wo_material: 'Bahan WO', so_issue: 'Kirim barang', stock_adjustment: 'Penyesuaian stok', expense: 'Biaya', manual: 'Manual',
 }
 const srcLink = (r: Row) => !r.source_id ? null
+  : r.source_type === 'payroll' ? `/sdm/payroll/${r.source_id}`
   : r.source_type === 'invoice' ? `/invoice/${r.source_id}`
   : r.source_type === 'so_revenue' ? `/sales-order/${r.source_id}`
   : r.source_type === 'po_receipt' ? `/purchase-order/${r.source_id}`

@@ -7,9 +7,10 @@ import { errMsg } from '../lib/format'
 import { ErrorBox, Field, Modal } from './ui'
 
 // Send the document printed on this page (SO, invoice, surat jalan) as a PDF over WhatsApp.
-export function SendWhatsApp({ open, onClose, docType, fileName, phone, vars, leadId }: {
+export function SendWhatsApp({ open, onClose, docType, fileName, phone, vars, leadId, defaultBody }: {
   open: boolean; onClose: () => void
-  docType: 'so' | 'invoice_dp' | 'invoice_pelunasan' | 'surat_jalan'
+  docType: 'so' | 'invoice_dp' | 'invoice_pelunasan' | 'surat_jalan' | 'slip_gaji'
+  defaultBody?: string
   fileName: string; phone: string | null | undefined
   vars: Record<string, string | null | undefined>; leadId?: string | null
 }) {
@@ -31,7 +32,7 @@ export function SendWhatsApp({ open, onClose, docType, fileName, phone, vars, le
         setAccounts(a); setAccount(a.find((x) => x.status === 'online')?.id ?? a[0]?.id ?? '')
         const list = (t.data as WaTemplate[]) ?? []
         setTemplates(list)
-        setBody(list[0] ? fillTemplate(list[0].body, vars) : '')
+        setBody(list[0] ? fillTemplate(list[0].body, vars) : (defaultBody ?? ''))
       })
   }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -59,7 +60,7 @@ export function SendWhatsApp({ open, onClose, docType, fileName, phone, vars, le
   }
 
   return (
-    <Modal title={`Kirim ${DOC_TYPES[docType]} via WhatsApp`} open={open} onClose={onClose}>
+    <Modal title={`Kirim ${DOC_TYPES[docType] ?? 'Slip Gaji'} via WhatsApp`} open={open} onClose={onClose}>
       {done ? (
         <div className="space-y-4 text-center text-sm">
           <CheckCircle2 size={40} className="mx-auto text-emerald-500" />

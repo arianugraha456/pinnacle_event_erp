@@ -225,6 +225,28 @@ Users who are not in `app_users` see nothing.
     - Super Admin = the ERP provider (aria): an active Owner with `app_users.is_superadmin = true`, so all Owner rights apply. Only a Super Admin can edit/deactivate/delete a Super Admin row or make someone Super Admin (trigger `private.app_users_guard`); the client's Owner does not see Super Admin rows in Pengguna (`admin_users()`), and `admin-users` refuses to reset a Super Admin's password for a non-Super Admin. The first Super Admin is set by hand in SQL: `update public.app_users set is_superadmin = true where email = '<email>'`.
     - Modules: every sidebar item except Dashboard (key = path without '/', e.g. `whatsapp`, `keuangan/jurnal`). `public.app_modules` (no row = on), changed only through `set_module(key, enabled)` (Super Admin). A switched-off module disappears from the menu of every client user (Owner included) and its pages (also detail pages / direct links) show "Menu ini belum aktif". The Super Admin still sees it, marked with a crossed eye. Data is never deleted.
     - Enforcement is in the app (menu + routes), not in table RLS: a client cannot open the page, but the data tables of a hidden module are still readable through the API by roles that already had access. Enough for package tiers; tighten per table if ever needed.
+29. **HRIS / SDM** (migration `20261218090000_hris`; `src/lib/hr.ts`, `src/pages/sdm/`). Off by default for the client: the migration inserts `app_modules` rows `sdm`, `sdm/karyawan`, `sdm/absensi`, `sdm/cuti`, `sdm/lembur`, `sdm/kasbon`, `sdm/payroll`, `sdm/saya` with enabled = false. The Super Admin turns them on per package in Pengaturan > Modul & Paket.
+    - Karyawan (`hr_employees`): personal data, PTKP, job, employment type (tetap/kontrak/harian/magang/freelance), wage and allowances, BPJS/PPh flags, bank. It can be linked to an ERP account (for self-service) and to a production staff member. The code EMP-0001 comes from `private.hr_next_code()`.
+    - Absensi: the Owner records a day or views the monthly recap. Employees with an ERP account clock in/out in "Absen & Slip Saya" (`hr_clock`, with location if allowed). Lateness = after `hr_work_start` (WIB) + `hr_late_tolerance` minutes.
+    - Cuti/izin and Lembur: a request goes to the Owner to decide (`hr_leave_decide`, `hr_overtime_decide`). Approved leave fills attendance with source 'leave'; withdrawing the approval removes those rows. The annual quota is `leave_quota` (default `hr_leave_quota`). Holidays are in `hr_holidays`.
+    - Overtime pay (Kepmen 102/2004), with an hourly wage of 1/173 of the monthly wage:
+        - workday: 1st hour 1.5×, then 2×;
+        - holiday: hours 1–7 at 2×, hour 8 at 3×, then 4×.
+    - Kasbon (`hr_loans`): repaid by payroll instalment or by cash (`hr_loan_repay`).
+    - Payroll (`hr_payroll_generate`, per month):
+        - Basic salary is prorated by the working days employed. For type harian, the wage is per day × days present.
+        - Absence (alpha/tanpa upah) is deducted at `hr_absence_deduct` × the daily wage.
+        - Meal/transport allowances are per day present.
+        - BPJS uses the rates and caps in `app_settings` (bpjs_*).
+        - PPh 21 uses TER (PP 58/2023) for January–November and the annual Pasal 17 calculation in December. The TER rates are in table `hr_ter_rates` and can be edited.
+        - Bonus / other income / other deduction are entered manually per line and are kept when the run is recalculated.
+    - **Verify the tax/BPJS rates with the client's accountant before real use.**
+    - Posting (`hr_payroll_post`) makes one journal entry, source 'payroll':
+        - Debit 6-1000 Beban Gaji and 6-1100 Beban BPJS Perusahaan.
+        - Credit 2-1500 Utang Gaji (net pay), 2-1600 Utang BPJS, 2-1700 Utang PPh 21, 1-1600 Piutang Karyawan (kasbon instalments) and 4-9000 (other deductions).
+        - Paying salaries, BPJS and tax is then matched in Mutasi Bank to 2-1500 / 2-1600 / 2-1700. A kasbon payout is matched to 1-1600.
+        - A posted run is frozen. "Batalkan posting" is allowed only if no later period is posted.
+    - Employees see only their own data: attendance, requests, kasbon and posted payslips. A payslip can be printed or sent via WhatsApp.
 
 ## Railway
 - Project "pinnacle-event-erp", service `erp-web` (id 428ac78a-91a8-41c0-a0b6-ee06aca7af90), env production. It deploys from branch `claude/project-thread-64h63v`.
@@ -265,6 +287,7 @@ Result on 16 Dec 2026: 129 leads, 144 QT, 67 SO (59 delivered), 35 WO, 38 projec
 **E2E test (database, rolled back), 16 Dec 2026:** ran the full flow with impersonation of each role. All steps pass: the gates (WO/PO before DP, delivery before the project PO is received) and the role blocks (sales cannot pay or add staff; production cannot pay a PO or create a project PO). Final HPP = material + maklun, and the journals are balanced. After migration 9: receiving a maklun PO adds exactly the PO value to HPP, and delivery does not add it again.
 
 ## Open items
+- HRIS: check the PPh 21 TER table and BPJS rates against the latest rules with the client's accountant; fill in employees and link their ERP accounts before turning the module on.
 - DP percentage is not confirmed by the client. 50% is a placeholder in `app_settings.dp_percent`.
 - Create a `main` branch so PRs have a base (waiting for aria's OK).
 - Create a separate read-only or demo account for the client.

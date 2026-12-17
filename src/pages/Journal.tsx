@@ -14,7 +14,7 @@ interface Coa { id: string; code: string; name: string; type: string; is_system:
 interface Line { id: string; account_id: string; debit: number; credit: number; memo: string | null }
 interface Entry { id: string; entry_date: string; description: string; source_type: string; source_id: string | null; journal_lines: Line[] }
 
-const SOURCE: Record<string, string> = { invoice: 'Invoice (piutang)', so_revenue: 'Pendapatan DP', payment: 'Pencocokan invoice', cash: 'Mutasi bank', po_alloc: 'Pencocokan PO', cash_acct: 'Pencocokan akun', wo_material: 'Bahan WO', stock_adjustment: 'Stok', manual: 'Manual', po_receipt: 'Terima PO', po_payment: 'Bayar PO', so_issue: 'Kirim barang' }
+const SOURCE: Record<string, string> = { invoice: 'Invoice (piutang)', so_revenue: 'Pendapatan DP', payment: 'Pencocokan invoice', cash: 'Mutasi bank', po_alloc: 'Pencocokan PO', cash_acct: 'Pencocokan akun', wo_material: 'Bahan WO', stock_adjustment: 'Stok', manual: 'Manual', po_receipt: 'Terima PO', po_payment: 'Bayar PO', so_issue: 'Kirim barang', payroll: 'Gaji (payroll)' }
 
 /** How a journal can be removed: directly (manual), by deleting its source record, or only from its document. */
 const REMOVE: Record<string, { table?: string; confirm?: string; locked?: string }> = {
@@ -31,6 +31,7 @@ const REMOVE: Record<string, { table?: string; confirm?: string; locked?: string
   stock_adjustment: { locked: 'Jurnal penyesuaian stok. Koreksi dengan penyesuaian stok baru di halaman Produk & Stok.' },
 }
 const sourceLink = (e: Entry) => !e.source_id ? null
+  : e.source_type === 'payroll' ? `/sdm/payroll/${e.source_id}`
   : e.source_type === 'po_receipt' ? `/purchase-order/${e.source_id}`
   : e.source_type === 'cash' ? `/keuangan/mutasi?card=${e.source_id}`
   : e.source_type === 'invoice' ? `/invoice/${e.source_id}`
