@@ -8,6 +8,7 @@ const GROUPS: { title: string; rows: Row[] }[] = [
   { title: 'CRM', rows: [
     { area: 'Kontak / Mitra', desc: 'Customer & supplier', owner: 'full', sales: 'Tambah & ubah (tidak hapus)', production: 'view' },
     { area: 'Lead', desc: 'Papan lead, umur & SLA, riwayat tindak lanjut', owner: 'full', sales: 'Tambah, ubah, pindah tahap, isi riwayat', production: 'view' },
+    { area: 'WhatsApp', desc: 'Chat customer dari ERP (penghubung di PC kantor)', owner: 'full', sales: 'Baca & balas chat, simpan kontak', production: 'none' },
   ] },
   { title: 'Penjualan', rows: [
     { area: 'Quotation', desc: 'Buat, kirim, revisi, terima/tolak', owner: 'full', sales: 'Buat, ubah, revisi', production: 'view' },

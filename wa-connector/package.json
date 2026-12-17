@@ -1,0 +1,14 @@
+{
+  "name": "pinnacle-wa-connector",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Menghubungkan WhatsApp (scan QR) ke Pinnacle Event ERP. Jalankan di PC kantor.",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": { "start": "node index.js" },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.120.1",
+    "baileys": "^7.2.3",
+    "qrcode": "^1.5.4"
+  }
+}

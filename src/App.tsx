@@ -11,6 +11,7 @@ const ROUTES: [string, LazyExoticComponent<ComponentType>][] = [
   ['', page(() => import('./pages/Dashboard'))],
   ['leads', page(() => import('./pages/Leads'))],
   ['kontak', page(() => import('./pages/Contacts'))],
+  ['whatsapp', page(() => import('./pages/WhatsApp'))],
   ['quotation', page(() => import('./pages/Quotations'))],
   ['quotation/:id', page(() => import('./pages/QuotationEdit'))],
   ['sales-order', page(() => import('./pages/SalesOrders'))],

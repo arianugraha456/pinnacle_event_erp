@@ -1,16 +1,17 @@
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
-import { isOwner, useAuth } from '../lib/auth'
+import { canSell, isOwner, useAuth } from '../lib/auth'
 import { ROLE_LABEL } from '../lib/format'
 import { Logo } from './Logo'
 import { ExportDialog } from './ExportDialog'
-import { ArrowLeftRight, BookOpen, Route as RouteIcon, Boxes, Gauge, ClipboardList, Factory, FileText, LayoutDashboard, LogOut, Menu, Receipt, ShoppingCart, Scale, Settings, Target, TrendingUp, Users, Wallet, X } from 'lucide-react'
+import { ArrowLeftRight, BookOpen, Route as RouteIcon, Boxes, Gauge, ClipboardList, Factory, FileText, LayoutDashboard, LogOut, Menu, MessageCircle, Receipt, ShoppingCart, Scale, Settings, Target, TrendingUp, Users, Wallet, X } from 'lucide-react'
 
 const NAV = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { section: 'CRM' },
   { to: '/kontak', label: 'Kontak / Mitra', icon: Users },
   { to: '/leads', label: 'Lead', icon: Target },
+  { to: '/whatsapp', label: 'WhatsApp', icon: MessageCircle, sell: true },
   { section: 'Penjualan' },
   { to: '/quotation', label: 'Quotation', icon: FileText },
   { to: '/sales-order', label: 'Sales Order', icon: ClipboardList },
@@ -60,7 +61,7 @@ export default function Layout() {
           <span className="mb-1 rounded-full bg-white/20 px-2 py-0.5 text-[10px] font-semibold text-white">ERP</span>
         </div>
         <nav className="sidebar-scroll flex-1 space-y-0.5 overflow-y-auto px-3">
-          {NAV.filter((n) => !('owner' in n) || isOwner(user)).map((n, i) =>
+          {NAV.filter((n) => (!('owner' in n) || isOwner(user)) && (!('sell' in n) || canSell(user))).map((n, i) =>
             'section' in n ? (
               <div key={i} className="px-3 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wider text-white/60">{n.section}</div>
             ) : (

@@ -205,6 +205,12 @@ Users who are not in `app_users` see nothing.
     - `public.gpt_report(report, from, to)` returns JSON reports: ringkasan, penjualan, piutang, utang, produksi, lead, kas, laba_rugi, produk. It is STABLE (cannot write) and only `service_role` may execute it. No contact phone, e-mail or address is returned.
     - Edge function `gpt-report` is deployed with `verify_jwt = false` (redeploy it that way) and accepts only `GET` with header `X-API-Key` equal to the secret `GPT_REPORT_KEY` (min. 32 chars, constant-time compare). Without the secret every call gets 401.
     - Client setup (Custom GPT + Action schema + instructions) is in `docs/gpt/README.md`. Revoke by changing `GPT_REPORT_KEY`.
+27. **WhatsApp in the ERP** (menu WhatsApp for Owner + Sales; migration `20261217190000_whatsapp`; program `wa-connector/`):
+    - Linked-device WhatsApp (scan QR, like WhatsApp Web) through the open-source `baileys` library. This is NOT the official WhatsApp Business API: the user accepted that. Keep it to normal chatting (no bulk sending).
+    - `wa-connector/` runs on the office PC (Node 20+, `start-whatsapp.bat`), logged in to the ERP as an Owner (session in `wa-connector/data/`, never committed). It calls `wa_heartbeat` every 15 s (status, QR image, linked number; returns `logout` when the Owner presses Putuskan), stores text messages with `wa_ingest`, and sends queued replies (`wa_messages.status = 'queued'`) then `wa_mark_sent`. Groups/status/newsletters are skipped; media show as `[Gambar]` etc.
+    - Tables `wa_session` (one row), `wa_chats` (one per person; `phone` normalised to 62…; linked to `contacts` by phone in both directions via triggers), `wa_messages`. Owner/Sales read; writes only through the RPCs (`wa_send`, `wa_mark_read` for Owner/Sales; connector RPCs Owner only). Production has no access.
+    - The page polls every 3–5 s. "Offline" = no heartbeat for 60 s (PC off). Replies typed while offline wait in the queue.
+    - Could not be tested against real WhatsApp from the build machine (WhatsApp servers unreachable there): DB logic tested on a local Postgres, the page with mock data. First real test = scanning on the office PC.
 
 ## Railway
 - Project "pinnacle-event-erp", service `erp-web` (id 428ac78a-91a8-41c0-a0b6-ee06aca7af90), env production. It deploys from branch `claude/project-thread-64h63v`.
