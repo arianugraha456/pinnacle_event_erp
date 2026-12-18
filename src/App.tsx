@@ -41,6 +41,7 @@ const ROUTES: [string, LazyExoticComponent<ComponentType>][] = [
   ['sdm/payroll', page(() => import('./pages/sdm/Payroll'))],
   ['sdm/payroll/:id', page(() => import('./pages/sdm/PayrollDetail'))],
   ['sdm/saya', page(() => import('./pages/sdm/MyHr'))],
+  ['panduan', page(() => import('./pages/Guide'))],
   ['pengaturan', Settings],
   ['pengaturan/:tab', Settings],
 ]

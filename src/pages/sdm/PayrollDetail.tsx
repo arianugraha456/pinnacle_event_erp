@@ -5,6 +5,8 @@ import { supabase } from '../../lib/supabase'
 import { Empty, ErrorBox, Field, Modal, PageHeader, Stat } from '../../components/ui'
 import { OwnerOnly } from '../../components/Owner'
 import { SendWhatsApp } from '../../components/SendWhatsApp'
+import { isSuperadmin, useAuth } from '../../lib/auth'
+import { useModuleOn } from '../../lib/modules'
 import { errMsg, rupiah, tanggal } from '../../lib/format'
 import { downloadExcel } from '../../lib/excel'
 import { HR_OWNER, monthEnd, monthLabel, takeHomeDeduction, takeHomeIncome, type Employee, type PayrollLine, type PayrollRun } from '../../lib/hr'
@@ -17,6 +19,8 @@ function LineModal({ line, run, emp, onClose, onSaved }: { line: PayrollLine | n
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [wa, setWa] = useState(false)
+  const { user } = useAuth()
+  const waOn = useModuleOn('whatsapp', isSuperadmin(user))
   useEffect(() => { if (line) { setF({ bonus: String(line.bonus), other_income: String(line.other_income), other_deduction: String(line.other_deduction), note: line.note ?? '' }); setError(null) } }, [line])
   if (!line) return null
   const draft = run.status === 'draft'
@@ -53,7 +57,7 @@ function LineModal({ line, run, emp, onClose, onSaved }: { line: PayrollLine | n
         )}
         <div className="mt-5 flex flex-wrap justify-end gap-2">
           <button className="btn btn-ghost" onClick={() => window.print()}><Printer size={16} />Cetak / PDF</button>
-          <button className="btn btn-lime" onClick={() => setWa(true)}><MessageCircle size={16} />Kirim slip via WhatsApp</button>
+          {waOn && <button className="btn btn-lime" onClick={() => setWa(true)}><MessageCircle size={16} />Kirim slip via WhatsApp</button>}
         </div>
       </Modal>
       <SendWhatsApp open={wa} onClose={() => setWa(false)} docType="slip_gaji" phone={emp?.phone}

@@ -3,7 +3,8 @@ import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { MessageCircle } from 'lucide-react'
 import { SendWhatsApp } from '../components/SendWhatsApp'
 import { supabase } from '../lib/supabase'
-import { canSell, isOwner, useAuth } from '../lib/auth'
+import { canSell, isOwner, isSuperadmin, useAuth } from '../lib/auth'
+import { useModuleOn } from '../lib/modules'
 import { Badge, PageHeader } from '../components/ui'
 import { ReconcilePanel } from '../components/ReconcilePanel'
 import { DocFlow } from '../components/DocFlow'
@@ -15,6 +16,7 @@ import type { Contact, Invoice, Item, SalesOrder } from '../lib/types'
 export default function InvoiceDetail() {
   const { id } = useParams()
   const { user } = useAuth()
+  const waOn = useModuleOn('whatsapp', isSuperadmin(user))
   const [inv, setInv] = useState<Invoice | null>(null)
   const [so, setSo] = useState<SalesOrder | null>(null)
   const [contact, setContact] = useState<Contact | null>(null)
@@ -54,7 +56,7 @@ export default function InvoiceDetail() {
           <Badge cls={`${INVOICE_STATUS[inv.status].cls} self-center`}>{INVOICE_STATUS[inv.status].label}</Badge>
           <Link className="btn btn-ghost" to={`/sales-order/${so.id}`}>Lihat SO</Link>
           <button className="btn btn-ghost" onClick={() => window.print()}>Cetak / PDF</button>
-          {canSell(user) && <button className="btn btn-primary" onClick={() => setWa(true)}><MessageCircle size={16} />Kirim WA</button>}
+          {canSell(user) && waOn && <button className="btn btn-primary" onClick={() => setWa(true)}><MessageCircle size={16} />Kirim WA</button>}
         </>}
       />
       <DocFlow soId={so.id} current={inv.id} />

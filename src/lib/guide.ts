@@ -1,0 +1,742 @@
+// User guide (Panduan) content. Shown at /panduan, filtered per role and per module:
+// a section or block tied to a module that the Super Admin switched off is hidden for the client.
+// {tokens} are filled with live settings when the page renders (see Guide.tsx).
+// **bold** is the only inline markup.
+
+export type Role = 'owner' | 'sales' | 'production'
+
+interface Common { only?: Role[]; needs?: string }
+export type Block = Common & (
+  | { t: 'p'; text: string }
+  | { t: 'steps'; title?: string; items: string[] }
+  | { t: 'list'; title?: string; items: string[] }
+  | { t: 'tip' | 'warn' | 'info'; text: string }
+  | { t: 'table'; title?: string; head: string[]; rows: string[][] }
+  | { t: 'faq'; items: [string, string][] }
+)
+
+export interface Section {
+  id: string
+  group: string
+  title: string
+  summary: string
+  module?: string
+  roles: Role[]
+  access?: Partial<Record<Role, string>>
+  blocks: Block[]
+}
+
+const ALL: Role[] = ['owner', 'sales', 'production']
+const O: Role[] = ['owner']
+
+export const GUIDE: Section[] = [
+  // ───────────────────────── Dasar
+  {
+    id: 'mulai', group: 'Dasar', title: 'Mulai di sini', roles: ALL,
+    summary: 'Cara masuk, peran pengguna, navigasi menu, dan fitur yang sama di semua halaman.',
+    blocks: [
+      { t: 'steps', title: 'Masuk ke ERP', items: [
+        'Buka alamat ERP di browser (Chrome, Edge, Safari atau Firefox), di komputer maupun HP.',
+        'Isi **Email** dan **Password** yang diberikan Owner, lalu masuk.',
+        'Setelah masuk, Anda langsung berada di **Dashboard**.',
+        'Ganti password awal Anda di **Pengaturan → Akun Saya → Ganti password** (minimal 8 karakter).',
+      ] },
+      { t: 'info', text: '**Lupa password?** Password tidak bisa direset sendiri. Hubungi Owner; Owner membuat password baru di Pengaturan → Pengguna & Akses → ikon Reset password.' },
+      { t: 'table', title: 'Tiga peran pengguna', head: ['Peran', 'Untuk siapa', 'Pekerjaan utama'], rows: [
+        ['Owner', 'Pemilik / manajemen', 'Semua menu, termasuk Keuangan, Pengaturan, pencatatan pembayaran, dan pengguna'],
+        ['Sales', 'Tim penjualan', 'Kontak, Lead, Quotation, Sales Order, menandai barang terkirim, melihat Invoice'],
+        ['Produksi', 'Tim produksi & gudang', 'Work Order, Kapasitas & Tim, PO stok, Produk & Stok'],
+      ] },
+      { t: 'p', text: 'Semua peran bisa **melihat** data penjualan dan produksi supaya koordinasi mudah, tetapi hanya bisa **mengubah** bagian yang menjadi tugasnya. Aturan ini dijaga oleh sistem, bukan hanya oleh tampilan. Rincian lengkapnya ada di Pengaturan → Pengguna & Akses (khusus Owner).' },
+      { t: 'list', title: 'Navigasi', items: [
+        '**Komputer:** menu ada di sisi kiri. Nama, peran, **Panduan**, **Pengaturan** dan **Keluar** ada di bagian bawah menu.',
+        '**HP / tablet:** ketuk ikon **☰** di kiri atas untuk membuka menu. Ketuk ikon **?** di kanan atas untuk membuka panduan halaman yang sedang dibuka.',
+        'Menu yang tampil menyesuaikan peran Anda dan paket ERP perusahaan. Menu yang tidak termasuk paket tidak tampil.',
+      ] },
+      { t: 'list', title: 'Fitur yang sama di setiap daftar', items: [
+        '**Kolom cari:** ketik nama customer, nomor dokumen, produk, dan lain-lain; daftar langsung tersaring.',
+        '**Filter periode:** pilih mis. Hari ini, Minggu ini, Bulan ini, Bulan lalu, 30 hari terakhir, Kuartal ini, Tahun ini, atau **Pilih tanggal…**. Di beberapa halaman ada pilihan **Berdasarkan tanggal** (misalnya tanggal dibuat, jatuh tempo, atau tanggal event).',
+        '**Reset filter:** muncul bila ada filter aktif; klik untuk kembali ke tampilan semua data.',
+        '**Download Excel:** mengunduh data yang **sedang tampil** (sesuai pencarian & filter). Anda bisa memilih kolom, judul, dan baris TOTAL. Pilihan diingat untuk unduhan berikutnya.',
+        '**Cetak / PDF:** dokumen (Penawaran, Invoice, PO, SPK, SO, Surat Jalan, laporan) memakai kop perusahaan. Untuk PDF, pilih **Save as PDF / Simpan sebagai PDF** di jendela cetak browser.',
+        '**Tracking pesanan:** di halaman Quotation, Sales Order, Invoice, Work Order dan PO proyek ada strip alur pesanan. Klik salah satu tahap untuk membuka dokumennya.',
+      ] },
+      { t: 'tip', text: 'Atur tampilan sesuai selera di **Pengaturan → Tampilan**: tema Terang / Gelap / Ikuti perangkat, ukuran teks, dan kerapatan tabel. Pengaturan ini tersimpan di akun Anda dan ikut di perangkat lain.' },
+    ],
+  },
+  {
+    id: 'alur', group: 'Dasar', title: 'Alur kerja: dari lead sampai lunas', roles: ALL,
+    summary: 'Gambaran besar satu pesanan, siapa mengerjakan apa, dan aturan yang dijaga sistem.',
+    blocks: [
+      { t: 'table', head: ['#', 'Langkah', 'Siapa', 'Di menu'], rows: [
+        ['1', 'Catat customer (sekali saja)', 'Sales / Owner', 'Kontak / Mitra'],
+        ['2', 'Catat peluang penjualan dan tindak lanjutnya', 'Sales', 'Lead'],
+        ['3', 'Buat penawaran harga, kirim ke customer, revisi bila perlu', 'Sales', 'Quotation'],
+        ['4', 'Customer setuju → klik **Diterima → Buat SO**. Lead otomatis Won, invoice DP {dp}% terbit otomatis', 'Sales', 'Quotation → Sales Order'],
+        ['5', 'Customer transfer DP → catat mutasi bank dan cocokkan ke invoice DP', 'Owner', 'Mutasi Bank'],
+        ['6', 'DP lunas → buat Work Order (produksi sendiri) dan/atau PO proyek (barang maklun)', 'Produksi / Owner', 'Work Order, Purchase Order'],
+        ['7', 'Produksi berjalan per tahap, bahan dicatat; barang maklun diterima', 'Produksi', 'Work Order, Purchase Order'],
+        ['8', 'Barang dikirim → **Tandai Barang Terkirim**. Invoice Pelunasan terbit otomatis', 'Sales / Owner', 'Sales Order'],
+        ['9', 'Customer melunasi → cocokkan mutasi ke invoice Pelunasan. Pesanan selesai', 'Owner', 'Mutasi Bank'],
+      ] },
+      { t: 'list', title: 'Aturan yang dijaga sistem', items: [
+        'Hanya ada **dua termin**: **DP {dp}%** (jatuh tempo {dpDue} hari) dan **Pelunasan** (jatuh tempo {pelDue} hari setelah barang dikirim). Persentase dan jatuh tempo diatur Owner di Pengaturan → Umum & Bisnis.',
+        '**Work Order dan PO proyek baru bisa dibuat setelah DP lunas** (sudah dicocokkan Owner). PO stok tidak menunggu DP.',
+        '**Barang baru bisa ditandai terkirim** bila DP lunas, Work Order sudah Selesai (bila pesanan berisi produk produksi sendiri), dan semua PO proyek pesanan itu sudah Diterima.',
+        'Pembayaran **tidak diketik di invoice**. Semua uang masuk/keluar dicatat sebagai mutasi bank lalu dicocokkan ke invoice, PO, atau akun.',
+        'Item dan harga Sales Order **terkunci** setelah DP dibayar.',
+        'Stok tidak boleh minus; stok bertambah dari PO yang diterima dan berkurang saat dipakai produksi atau dikirim.',
+      ] },
+      { t: 'tip', text: 'Menu **Tracking Pesanan** menampilkan posisi setiap pesanan di alur ini, lengkap dengan tanggal tiap tahap dan tanda bila terlambat.' },
+    ],
+  },
+  {
+    id: 'dashboard', group: 'Dasar', title: 'Dashboard', roles: ALL,
+    summary: 'Ringkasan bisnis dan daftar pekerjaan yang perlu ditindaklanjuti hari ini.',
+    blocks: [
+      { t: 'list', title: 'Isi Dashboard', items: [
+        '**Angka utama:** Penjualan bulan ini, Penawaran terbuka, Tagihan belum dibayar, dan Beban produksi 10 hari ke depan.',
+        '**Perlu tindakan:** daftar pekerjaan tertunda (lead perlu ditindaklanjuti, invoice lewat jatuh tempo, SO menunggu DP, SO siap produksi tanpa WO, WO terlambat, PO maklun belum diterima, pesanan siap dikirim, stok di bawah titik pesan ulang, WO belum ada PIC). Klik baris untuk langsung membuka daftarnya.',
+        '**Penjualan 6 bulan** (lanyard vs maklun), **Profitabilitas proyek** (proyek dengan margin di bawah 40% ditandai), **Customer terbesar**, **Status produksi**, **Funnel lead**, **Sumber lead**, dan **Tagihan yang harus ditagih**.',
+      ] },
+      { t: 'list', only: O, title: 'Khusus Owner', items: [
+        '**Keuangan bulan ini:** pendapatan (pesanan terkirim), HPP, margin kotor, beban operasional, laba bersih, serta saldo kas & bank, piutang, utang supplier dan persediaan.',
+        '**Arus kas bulan ini** dengan proyeksi saldo 30 hari, dan grafik **Arus kas 6 bulan**.',
+        'Perlu tindakan juga memuat **Utang supplier belum dibayar** dan **Mutasi bank belum dicocokkan**.',
+        '**Pengingat backup** muncul bila backup data terakhir sudah lebih dari 30 hari.',
+      ] },
+      { t: 'tip', text: 'Jadikan "Perlu tindakan" sebagai daftar kerja harian: bila daftarnya kosong ("Semua beres"), tidak ada pekerjaan yang tertunda.' },
+    ],
+  },
+
+  // ───────────────────────── CRM
+  {
+    id: 'kontak', group: 'CRM', title: 'Kontak / Mitra', module: 'kontak', roles: ALL,
+    summary: 'Data customer (ormawa, instansi, perusahaan) dan supplier.',
+    access: { owner: 'Kelola', sales: 'Tambah & ubah', production: 'Lihat' },
+    blocks: [
+      { t: 'steps', title: 'Menambah kontak', items: [
+        'Klik **+ Tambah Kontak**.',
+        'Isi **Nama PIC** (wajib), **Organisasi / Instansi**, **No. WhatsApp**, **Email**, **Alamat** dan **Catatan**.',
+        'Pilih **Tipe**: **Customer** (pembeli) atau **Supplier** (pemasok untuk PO).',
+        'Klik **Simpan**.',
+      ] },
+      { t: 'list', items: [
+        'Klik baris kontak untuk mengubah datanya.',
+        'Gunakan filter **tipe** dan **Tgl ditambahkan** untuk menyaring daftar.',
+        'Kontak juga bisa dibuat langsung dari form Lead (tombol **+ Baru**).',
+      ] },
+      { t: 'tip', text: 'Isi No. WhatsApp dengan benar (mis. 0812…) dan nama organisasi lengkap. Nama ini tercetak di penawaran, invoice dan surat jalan.' },
+      { t: 'warn', text: 'Supplier wajib dibuat sebagai kontak bertipe **Supplier** sebelum bisa dipilih di Purchase Order.' },
+    ],
+  },
+  {
+    id: 'leads', group: 'CRM', title: 'Lead', module: 'leads', roles: ALL,
+    summary: 'Semua peluang penjualan, tahapnya, umur & SLA, dan riwayat tindak lanjut.',
+    access: { owner: 'Kelola', sales: 'Tambah, ubah, pindah tahap, isi riwayat', production: 'Lihat' },
+    blocks: [
+      { t: 'steps', title: 'Mencatat lead baru', items: [
+        'Klik **+ Lead Baru**.',
+        'Pilih **Kontak / Customer** (atau **+ Baru** bila belum ada).',
+        'Isi **Sumber**, **Kategori customer**, **Prioritas**, **Produk yang diminati** (mis. "Lanyard 2cm full print 200pcs"), **Estimasi nilai**, **Tanggal event** dan **Sales PIC**.',
+        'Klik **Simpan**. Lead masuk ke tahap pertama.',
+      ] },
+      { t: 'p', text: 'Tahapan lead saat ini: **{leadStages}**. Nama, urutan dan batas SLA tiap tahap diatur Owner di Pengaturan → Tahapan CRM & WO.' },
+      { t: 'list', title: 'Mengelola lead', items: [
+        'Tampilan **Kanban**: geser (drag) kartu ke kolom tahap berikutnya. Tampilan **Tabel**: daftar lengkap dengan filter.',
+        'Klik kartu/baris untuk membuka detail lead.',
+        'Lead yang batal: klik **Tandai Lost** dan isi **Alasan lost** (wajib), mis. harga, pilih vendor lain, event batal.',
+        'Lead otomatis menjadi **Won** saat quotation-nya diterima.',
+      ] },
+      { t: 'list', title: 'Kartu ringkasan (klik untuk menyaring)', items: [
+        '**Lead terbuka** beserta rata-rata umurnya.',
+        '**Lewat SLA:** lead yang terlalu lama di satu tahap melebihi batas SLA tahap itu.',
+        '**Tanpa update:** lebih dari {idle} hari tidak ada riwayat.',
+        '**Tindak lanjut jatuh tempo:** jadwal tindak lanjut hari ini atau sudah terlewat.',
+        '**Perlu tindakan:** gabungan semua kondisi di atas. Kerjakan ini setiap hari.',
+      ] },
+      { t: 'steps', title: 'Mencatat riwayat & jadwal tindak lanjut', items: [
+        'Buka lead → tab **Riwayat & tindak lanjut**.',
+        'Di **Tambah update**, pilih **Jenis** (Catatan, Telepon, WhatsApp, Email, Meeting, Kunjungan, Quotation).',
+        'Isi **Apa yang terjadi?**, lalu **Rencana tindak lanjut** dan **Tanggal tindak lanjut**.',
+        'Klik **Simpan update**. Perubahan tahap tercatat otomatis di riwayat.',
+      ] },
+      { t: 'steps', title: 'Membuat quotation dari lead', items: [
+        'Buka lead → klik **+ Buat Quotation**.',
+        'Quotation baru terbuka dan otomatis tertaut ke lead serta customer-nya.',
+      ] },
+      { t: 'tip', text: 'Setiap kali menghubungi customer, catat di riwayat dan isi tanggal tindak lanjut berikutnya. Dengan begitu lead tidak pernah "hilang" dan Owner bisa melihat perkembangannya.' },
+      { t: 'tip', needs: 'whatsapp', text: 'Lead yang jadwal tindak lanjutnya jatuh tempo juga muncul di **WhatsApp → Follow-up lead**, sehingga pesan bisa langsung dikirim dari ERP.' },
+    ],
+  },
+  {
+    id: 'whatsapp', group: 'CRM', title: 'WhatsApp', module: 'whatsapp', roles: ['owner', 'sales'],
+    summary: 'Chat customer dari ERP: beberapa nomor, balasan otomatis, follow-up lead, dan kirim dokumen.',
+    access: { owner: 'Kelola (nomor, aturan, template)', sales: 'Chat, follow-up lead, kirim dokumen' },
+    blocks: [
+      { t: 'steps', only: O, title: 'Menghubungkan nomor WhatsApp (Owner)', items: [
+        'Buka **WhatsApp → tab Nomor**, tambah nomor: isi **Nama** (mis. CS, Sales Andi) dan **Warna penanda**, lalu **Simpan**.',
+        'Klik **Hubungkan**. Kode QR muncul.',
+        'Di HP nomor itu, buka WhatsApp → **Setelan → Perangkat tertaut → Tautkan perangkat**, lalu arahkan kamera ke kode QR. Kode berganti tiap ±20 detik.',
+        'Status berubah menjadi tersambung. Maksimal 3 nomor.',
+      ] },
+      { t: 'warn', only: O, text: '**Putuskan** atau **Hapus** nomor akan menghapus semua chat dan pesan nomor itu dari ERP. Gunakan WhatsApp untuk chat normal, bukan kirim massal, agar nomor tidak diblokir WhatsApp.' },
+      { t: 'list', title: 'Tab Percakapan', items: [
+        'Semua chat dari semua nomor ada di satu kotak masuk. Cari chat di kolom **Cari chat…**.',
+        'Tulis pesan lalu tekan **Enter** untuk kirim (**Shift+Enter** untuk baris baru). Tombol ⚡ memasukkan balasan cepat dari template.',
+        'Panel **Info kontak** menampilkan lead dan Sales Order customer, tombol **Simpan sebagai kontak**, serta tombol **Kirim dokumen** (SO, Surat Jalan, invoice).',
+        '**Chat baru:** pilih nomor pengirim, isi nomor tujuan dan pesan.',
+      ] },
+      { t: 'list', title: 'Tab Follow-up lead', items: [
+        'Berisi lead terbuka yang punya nomor kontak dan jadwal tindak lanjutnya hari ini/terlewat, atau sudah lama tanpa update.',
+        'Klik **Kirim**: pilih **Kirim dari**, **Template**, periksa **Pesan**, dan atur **Jadwal follow-up berikutnya**. Pesan dicatat di riwayat lead.',
+      ] },
+      { t: 'list', only: O, title: 'Tab Balasan otomatis & Template (Owner)', items: [
+        '**Salam pembuka** untuk chat baru atau chat yang sudah lama sepi, **Kata kunci** (mis. harga, pricelist), dan **Di luar jam kerja**. Atur **Jam kerja mulai/selesai**.',
+        'Template: **Follow-up lead** (per tahap), **Kirim dokumen** (per jenis dokumen), dan **Balasan cepat**.',
+        'Isian otomatis seperti **{nama}**, {produk}, {tanggal_acara}, {nomor}, {total}, {sisa}, {jatuh_tempo} terisi sendiri saat dikirim.',
+      ] },
+      { t: 'p', text: 'Tombol **Kirim WA** di Invoice, serta **Kirim SO** / **Kirim Surat Jalan** di Sales Order, mengirim dokumen sebagai PDF lewat nomor yang dipilih.' },
+    ],
+  },
+
+  // ───────────────────────── Penjualan
+  {
+    id: 'quotation', group: 'Penjualan', title: 'Quotation (penawaran)', module: 'quotation', roles: ALL,
+    summary: 'Penawaran harga ke customer, kirim, revisi selama negosiasi, lalu terima atau tolak.',
+    access: { owner: 'Kelola', sales: 'Buat, ubah, revisi, terima/tolak', production: 'Lihat' },
+    blocks: [
+      { t: 'steps', title: 'Membuat quotation', items: [
+        'Dari **Lead → + Buat Quotation**, atau dari menu Quotation → **+ Quotation Baru** → pilih customer → **Buat** (otomatis tertaut ke lead aktif customer itu).',
+        'Tambahkan item dengan **+ Tambah baris**: pilih **Produk**, sesuaikan **Deskripsi**, isi **Qty** dan **Harga**.',
+        'Isi **Diskon** (bila ada), **Berlaku sampai**, dan **Catatan / syarat**.',
+        'Klik **Simpan**. Status masih **Draft** dan masih bisa diubah.',
+        'Klik **Cetak / PDF** untuk mengirim ke customer, lalu **Tandai Terkirim**.',
+      ] },
+      { t: 'steps', title: 'Revisi harga atau item', items: [
+        'Quotation yang sudah **Terkirim** tidak bisa diubah langsung. Klik **Buat Revisi**.',
+        'Versi baru dibuat dengan nomor berakhiran **-R1**, **-R2**, dan seterusnya. Versi lama ditandai **Direvisi** dan tetap tersimpan di **Histori penawaran**.',
+      ] },
+      { t: 'steps', title: 'Customer setuju', items: [
+        'Buka quotation versi terbaru → klik **Diterima → Buat SO**.',
+        'Isi **Tanggal event** dan **Link Google Drive** (desain / kriteria customer), lalu **Buat Sales Order**.',
+        'Sales Order dan **invoice DP {dp}%** terbit otomatis, dan lead menjadi **Won**.',
+      ] },
+      { t: 'list', items: [
+        'Bila customer menolak, klik **Ditolak**.',
+        'Status quotation: **Draft → Terkirim → Diterima / Ditolak**, atau **Direvisi** bila sudah diganti versi baru.',
+        'Filter **Masa berlaku** membantu menemukan penawaran yang akan atau sudah kedaluwarsa.',
+      ] },
+      { t: 'tip', text: 'Penawaran tercetak otomatis menampilkan nominal DP {dp}% yang dibutuhkan untuk mulai produksi.' },
+    ],
+  },
+  {
+    id: 'sales-order', group: 'Penjualan', title: 'Sales Order (SO)', module: 'sales-order', roles: ALL,
+    summary: 'Pesanan yang sudah disetujui: desain, invoice, produksi, PO proyek, pengiriman dan margin.',
+    access: { owner: 'Kelola', sales: 'Ubah, tandai terkirim', production: 'Lihat' },
+    blocks: [
+      { t: 'p', text: 'SO dibuat dari quotation yang diterima. Status di daftar: **Menunggu DP**, **DP lunas · belum dikirim**, **Sudah dikirim**, atau **Batal**.' },
+      { t: 'list', title: 'Isi halaman SO', items: [
+        '**Tanggal event** dan **Link Google Drive** desain: bisa diubah lalu **Simpan**. Tim produksi membuka desain dari sini.',
+        '**Item & harga** bisa diubah selama DP belum dibayar. Setelah DP dibayar atau invoice pelunasan terbit, item terkunci.',
+        '**Invoice:** daftar invoice DP & Pelunasan beserta statusnya.',
+        '**Produksi:** tombol **Buat Work Order** muncul setelah DP lunas.',
+        '**PO Proyek** (Owner): tombol **Buat PO Proyek** untuk barang maklun pesanan ini.',
+        '**HPP & Margin proyek:** bahan baku (WO), PO maklun proyek, barang dari stok, total HPP dan margin kotor.',
+        '**Cetak SO** dan **Surat Jalan** untuk dokumen fisik.',
+      ] },
+      { t: 'steps', title: 'Mengirim barang', items: [
+        'Pastikan syaratnya terpenuhi: **DP lunas**, **Work Order Selesai** (bila ada produk produksi sendiri), dan **semua PO proyek sudah Diterima**.',
+        'Cetak **Surat Jalan** untuk kurir/penerima.',
+        'Klik **Tandai Barang Terkirim**.',
+        'Sistem mencatat tanggal kirim, mengurangi stok barang yang diambil dari gudang, dan **menerbitkan invoice Pelunasan** otomatis (jatuh tempo {pelDue} hari).',
+      ] },
+      { t: 'list', items: [
+        '**Batalkan SO** hanya bisa selama DP belum lunas.',
+        'Label **DP Lunas · siap produksi** berarti tim produksi sudah boleh mulai.',
+      ] },
+      { t: 'p', needs: 'whatsapp', text: '**Kirim SO** dan **Kirim Surat Jalan** mengirim dokumen sebagai PDF lewat WhatsApp.' },
+      { t: 'warn', text: 'Tombol **Tandai Barang Terkirim** abu-abu? Salah satu syarat di atas belum terpenuhi. Cek status DP di panel Invoice, tahap WO di panel Produksi, dan status PO proyek.' },
+    ],
+  },
+  {
+    id: 'invoice', group: 'Penjualan', title: 'Invoice', module: 'invoice', roles: ALL,
+    summary: 'Tagihan DP dan Pelunasan (terbit otomatis) beserta status pembayarannya.',
+    access: { owner: 'Kelola & cocokkan pembayaran', sales: 'Lihat & cetak', production: 'Lihat' },
+    blocks: [
+      { t: 'list', items: [
+        'Invoice **tidak dibuat manual**. **Invoice DP** terbit saat SO dibuat; **invoice Pelunasan** terbit saat barang ditandai terkirim.',
+        'Status: **Belum Dibayar**, **Dibayar Sebagian**, **Lunas**. Invoice lunas tercetak dengan cap **LUNAS**.',
+        'Filter **Termin** (DP / Pelunasan) dan **Jatuh tempo** (lewat jatuh tempo / 7 hari ke depan) membantu penagihan.',
+        'Di halaman invoice: **Cetak / PDF** dan **Lihat SO**. Rekening tujuan pembayaran diambil dari Pengaturan → Perusahaan & Dokumen.',
+      ] },
+      { t: 'p', needs: 'whatsapp', text: 'Tombol **Kirim WA** mengirim invoice sebagai PDF beserta pesan dari template.' },
+      { t: 'steps', only: O, title: 'Mencatat pembayaran (Owner)', items: [
+        'Pembayaran tidak diketik di invoice. Catat atau upload uang masuk di **Mutasi Bank**.',
+        'Di panel **Pembayaran** invoice, klik **Cocokkan** lalu pilih mutasi uang masuk yang belum dicocokkan, atau **Catat mutasi baru**.',
+        'Isi **Jumlah yang dicocokkan** (bisa sebagian), lalu **Cocokkan**. Status invoice berubah otomatis.',
+        'Salah cocok? Klik ikon batalkan pada baris pembayaran; mutasinya kembali "belum dicocokkan".',
+      ] },
+      { t: 'info', only: ['sales', 'production'], text: 'Pencatatan dan pencocokan pembayaran dilakukan Owner di menu Mutasi Bank. Anda bisa memantau statusnya di sini.' },
+    ],
+  },
+  {
+    id: 'tracking', group: 'Penjualan', title: 'Tracking Pesanan', module: 'tracking', roles: ALL,
+    summary: 'Satu baris per pesanan dari lead sampai lunas, lengkap dengan tanggal tiap tahap.',
+    access: { owner: 'Lihat', sales: 'Lihat', production: 'Lihat' },
+    blocks: [
+      { t: 'list', items: [
+        'Tahapan: Lead → Quotation → SO → Invoice DP → Produksi (WO) → PO maklun → Pengiriman → Pelunasan → Selesai.',
+        'Klik baris untuk melihat detail tiap tahap (tanggal & jam), lalu klik tahap untuk membuka dokumennya.',
+        'Tahap yang terlambat diberi tanda. Gunakan filter **Status**, **Tahap sekarang** dan **Periode**.',
+        'Quotation yang masih terbuka juga ikut tampil, jadi peluang yang belum menjadi SO tetap terpantau.',
+      ] },
+      { t: 'tip', text: 'Saat customer menanyakan pesanannya, cari nama customer atau nomor dokumen di sini untuk menjawab posisi pesanan dengan cepat.' },
+    ],
+  },
+
+  // ───────────────────────── Produksi
+  {
+    id: 'work-order', group: 'Produksi', title: 'Work Order (WO)', module: 'work-order', roles: ALL,
+    summary: 'Perintah produksi untuk SO yang DP-nya lunas: tahap, tim, bahan, SPK dan HPP.',
+    access: { owner: 'Kelola', sales: 'Lihat', production: 'Kelola' },
+    blocks: [
+      { t: 'steps', title: 'Membuat WO', items: [
+        'Klik **+ Work Order** (atau **Buat Work Order** di halaman SO).',
+        'Pilih **Sales Order (DP lunas)**. Hanya SO yang DP-nya sudah lunas yang muncul.',
+        'Isi **Target selesai**, pilih **Tim produksi** (boleh lebih dari satu orang), dan **Catatan produksi** (mis. warna tali navy, kait oval, packing per 50 pcs).',
+        'Klik **Buat WO**, lalu **Cetak SPK** untuk lembar kerja di lantai produksi.',
+      ] },
+      { t: 'p', text: 'Tahapan WO saat ini: **{woStages}**. Di halaman WO, gunakan tombol tahap berikutnya untuk memajukan WO (dan tombol tahap sebelumnya bila perlu mundur). Tahap terakhir: **Tandai Selesai**.' },
+      { t: 'steps', title: 'Mencatat pemakaian bahan baku', items: [
+        'Di bagian **Pemakaian bahan baku**, pilih bahan dan isi qty, lalu **Catat**.',
+        'Stok bahan berkurang otomatis dan biayanya menjadi HPP pesanan.',
+        'Salah catat? Klik **Hapus** pada barisnya; stok bahan kembali dan HPP-nya terhapus.',
+      ] },
+      { t: 'list', items: [
+        'Tampilan **Papan** (per tahap) atau **Tabel**. Filter **Tim**, **Tahap**, dan **Ketepatan** (terlambat).',
+        'WO yang melewati target diberi label **Terlambat**.',
+        '**Info WO:** ubah target, tim, link desain dan catatan, lalu **Simpan info**.',
+        '**HPP & margin:** nilai SO, bahan baku, maklun/barang jadi, total HPP dan margin.',
+        '**Riwayat** mencatat setiap perubahan tahap.',
+      ] },
+      { t: 'warn', text: 'Bahan baku harus terdaftar sebagai produk bertipe **Bahan baku** di Produk & Stok dan stoknya cukup. Stok tidak boleh minus.' },
+    ],
+  },
+  {
+    id: 'kapasitas', group: 'Produksi', title: 'Kapasitas & Tim', module: 'kapasitas', roles: ALL,
+    summary: 'Beban produksi dibanding kapasitas tim, per produk dan per orang, dan antrian pesanan.',
+    access: { owner: 'Kelola', sales: 'Lihat', production: 'Kelola' },
+    blocks: [
+      { t: 'list', title: 'Membaca halaman ini', items: [
+        '**Beban 10 hari kerja ke depan** dibanding kapasitas tim: **Aman**, **Hampir penuh** (di atas 80%), atau **Overload** (di atas 100%).',
+        '**Antrian kerja:** berapa hari kerja sampai order baru paling cepat bisa mulai. Gunakan ini untuk menjawab customer soal waktu pengerjaan.',
+        'Grafik **Beban harian vs kapasitas** dan ringkasan **Per minggu**.',
+        '**Pesanan dalam antrian produksi:** semua WO berjalan, termasuk SO yang DP-nya lunas tapi belum dibuatkan WO ("Buat WO dulu").',
+      ] },
+      { t: 'steps', title: 'Menyiapkan data kapasitas', items: [
+        'Klik **Anggota tim** untuk menambah anggota: **Nama**, **Posisi / keahlian**, **Kapasitas standar (pcs / hari)**, **Catatan**, dan centang **Aktif**.',
+        'Di tabel **Kapasitas per produk**, isi **Kapasitas tim (pcs/hari)** untuk setiap produk produksi sendiri. Bila kosong, dipakai jumlah kapasitas standar anggota tim.',
+        'Tentukan tim untuk setiap WO di daftar pesanan supaya beban per orang terhitung.',
+      ] },
+      { t: 'list', items: [
+        'Sisa pekerjaan dihitung dari qty × (100% − progres tahap WO). Progres tiap tahap diatur Owner di Pengaturan → Tahapan.',
+        'Hari Minggu libur; hari Sabtu ikut libur bila hari kerja diatur 5 hari. Saat ini: **{workdays} hari kerja per minggu**.',
+      ] },
+      { t: 'p', only: O, text: 'Owner bisa mengubah hari kerja lewat tombol **Pengaturan** di halaman ini.' },
+    ],
+  },
+
+  // ───────────────────────── Pembelian & Stok
+  {
+    id: 'purchase-order', group: 'Pembelian & Stok', title: 'Purchase Order (PO)', module: 'purchase-order', roles: ALL,
+    summary: 'Pembelian ke supplier: PO stok untuk restock, PO proyek untuk barang maklun satu pesanan.',
+    access: { owner: 'Kelola', sales: 'Lihat', production: 'PO stok: buat, pesan, terima barang' },
+    blocks: [
+      { t: 'table', title: 'Dua jenis PO', head: ['Jenis', 'Kapan dipakai', 'Saat barang diterima'], rows: [
+        ['**PO Stok**', 'Restock bahan / barang rutin. Tidak menunggu DP. Bisa dibuat Produksi & Owner', 'Stok bertambah; harga pokok dihitung ulang (rata-rata bergerak)'],
+        ['**PO Proyek**', 'Barang maklun / pesanan khusus untuk **satu SO**. Butuh DP lunas. Hanya Owner', 'Biayanya langsung menjadi HPP pesanan itu; stok gudang tidak berubah'],
+      ] },
+      { t: 'steps', title: 'Membuat PO', items: [
+        'Klik **PO Baru** (PO proyek juga bisa dari halaman SO → **Buat PO Proyek**).',
+        'Pilih **Jenis PO**, **Sales Order** (untuk PO proyek), **Supplier**, **Perkiraan barang datang** dan **Catatan**, lalu **Buat PO**.',
+        'Di halaman PO, tambah barang dengan **+ Tambah baris**: pilih **Produk**, isi **Qty** dan **Harga beli**, lalu **Simpan**.',
+        'Cetak / PDF bila perlu, lalu klik **Tandai Dipesan** setelah PO dikirim ke supplier.',
+        'Saat barang datang dan sudah dicek, klik **Barang Diterima**.',
+      ] },
+      { t: 'list', items: [
+        'Status: **Draft → Dipesan → Diterima**, atau **Dibatalkan** (tombol **Batalkan**).',
+        'Kartu ringkasan: **Menunggu barang datang**, **Nilai PO dalam pesanan**, dan **Utang ke supplier**.',
+        'PO proyek yang belum Diterima **menahan pengiriman** SO-nya.',
+      ] },
+      { t: 'steps', only: O, title: 'Membayar supplier (Owner)', items: [
+        'Catat atau upload uang keluar di **Mutasi Bank**.',
+        'Cocokkan mutasi itu ke PO yang sudah Diterima (tab **PO supplier**), atau dari panel **Pembayaran** di halaman PO.',
+        'Uang muka sebelum barang datang dibiarkan sebagai mutasi keluar yang belum dicocokkan; cocokkan setelah PO diterima.',
+      ] },
+    ],
+  },
+  {
+    id: 'produk', group: 'Pembelian & Stok', title: 'Produk & Stok', module: 'produk', roles: ALL,
+    summary: 'Daftar produk, jenisnya, stok, titik pesan ulang, dan penyesuaian stok.',
+    access: { owner: 'Kelola', sales: 'Lihat', production: 'Tambah/ubah produk, sesuaikan stok' },
+    blocks: [
+      { t: 'table', title: 'Jenis produk', head: ['Tipe', 'Contoh', 'Stok dipantau?'], rows: [
+        ['Produksi sendiri', 'Lanyard / tali yang dibuat per pesanan', 'Tidak (dibuat per pesanan, butuh WO)'],
+        ['Maklun', 'Gelang, ID card, pin, aksesoris dari supplier', 'Ya'],
+        ['Bahan baku', 'Tali, kait, tinta, plastik packing', 'Ya (dipakai di WO)'],
+        ['Jasa', 'Desain, ongkir, layanan tambahan', 'Tidak (tanpa stok, WO, atau PO)'],
+      ] },
+      { t: 'steps', title: 'Menambah produk', items: [
+        'Klik **+ Produk**.',
+        'Isi **SKU**, **Nama**, **Tipe**, **Satuan**, **Harga pokok / satuan**, dan **Reorder point (stok minimum)**.',
+        'Centang **Stok reguler** untuk barang yang rutin distok. Matikan untuk barang ad-hoc yang hanya dibeli per pesanan lewat PO proyek.',
+        'Klik **Simpan**.',
+      ] },
+      { t: 'steps', title: 'Stok awal & stok opname', items: [
+        'Pada baris produk, klik **Sesuaikan**.',
+        'Isi **Perubahan qty** (angka positif menambah, negatif mengurangi) dan **Alasan** (mis. Stok awal, Penyesuaian stok opname).',
+        'Klik **Simpan**. Penyesuaian tercatat di riwayat dan jurnal.',
+      ] },
+      { t: 'list', items: [
+        'Filter **Kondisi stok**: **Perlu reorder**, **Overstock**, **Tidak bergerak 90 hari**.',
+        'Klik **Buat PO stok untuk barang menipis** untuk membuat PO berisi barang yang stoknya di bawah reorder point.',
+        'Nilai persediaan dihitung dari stok × harga pokok rata-rata.',
+      ] },
+    ],
+  },
+
+  // ───────────────────────── SDM (HRIS)
+  {
+    id: 'sdm', group: 'SDM', title: 'Ringkasan SDM', module: 'sdm', roles: O,
+    summary: 'Kehadiran hari ini, pengajuan yang menunggu, kontrak berakhir dan ulang tahun.',
+    blocks: [
+      { t: 'list', items: [
+        'Jumlah karyawan hadir hari ini dan per departemen.',
+        '**Cuti / izin menunggu**, **Lembur menunggu**, dan **Kasbon belum lunas**: klik untuk memproses.',
+        '**Absensi hari ini** (siapa belum absen / tidak masuk), **Kontrak berakhir ≤ 30 hari**, dan **Ulang tahun bulan ini**.',
+      ] },
+    ],
+  },
+  {
+    id: 'sdm-karyawan', group: 'SDM', title: 'Karyawan', module: 'sdm/karyawan', roles: O,
+    summary: 'Data pribadi, pekerjaan, gaji & BPJS, dan rekening karyawan.',
+    blocks: [
+      { t: 'steps', items: [
+        'Klik **Tambah karyawan**.',
+        'Tab **Data pribadi:** nama, jenis kelamin, status PTKP, alamat, kontak darurat.',
+        'Tab **Pekerjaan:** jabatan, departemen, jenis karyawan, tanggal masuk, **Akun ERP** (agar bisa absen & melihat slip sendiri), anggota tim produksi, jatah cuti, dan **Boleh absen di luar lokasi kantor** (untuk sales lapangan).',
+        'Tab **Gaji & BPJS:** gaji pokok / upah harian, tunjangan, keikutsertaan BPJS dan PPh 21.',
+        'Tab **Rekening & catatan:** bank dan nomor rekening untuk transfer gaji.',
+      ] },
+      { t: 'warn', text: 'Status PTKP dan data gaji memengaruhi perhitungan PPh 21 dan BPJS. Pastikan benar sebelum menghitung payroll.' },
+    ],
+  },
+  {
+    id: 'sdm-absensi', group: 'SDM', title: 'Absensi', module: 'sdm/absensi', roles: O,
+    summary: 'Absensi harian, rekap bulanan, dan lokasi absen.',
+    blocks: [
+      { t: 'list', items: [
+        '**Harian:** pilih tanggal, isi status tiap karyawan (hadir, izin, sakit, alpha, dan lain-lain), jam masuk/pulang. **Tandai sisanya hadir** mempercepat pengisian.',
+        '**Rekap bulanan:** hadir, izin, alpha, telat per karyawan, bisa diunduh Excel.',
+        'Karyawan yang punya akun ERP absen sendiri dari **Absen & Slip Saya**.',
+      ] },
+      { t: 'steps', title: 'Membatasi absen di lokasi kantor', items: [
+        'Klik **Lokasi absen** → **Tambah lokasi**.',
+        'Isi **Nama lokasi**, **Radius (meter)**, dan koordinat atau tautan Google Maps (atau klik **Posisi saya** saat berada di lokasi).',
+        'Klik **Simpan lokasi**. Selama ada lokasi aktif, absen mandiri di luar radius ditolak.',
+      ] },
+      { t: 'info', text: 'Karyawan yang dicentang "Boleh absen di luar lokasi kantor" tidak dibatasi. Pembatasan bisa dimatikan sementara di Payroll → Pengaturan.' },
+    ],
+  },
+  {
+    id: 'sdm-cuti', group: 'SDM', title: 'Cuti & Izin', module: 'sdm/cuti', roles: O,
+    summary: 'Pengajuan cuti/izin, saldo cuti tahunan, dan hari libur.',
+    blocks: [
+      { t: 'list', items: [
+        'Pengajuan dari karyawan masuk ke daftar: klik **Setujui** atau **Tolak**. **Batalkan persetujuan** bisa untuk cuti yang belum lewat.',
+        '**Catat cuti / izin** untuk mencatat atas nama karyawan (bisa langsung disetujui). Hanya hari kerja yang dihitung.',
+        'Tabel saldo: jatah, terpakai, sisa cuti tahunan per karyawan.',
+        'Isi **hari libur** (tanggal & nama libur) setiap awal tahun supaya absensi, cuti dan lembur terhitung benar.',
+      ] },
+    ],
+  },
+  {
+    id: 'sdm-lembur', group: 'SDM', title: 'Lembur', module: 'sdm/lembur', roles: O,
+    summary: 'Pengajuan dan pencatatan lembur, otomatis masuk payroll.',
+    blocks: [
+      { t: 'list', items: [
+        '**Setujui** atau **Tolak** pengajuan lembur, atau **Catat lembur** sendiri (tanggal, jumlah jam, hari kerja/libur, pekerjaan).',
+        'Lembur yang disetujui otomatis masuk payroll bulan itu. Upah per jam = 1/173 upah sebulan (Kepmen 102/2004).',
+      ] },
+    ],
+  },
+  {
+    id: 'sdm-kasbon', group: 'SDM', title: 'Kasbon', module: 'sdm/kasbon', roles: O,
+    summary: 'Pinjaman karyawan dan cicilannya.',
+    blocks: [
+      { t: 'steps', items: [
+        'Klik **Kasbon baru**: pilih karyawan, tanggal, jumlah, cicilan per bulan, dan keperluan.',
+        'Uangnya keluar lewat rekening: di **Mutasi Bank**, cocokkan mutasi keluar itu ke akun **1-1600 Piutang Karyawan (Kasbon)**.',
+        'Cicilan dipotong otomatis saat payroll diposting, atau gunakan **Bayar tunai**.',
+      ] },
+    ],
+  },
+  {
+    id: 'sdm-payroll', group: 'SDM', title: 'Payroll', module: 'sdm/payroll', roles: O,
+    summary: 'Gaji bulanan lengkap dengan BPJS, PPh 21, slip gaji dan jurnal.',
+    blocks: [
+      { t: 'steps', items: [
+        'Pilih **Periode gaji**, lalu klik **Hitung gaji periode ini**.',
+        'Buka periode → periksa tiap karyawan. Klik baris untuk menambah **Bonus / insentif**, **Pendapatan lain** (THR, rapel), **Potongan lain**, dan catatan slip.',
+        'Klik **Hitung ulang** bila data absensi, lembur atau karyawan berubah.',
+        'Bila sudah benar, klik **Posting** dan isi tanggal bayar. Jurnal gaji tercatat dan cicilan kasbon terpotong.',
+        'Unduh **Excel transfer bank** untuk transfer gaji. Saat gaji ditransfer, cocokkan mutasi keluarnya di Mutasi Bank ke **2-1500 Utang Gaji**; setoran BPJS ke **2-1600** dan PPh 21 ke **2-1700**.',
+      ] },
+      { t: 'warn', text: 'Periode yang sudah diposting terkunci. Gunakan **Batalkan posting** bila perlu mengubah (hanya bila periode setelahnya belum diposting). Pastikan tarif BPJS dan PPh 21 di **Pengaturan** sudah dicek akuntan Anda.' },
+    ],
+  },
+  {
+    id: 'sdm-saya', group: 'SDM', title: 'Absen & Slip Saya', module: 'sdm/saya', roles: ALL,
+    summary: 'Absen masuk/pulang dari HP, pengajuan cuti & lembur, dan slip gaji pribadi.',
+    blocks: [
+      { t: 'steps', items: [
+        'Buka **Absen & Slip Saya**, lalu klik **Absen masuk** saat tiba dan **Absen pulang** saat selesai. Izinkan akses lokasi di browser.',
+        'Bila absen ditolak karena lokasi, pastikan Anda berada di area kantor dan GPS HP aktif dengan sinyal baik.',
+        'Ajukan cuti atau izin lewat **Ajukan cuti / izin**, dan lembur lewat **Ajukan lembur**. Pengajuan yang belum diputuskan bisa **Batalkan**.',
+        'Slip gaji muncul setelah payroll diposting; klik **Cetak / simpan PDF**.',
+      ] },
+      { t: 'info', text: 'Bila muncul pesan akun belum terhubung, minta Owner menghubungkan akun Anda di SDM → Karyawan → Pekerjaan → Akun ERP.' },
+    ],
+  },
+
+  // ───────────────────────── Keuangan
+  {
+    id: 'mutasi', group: 'Keuangan', title: 'Mutasi Bank & pencocokan', module: 'keuangan/mutasi', roles: O,
+    summary: 'Semua uang masuk & keluar dicatat di sini, lalu dicocokkan ke invoice, PO, atau akun.',
+    blocks: [
+      { t: 'p', text: 'Prinsipnya: **setiap uang masuk atau keluar = satu baris mutasi** (KM = masuk, KK = keluar). Baris itu lalu **dicocokkan** ke dokumen atau akun yang sesuai. Jurnal dibuat otomatis.' },
+      { t: 'steps', title: 'Cara 1: Upload mutasi dari internet banking (disarankan)', items: [
+        'Unduh mutasi rekening dari internet banking dalam format **Excel (.xlsx)** atau **.csv**.',
+        'Klik **Upload mutasi**, pilih **Rekening**, lalu pilih file.',
+        'Periksa pratinjau. Bila kolom belum terbaca benar, atur **Baris judul** dan **Nominal ditulis sebagai** (kolom Debet & Kredit terpisah / satu kolom + DB/CR / satu kolom bertanda).',
+        'Baris yang sudah pernah diupload ditandai **(sudah ada)** dan dilewati otomatis. Klik tombol **Upload … mutasi**.',
+        'Butuh contoh format? Klik **Unduh template**.',
+      ] },
+      { t: 'steps', title: 'Cara 2: Catat satu mutasi manual', items: [
+        'Klik **Baru**, pilih **Uang masuk** atau **Uang keluar**.',
+        'Isi **Tanggal**, **Nominal**, **Rekening**, kontak (bila diketahui), **Keterangan** (seperti di mutasi bank) dan **No. referensi**.',
+        'Klik **Simpan**. Saldo rekening langsung berubah.',
+      ] },
+      { t: 'steps', title: 'Mencocokkan mutasi', items: [
+        'Klik baris yang berstatus **Belum dicocokkan**.',
+        'Tab **Invoice customer** (uang masuk) atau **PO supplier** (uang keluar): centang dokumennya, atau klik **Isi otomatis**, periksa nominal, lalu **Cocokkan**. Satu mutasi boleh untuk beberapa dokumen.',
+        'Tab **Pendapatan / akun lain** atau **Biaya / akun lain**: untuk yang bukan pembayaran invoice/PO, mis. biaya admin bank, gaji, sewa, listrik, bunga, setoran modal, prive. Pilih **Akun**, isi **Nominal** dan catatan, lalu **Cocokkan**.',
+        'Tab **Transfer antar rekening**: untuk pindah dana antar rekening sendiri (setor/tarik tunai, pindah bank). Bila mutasi pasangannya ada di rekening lain, sistem menyarankannya.',
+      ] },
+      { t: 'list', title: 'Saran otomatis', items: [
+        'Sistem menyarankan pasangan yang cocok: dari **nomor dokumen** di keterangan (paling yakin), dari **kontak dengan nominal yang sama**, atau dokumen tertua kontak itu.',
+        'Tombol **Cocokkan otomatis (n)** menerapkan saran yang yakin sekaligus. Hasilnya tetap bisa dibatalkan per baris.',
+        'Saran yang kurang yakin hanya ditampilkan dengan tombol **Cocokkan** per baris; periksa dulu sebelum diklik.',
+      ] },
+      { t: 'list', title: 'Koreksi', items: [
+        'Salah cocok: buka baris → batalkan pencocokan (ikon silang). Mutasi kembali "Belum dicocokkan".',
+        'Salah nominal/tanggal: **Ubah** (setelah pencocokannya dibatalkan). Mutasi ganda: **Hapus**; jurnalnya ikut terhapus.',
+      ] },
+      { t: 'tip', text: 'Upload dan cocokkan mutasi **minimal 2–3 kali seminggu**. Dengan begitu status DP cepat berubah, produksi bisa segera mulai, dan laporan keuangan selalu terkini.' },
+    ],
+  },
+  {
+    id: 'kas', group: 'Keuangan', title: 'Rekening & Kas', module: 'keuangan/kas', roles: O,
+    summary: 'Saldo tiap rekening, cek dengan rekening koran, arus kas, proyeksi, biaya, dan transfer.',
+    blocks: [
+      { t: 'list', items: [
+        '**Total kas & bank** dan **Saldo menurut buku (jurnal)** tiap rekening.',
+        '**Isi saldo dari rekening koran →**: masukkan saldo akhir di bank per tanggal tertentu. Sistem menampilkan selisihnya dengan saldo buku.',
+        '**Laporan arus kas** per periode (bisa **Download Excel**): operasi, investasi, pendanaan, dan yang belum diklasifikasikan.',
+        '**Proyeksi kas 90 hari**, **Prioritas penagihan**, **Tren arus kas 12 bulan** (rata-rata masuk/keluar, daya tahan kas).',
+        '**Arus kas per rekening** dan **Biaya operasional per akun**.',
+      ] },
+      { t: 'steps', title: 'Transfer antar rekening (setor/tarik tunai, pindah bank)', items: [
+        'Klik **Transfer antar rekening**.',
+        'Pilih **Dari rekening** dan **Ke rekening**, isi **Tanggal**, **Jumlah** dan catatan.',
+        'Klik **Simpan transfer**. Transfer bisa dibatalkan dari daftar transfer.',
+      ] },
+      { t: 'steps', title: 'Menambah rekening', items: [
+        'Klik **Tambah rekening**: isi **Nama rekening**, **Bank**, **No. rekening**, dan **Saldo awal** (opsional).',
+        'Saldo awal dicatat sebagai setoran Modal Pemilik.',
+      ] },
+      { t: 'warn', text: 'Bila saldo buku berbeda dengan rekening koran, biasanya ada mutasi yang belum diupload, tercatat ganda, atau salah nominal. Cek di Mutasi Bank.' },
+    ],
+  },
+  {
+    id: 'laba-rugi', group: 'Keuangan', title: 'Laba Rugi', module: 'keuangan/laba-rugi', roles: O,
+    summary: 'Pendapatan, HPP, laba kotor, beban, dan laba bersih per periode.',
+    blocks: [
+      { t: 'list', items: [
+        'Pilih periode. Laporan disusun otomatis dari jurnal: **Pendapatan**, **Harga pokok penjualan**, **Laba kotor**, **Beban operasional**, **Laba (rugi) bersih**.',
+        '**Pendapatan diakui saat barang dikirim** (bukan saat DP diterima). DP yang masuk sebelum pengiriman dicatat sebagai Uang Muka Pelanggan.',
+        'HPP = bahan baku dari WO + PO maklun proyek + barang dari stok.',
+        'Klik nama akun untuk membuka **buku besar** akun itu (dengan saldo berjalan dan tautan ke dokumen asal).',
+        'Grafik **Laba bersih 12 bulan**, **Download Excel**, dan **Cetak / PDF** dengan kop perusahaan.',
+      ] },
+      { t: 'info', text: '**Cek saldo laba rugi** membandingkan angka akun utama dengan dokumen sumbernya. Selisih 0 berarti cocok. Bila ada selisih, klik untuk melihat penyebabnya.' },
+    ],
+  },
+  {
+    id: 'neraca', group: 'Keuangan', title: 'Neraca', module: 'keuangan/neraca', roles: O,
+    summary: 'Posisi aset, kewajiban dan ekuitas per tanggal.',
+    blocks: [
+      { t: 'list', items: [
+        'Pilih tanggal. Neraca menampilkan **Aset lancar** (kas & bank, piutang, persediaan), **Aset tetap**, **Kewajiban** (utang usaha, uang muka pelanggan, utang lainnya) dan **Ekuitas** (modal, laba ditahan, laba tahun berjalan).',
+        '**TOTAL ASET** harus sama dengan **TOTAL KEWAJIBAN & EKUITAS**.',
+        '**Cek saldo neraca**: piutang vs invoice belum lunas, uang muka vs DP pesanan belum terkirim, bank vs rekening koran, dan total debit = kredit.',
+        'Klik akun untuk buku besar; tersedia **Excel** dan **Cetak / PDF**.',
+      ] },
+    ],
+  },
+  {
+    id: 'jurnal', group: 'Keuangan', title: 'Jurnal & Akun', module: 'keuangan/jurnal', roles: O,
+    summary: 'Semua jurnal (otomatis & manual) dan daftar akun (COA).',
+    blocks: [
+      { t: 'p', text: 'Hampir semua jurnal **dibuat otomatis** dari transaksi: invoice, pencocokan mutasi, penerimaan PO, pemakaian bahan WO, pengiriman, dan penyesuaian stok. Jurnal manual hanya untuk hal di luar itu.' },
+      { t: 'steps', title: 'Jurnal manual (setoran modal, prive, pembelian aset, koreksi)', items: [
+        'Klik **+ Jurnal Manual**.',
+        'Isi **Tanggal** dan **Keterangan** (mis. Setoran modal awal).',
+        'Isi baris **Akun** dengan **Debit** atau **Kredit**; tambah baris dengan **+ baris**. Total debit harus sama dengan total kredit.',
+        'Klik **Simpan Jurnal**.',
+      ] },
+      { t: 'list', items: [
+        'Filter **Tanggal**, **Sumber** dan **Akun**; **Download Excel**.',
+        'Tab **Akun**: daftar akun beserta saldonya. Klik **+ Akun** untuk menambah akun baru (Kode, Tipe, Nama), mis. 6-7000 untuk jenis biaya baru.',
+        'Jurnal yang bisa dihapus: jurnal manual, jurnal mutasi (dengan menghapus mutasinya), dan jurnal pencocokan (dengan membatalkan pencocokannya).',
+        'Jurnal penerimaan PO, pemakaian bahan WO, barang keluar SO, dan penyesuaian stok **dikunci**. Koreksi lewat dokumen asalnya.',
+      ] },
+    ],
+  },
+
+  // ───────────────────────── Sistem
+  {
+    id: 'pengaturan', group: 'Sistem', title: 'Pengaturan', roles: ALL,
+    summary: 'Profil perusahaan, aturan bisnis, tahapan, pengguna, backup, riwayat, tampilan dan akun.',
+    blocks: [
+      { t: 'table', only: O, title: 'Tab khusus Owner', head: ['Tab', 'Isi'], rows: [
+        ['Perusahaan & Dokumen', 'Kop surat, rekening pembayaran, dan syarat yang tercetak di Penawaran, Invoice, PO, SPK dan Surat Jalan'],
+        ['Umum & Bisnis', 'Persentase DP (saat ini {dp}%), jatuh tempo invoice DP ({dpDue} hari) & pelunasan ({pelDue} hari), batas lead tanpa update ({idle} hari), hari kerja per minggu ({workdays}), dan buka/tutup pendaftaran akun'],
+        ['Tahapan CRM & WO', 'Ganti nama, warna, keterangan dan urutan tahapan; tambah tahapan baru; atur SLA (hari) tiap tahap lead dan Progres (%) tiap tahap WO'],
+        ['Pengguna & Akses', 'Buat akun, ubah peran, aktif/nonaktifkan, reset password, setujui pendaftar, dan tabel hak akses per peran'],
+        ['Backup Data', 'Unduh seluruh data ERP menjadi satu file; lakukan minimal sebulan sekali'],
+      ] },
+      { t: 'steps', only: O, title: 'Menambah pengguna baru', items: [
+        'Pengaturan → **Pengguna & Akses** → **Buat akun**.',
+        'Isi **Nama lengkap**, **Email login**, **No. WhatsApp**, pilih **Peran**, dan **Password awal** (klik **Acak** untuk membuat otomatis).',
+        'Klik **Buat akun**, lalu **Salin** data login dan kirimkan ke orangnya. Minta ia mengganti password setelah masuk.',
+      ] },
+      { t: 'warn', only: O, text: 'Akun **tidak dihapus** agar riwayatnya tetap utuh. Bila karyawan keluar, klik Ubah lalu hilangkan centang **Aktif (bisa login)**.' },
+      { t: 'steps', only: O, title: 'Backup data bulanan', items: [
+        'Pengaturan → **Backup Data** → **Unduh backup sekarang**.',
+        'Tunggu sampai selesai. File **backup-erp-TANGGAL.json** terunduh.',
+        'Simpan file ke Google Drive atau penyimpanan aman lain. Jangan dibagikan sembarangan.',
+      ] },
+      { t: 'table', title: 'Tab untuk semua pengguna', head: ['Tab', 'Isi'], rows: [
+        ['Riwayat Aktivitas', 'Siapa mengubah apa dan kapan. Owner melihat semua pengguna; pengguna lain melihat aktivitasnya sendiri. Filter waktu, pengguna, modul, aksi; bisa Excel'],
+        ['Tampilan', 'Tema Terang / Gelap / Ikuti perangkat, ukuran teks, kerapatan tabel'],
+        ['Akun Saya', 'Ubah nama & No. WhatsApp (**Simpan profil**) dan **Ganti password**'],
+      ] },
+    ],
+  },
+
+  // ───────────────────────── Bantuan
+  {
+    id: 'rutinitas', group: 'Bantuan', title: 'Rutinitas kerja yang disarankan', roles: ALL,
+    summary: 'Checklist harian, mingguan dan bulanan supaya data selalu rapi dan akurat.',
+    blocks: [
+      { t: 'list', only: ['sales'], title: 'Sales: setiap hari', items: [
+        'Buka **Dashboard → Perlu tindakan** dan kartu **Perlu tindakan** di Lead.',
+        'Catat setiap lead baru di hari yang sama, lengkap dengan sumber dan tanggal event.',
+        'Setelah menghubungi customer, isi **Riwayat & tindak lanjut** dan tanggal tindak lanjut berikutnya.',
+        'Tandai quotation **Terkirim** setelah dikirim; klik **Diterima → Buat SO** begitu customer setuju.',
+        'Pantau **Invoice** lewat jatuh tempo dan ingatkan customer.',
+      ] },
+      { t: 'list', only: ['production'], title: 'Produksi: setiap hari', items: [
+        'Cek **Dashboard**: SO siap produksi tanpa WO, WO terlambat, stok di bawah titik pesan ulang.',
+        'Buat WO untuk SO yang DP-nya lunas dan tentukan timnya.',
+        'Majukan tahap WO sesuai keadaan nyata, dan catat bahan baku yang dipakai pada hari itu juga.',
+        'Klik **Barang Diterima** di PO begitu barang datang dan sudah dicek.',
+        'Lihat **Kapasitas & Tim** sebelum menyanggupi tanggal ke Sales.',
+      ] },
+      { t: 'list', only: O, title: 'Owner: setiap hari / 2–3 kali seminggu', items: [
+        'Upload mutasi bank dan cocokkan semua baris **Belum dicocokkan**, terutama DP (supaya produksi bisa mulai).',
+        'Cek **Perlu tindakan** di Dashboard.',
+      ] },
+      { t: 'list', only: O, title: 'Owner: setiap bulan', items: [
+        'Isi saldo rekening koran di **Rekening & Kas** dan pastikan selisihnya 0.',
+        'Periksa **Laba Rugi** dan **Neraca**, termasuk **Cek saldo** (semua selisih 0).',
+        'Lakukan **Backup Data** dan simpan filenya di Google Drive.',
+        'Tinjau **Riwayat Aktivitas** dan nonaktifkan akun karyawan yang sudah keluar.',
+      ] },
+      { t: 'list', only: O, title: 'Owner: setiap awal tahun', items: [
+        'Tinjau persentase DP, jatuh tempo, dan tahapan di Pengaturan.',
+      ] },
+      { t: 'list', only: O, needs: 'sdm/cuti', items: [
+        'Isi hari libur nasional & cuti bersama di **SDM → Cuti & Izin**.',
+      ] },
+    ],
+  },
+  {
+    id: 'faq', group: 'Bantuan', title: 'Pertanyaan & masalah umum', roles: ALL,
+    summary: 'Penyebab dan solusi kendala yang paling sering terjadi.',
+    blocks: [
+      { t: 'faq', items: [
+        ['Tombol "Buat Work Order" / "Buat PO Proyek" tidak muncul atau SO tidak ada di pilihan.', 'DP pesanan itu belum lunas. Owner perlu mencatat transfer DP di Mutasi Bank dan mencocokkannya ke invoice DP. Setelah itu SO berlabel "DP Lunas · siap produksi".'],
+        ['Tombol "Tandai Barang Terkirim" tidak bisa diklik.', 'Cek tiga syarat: DP lunas, Work Order sudah Selesai (bila ada produk produksi sendiri), dan semua PO proyek pesanan itu sudah Diterima.'],
+        ['Quotation tidak bisa diubah.', 'Quotation yang sudah Terkirim dikunci. Klik "Buat Revisi" untuk membuat versi baru; versi lama tetap tersimpan.'],
+        ['Item atau harga di Sales Order terkunci.', 'Item SO terkunci setelah DP dibayar agar tagihan tetap konsisten. Bila memang harus berubah, hubungi Owner.'],
+        ['Muncul pesan stok tidak cukup / tidak boleh minus.', 'Stok di sistem kurang dari yang dipakai. Terima PO yang barangnya sudah datang, atau lakukan penyesuaian stok (stok opname) di Produk & Stok.'],
+        ['Di mana mencatat pembayaran customer atau supplier?', 'Bukan di invoice/PO. Owner mencatat atau mengupload mutasi di Mutasi Bank, lalu mencocokkannya ke invoice atau PO.'],
+        ['Saldo bank di ERP berbeda dengan rekening koran.', 'Biasanya ada mutasi yang belum diupload, tercatat ganda, atau salah nominal. Isi saldo rekening koran di Rekening & Kas untuk melihat selisihnya, lalu cek Mutasi Bank.'],
+        ['Jurnal tidak bisa dihapus.', 'Jurnal otomatis dari PO, WO, pengiriman dan penyesuaian stok dikunci. Perbaiki dari dokumen asalnya (mis. hapus pemakaian bahan di WO, atau batalkan pencocokan mutasi).'],
+        ['Menu tertentu tidak tampil atau muncul "Menu ini belum aktif".', 'Menu menyesuaikan peran Anda dan paket ERP perusahaan. Hubungi Owner; untuk menambah fitur paket, Owner menghubungi penyedia ERP.'],
+        ['Lupa password.', 'Hubungi Owner untuk reset password. Setelah masuk, segera ganti di Pengaturan → Akun Saya.'],
+        ['Data yang saya cari tidak tampil di daftar.', 'Cek kolom cari dan filter periode/status yang aktif. Klik "Reset filter" untuk menampilkan semua data.'],
+      ] },
+    ],
+  },
+  {
+    id: 'istilah', group: 'Bantuan', title: 'Daftar istilah', roles: ALL,
+    summary: 'Arti singkatan dan istilah yang dipakai di ERP.',
+    blocks: [
+      { t: 'table', head: ['Istilah', 'Arti'], rows: [
+        ['Lead', 'Calon pesanan / peluang penjualan yang sedang ditindaklanjuti'],
+        ['SLA', 'Batas hari maksimal lead boleh berada di satu tahap'],
+        ['Quotation (QT)', 'Surat penawaran harga ke customer'],
+        ['Sales Order (SO)', 'Pesanan yang sudah disetujui customer'],
+        ['DP', 'Uang muka {dp}% dari nilai pesanan, syarat mulai produksi'],
+        ['Pelunasan', 'Sisa tagihan setelah DP, terbit saat barang dikirim'],
+        ['Invoice', 'Tagihan ke customer (DP atau Pelunasan)'],
+        ['Work Order (WO) / SPK', 'Perintah kerja produksi untuk satu SO; SPK adalah lembar cetaknya'],
+        ['Purchase Order (PO)', 'Pesanan pembelian ke supplier'],
+        ['Maklun', 'Barang yang dibuat atau dibeli dari pihak lain (gelang, ID card, pin, aksesoris)'],
+        ['HPP', 'Harga Pokok Penjualan: biaya bahan, maklun, dan barang stok untuk pesanan'],
+        ['Margin kotor', 'Nilai penjualan dikurangi HPP'],
+        ['Reorder point', 'Stok minimum; di bawah angka ini barang perlu dipesan ulang'],
+        ['Mutasi', 'Satu baris uang masuk/keluar di rekening bank atau kas'],
+        ['Pencocokan (rekonsiliasi)', 'Menghubungkan mutasi ke invoice, PO, atau akun sehingga status dan jurnal terbentuk'],
+        ['Piutang', 'Tagihan ke customer yang belum dibayar'],
+        ['Utang usaha', 'Kewajiban bayar ke supplier atas barang yang sudah diterima'],
+        ['Uang muka pelanggan', 'DP yang sudah ditagih tetapi pesanannya belum dikirim'],
+        ['Buku besar', 'Rincian semua transaksi satu akun dengan saldo berjalan'],
+        ['COA / Akun', 'Daftar akun keuangan (kas, piutang, pendapatan, biaya, dll.)'],
+      ] },
+    ],
+  },
+]
+
+// The guide section that explains a page (for the contextual "?" link).
+export const sectionForPath = (path: string): string | null => {
+  if (path === '/' || path === '') return 'dashboard'
+  if (path.startsWith('/pengaturan')) return 'pengaturan'
+  const hit = GUIDE.filter((s) => s.module && (path === '/' + s.module || path.startsWith('/' + s.module + '/')))
+    .sort((a, b) => (b.module?.length ?? 0) - (a.module?.length ?? 0))[0]
+  return hit?.id ?? null
+}

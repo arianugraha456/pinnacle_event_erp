@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
-import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { canSell, isOwner, isSuperadmin, useAuth } from '../lib/auth'
 import { NAV, moduleKey } from '../lib/nav'
 import { useModulesOff } from '../lib/modules'
 import { ROLE_LABEL } from '../lib/format'
 import { Logo } from './Logo'
 import { ExportDialog } from './ExportDialog'
-import { EyeOff, LogOut, Menu, Settings, X } from 'lucide-react'
+import { CircleHelp, EyeOff, LogOut, Menu, Settings, X } from 'lucide-react'
+import { sectionForPath } from '../lib/guide'
 
 
 // Desktop and tablet landscape (≥1024px): fixed sidebar. Phone and tablet portrait: top bar + slide-in menu.
@@ -16,8 +17,10 @@ export default function Layout() {
   const { pathname } = useLocation()
   const current = NAV.filter((n) => 'to' in n && (n.to === '/' ? pathname === '/' : pathname === n.to || pathname.startsWith(n.to + '/')))
     .sort((a, b) => ('to' in b ? b.to.length : 0) - ('to' in a ? a.to.length : 0))[0]
-  const title = current && 'label' in current ? current.label : pathname.startsWith('/pengaturan') ? 'Pengaturan' : 'Pinnacle Event'
+  const title = current && 'label' in current ? current.label : pathname.startsWith('/pengaturan') ? 'Pengaturan' : pathname.startsWith('/panduan') ? 'Panduan' : 'Pinnacle Event'
   const close = () => setOpen(false)
+  // the guide opens at the section that explains the current page
+  const help = pathname.startsWith('/panduan') ? '/panduan' : `/panduan${sectionForPath(pathname) ? '#' + sectionForPath(pathname) : ''}`
   const off = useModulesOff()
   const superadmin = isSuperadmin(user)
   // menu for this user: role filter, then modules switched off (the Super Admin still sees them, marked)
@@ -37,6 +40,7 @@ export default function Layout() {
         <button className="rounded-full p-2 hover:bg-white/15" onClick={() => setOpen(true)} aria-label="Buka menu"><Menu size={22} /></button>
         <Logo variant="mark" className="h-7 w-7" />
         <span className="truncate text-sm font-medium">{title}</span>
+        <Link to={help} className="ml-auto rounded-full p-2 hover:bg-white/15" aria-label="Panduan halaman ini" title="Panduan halaman ini"><CircleHelp size={21} /></Link>
       </header>
       {open && <div className="no-print fixed inset-0 z-40 bg-night/50 lg:hidden" onClick={close} aria-hidden />}
       <aside className={`sidebar-gradient no-print fixed inset-y-0 left-0 z-50 flex w-64 flex-col text-white transition-transform duration-200 lg:w-60 lg:translate-x-0 ${open ? 'translate-x-0 shadow-2xl' : '-translate-x-full'}`}>
@@ -71,7 +75,10 @@ export default function Layout() {
         <div className="m-3 rounded-2xl bg-white/15 p-4 backdrop-blur">
           <div className="text-sm font-medium">{user?.full_name}</div>
           <div className="mb-3 text-xs text-white/75">{superadmin ? 'Super Admin' : ROLE_LABEL[user?.role ?? '']}</div>
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <NavLink to={help} onClick={close} title="Panduan untuk halaman yang sedang dibuka" className={() => `text-xs hover:text-white ${pathname.startsWith('/panduan') ? 'font-semibold text-white' : 'text-white/80'}`}>
+              <CircleHelp size={13} className="mr-1 inline" />Panduan
+            </NavLink>
             <NavLink to="/pengaturan" onClick={close} className={({ isActive }) => `text-xs hover:text-white ${isActive ? 'font-semibold text-white' : 'text-white/80'}`}>
               <Settings size={13} className="mr-1 inline" />Pengaturan
             </NavLink>

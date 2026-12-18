@@ -261,6 +261,13 @@ Users who are not in `app_users` see nothing.
     - The Dashboard shows the Owner a reminder when the last backup is older than 30 days or missing.
     - Restore is manual (by the developer, from the JSON). The free Supabase plan keeps no downloadable backups, so this monthly file is the safety net.
 
+31. **Panduan (user guide)** (`/panduan`; `src/lib/guide.ts` content, `src/pages/Guide.tsx`).
+    - One section per menu plus Mulai di sini, Alur kerja, Rutinitas, FAQ and Istilah. A section shows only when the reader's role is in `roles` and its `module` is on (the Super Admin sees all, marked "Nonaktif untuk client"). Blocks can be limited with `only` (roles) and `needs` (module key), e.g. WhatsApp hints.
+    - `{dp} {dpDue} {pelDue} {idle} {workdays}` are filled from `app_settings`, `{leadStages} {woStages}` from the configured stages, so the guide follows Pengaturan.
+    - Opened from the sidebar footer "Panduan" and the ? icon in the phone top bar; both jump to the section for the current page (`sectionForPath`). Search box, table of contents, "Cetak panduan".
+    - **When a page or rule changes, update `guide.ts` in the same change.**
+    - The "Kirim WA" / "Kirim SO" / "Kirim Surat Jalan" / "Kirim slip via WhatsApp" buttons are hidden while module `whatsapp` is off (`useModuleOn` in `lib/modules.ts`).
+
 ## Railway
 - Project "pinnacle-event-erp", service `erp-web` (id 428ac78a-91a8-41c0-a0b6-ee06aca7af90), env production. It deploys from branch `claude/project-thread-64h63v`.
 - Variables: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` (used at build for the page and at run time by the WhatsApp connector; a change needs a rebuild), `WA_CONNECTOR_TOKEN` (secret, see item 27).

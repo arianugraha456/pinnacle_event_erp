@@ -3,7 +3,8 @@ import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { SendWhatsApp } from '../components/SendWhatsApp'
 import { supabase } from '../lib/supabase'
 import { DocFlow } from '../components/DocFlow'
-import { canProduce, canSell, isOwner, useAuth } from '../lib/auth'
+import { canProduce, canSell, isOwner, isSuperadmin, useAuth } from '../lib/auth'
+import { useModuleOn } from '../lib/modules'
 import { CreateWorkOrder, STAGE_CLS } from './WorkOrders'
 import { Badge, ErrorBox, Field, PageHeader } from '../components/ui'
 import { ItemsEditor, saveItems } from '../components/ItemsEditor'
@@ -17,6 +18,7 @@ import { CreatePurchaseOrder } from './PurchaseOrders'
 export default function SalesOrderDetail() {
   const { id } = useParams()
   const { user } = useAuth()
+  const waOn = useModuleOn('whatsapp', isSuperadmin(user))
   const [so, setSo] = useState<SalesOrder | null>(null)
   const [contact, setContact] = useState<Contact | null>(null)
   const [invoices, setInvoices] = useState<Invoice[]>([])
@@ -144,8 +146,8 @@ export default function SalesOrderDetail() {
             : <Badge cls="bg-slate-100 text-ink self-center">Menunggu pembayaran DP</Badge>}
           <button className="btn btn-ghost" onClick={() => doPrint('so')}><Printer size={16} />Cetak SO</button>
           {so.dp_reconciled && <button className="btn btn-ghost" onClick={() => doPrint('sj')}><Truck size={16} />Surat Jalan</button>}
-          {canSell(user) && <button className="btn btn-ghost" onClick={() => { setPrintKind('so'); setWa('so') }}><MessageCircle size={16} />Kirim SO</button>}
-          {canSell(user) && so.dp_reconciled && <button className="btn btn-ghost" onClick={() => { setPrintKind('sj'); setWa('sj') }}><MessageCircle size={16} />Kirim Surat Jalan</button>}
+          {canSell(user) && waOn && <button className="btn btn-ghost" onClick={() => { setPrintKind('so'); setWa('so') }}><MessageCircle size={16} />Kirim SO</button>}
+          {canSell(user) && waOn && so.dp_reconciled && <button className="btn btn-ghost" onClick={() => { setPrintKind('sj'); setWa('sj') }}><MessageCircle size={16} />Kirim Surat Jalan</button>}
           {editable && <button className="btn btn-primary" disabled={busy} onClick={save}>{saved ? 'Tersimpan ✓' : 'Simpan'}</button>}
           {editable && !so.dp_reconciled && <button className="btn btn-danger" onClick={cancel}>Batalkan SO</button>}
         </>}
