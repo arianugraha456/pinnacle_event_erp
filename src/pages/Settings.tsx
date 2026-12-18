@@ -1,5 +1,5 @@
 import { NavLink, Navigate, useParams } from 'react-router-dom'
-import { Building2, DatabaseBackup, History, KanbanSquare, Package, Palette, SlidersHorizontal, UserCircle, Users } from 'lucide-react'
+import { Bot, Building2, DatabaseBackup, History, KanbanSquare, Package, Palette, SlidersHorizontal, UserCircle, Users } from 'lucide-react'
 import { isOwner, isSuperadmin, useAuth } from '../lib/auth'
 import { PageHeader } from '../components/ui'
 import CompanyTab from './settings/CompanyTab'
@@ -11,6 +11,7 @@ import AppearanceTab from './settings/AppearanceTab'
 import AccountTab from './settings/AccountTab'
 import ModulesTab from './settings/ModulesTab'
 import BackupTab from './settings/BackupTab'
+import AiAccessTab from './settings/AiAccessTab'
 
 const TABS = [
   { key: 'perusahaan', label: 'Perusahaan & Dokumen', icon: Building2, owner: true, el: CompanyTab },
@@ -18,6 +19,7 @@ const TABS = [
   { key: 'tahapan', label: 'Tahapan CRM & WO', icon: KanbanSquare, owner: true, el: StagesTab },
   { key: 'pengguna', label: 'Pengguna & Akses', icon: Users, owner: true, el: UsersTab },
   { key: 'backup', label: 'Backup Data', icon: DatabaseBackup, owner: true, el: BackupTab },
+  { key: 'akses-ai', label: 'Akses AI', icon: Bot, owner: true, el: AiAccessTab },
   { key: 'modul', label: 'Modul & Paket', icon: Package, owner: true, super: true, el: ModulesTab },
   { key: 'riwayat', label: 'Riwayat Aktivitas', icon: History, owner: false, el: AuditTab },
   { key: 'tampilan', label: 'Tampilan', icon: Palette, owner: false, el: AppearanceTab },

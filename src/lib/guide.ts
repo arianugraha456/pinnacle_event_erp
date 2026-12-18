@@ -618,7 +618,7 @@ export const GUIDE: Section[] = [
   // ───────────────────────── Sistem
   {
     id: 'pengaturan', group: 'Sistem', title: 'Pengaturan', roles: ALL,
-    summary: 'Profil perusahaan, aturan bisnis, tahapan, pengguna, backup, riwayat, tampilan dan akun.',
+    summary: 'Profil perusahaan, aturan bisnis, tahapan, pengguna, backup, akses AI, riwayat, tampilan dan akun.',
     blocks: [
       { t: 'table', only: O, title: 'Tab khusus Owner', head: ['Tab', 'Isi'], rows: [
         ['Perusahaan & Dokumen', 'Kop surat, rekening pembayaran, dan syarat yang tercetak di Penawaran, Invoice, PO, SPK dan Surat Jalan'],
@@ -626,6 +626,7 @@ export const GUIDE: Section[] = [
         ['Tahapan CRM & WO', 'Ganti nama, warna, keterangan dan urutan tahapan; tambah tahapan baru; atur SLA (hari) tiap tahap lead dan Progres (%) tiap tahap WO'],
         ['Pengguna & Akses', 'Buat akun, ubah peran, aktif/nonaktifkan, reset password, setujui pendaftar, dan tabel hak akses per peran'],
         ['Backup Data', 'Unduh seluruh data ERP menjadi satu file; lakukan minimal sebulan sekali'],
+        ['Akses AI', 'Sambungkan aplikasi AI (misalnya Claude) agar bisa menjawab pertanyaan dari data ERP, **lihat saja**; daftar aplikasi yang diizinkan dan tombol **Cabut akses**'],
       ] },
       { t: 'steps', only: O, title: 'Menambah pengguna baru', items: [
         'Pengaturan → **Pengguna & Akses** → **Buat akun**.',
@@ -638,6 +639,13 @@ export const GUIDE: Section[] = [
         'Tunggu sampai selesai. File **backup-erp-TANGGAL.json** terunduh.',
         'Simpan file ke Google Drive atau penyimpanan aman lain. Jangan dibagikan sembarangan.',
       ] },
+      { t: 'steps', only: O, title: 'Menyambungkan AI ke data ERP (lihat saja)', items: [
+        'Pengaturan → **Akses AI** → klik **Salin** pada alamat konektor.',
+        'Di aplikasi AI (contoh Claude: **Settings → Connectors → Add custom connector**), tempel alamat itu, lalu **Connect**.',
+        'Masuk dengan akun **Owner**, periksa nama aplikasinya, lalu klik **Izinkan lihat saja**.',
+        'Tanyakan misalnya "piutang mana yang lewat jatuh tempo?". Setiap pemakaian tercatat di **Riwayat Aktivitas** dengan aksi **Dibaca AI**.',
+      ] },
+      { t: 'info', only: O, text: 'AI hanya bisa **membaca**; database menolak setiap perubahan. Data SDM/gaji, WhatsApp dan password tidak ikut. Untuk memutus, buka **Akses AI** → **Cabut akses**.' },
       { t: 'table', title: 'Tab untuk semua pengguna', head: ['Tab', 'Isi'], rows: [
         ['Riwayat Aktivitas', 'Siapa mengubah apa dan kapan. Owner melihat semua pengguna; pengguna lain melihat aktivitasnya sendiri. Filter waktu, pengguna, modul, aksi; bisa Excel'],
         ['Tampilan', 'Tema Terang / Gelap / Ikuti perangkat, ukuran teks, kerapatan tabel'],

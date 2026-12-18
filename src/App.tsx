@@ -6,6 +6,8 @@ import { loadModules, useModulesOff } from './lib/modules'
 import { moduleOfPath } from './lib/nav'
 import Layout from './components/Layout'
 import Login from './pages/Login'
+import { AFTER_LOGIN } from './lib/afterLogin'
+const OAuthConsent = lazy(() => import('./pages/OAuthConsent'))
 // pages load on demand, so the first visit only downloads the shell and the page opened
 const page = (load: () => Promise<{ default: ComponentType }>) => lazy(load)
 const Settings = page(() => import('./pages/Settings'))
@@ -80,7 +82,11 @@ function ModuleGate({ children }: { children: ReactNode }) {
 
 function LoginRoute() {
   const { session, user, loading } = useAuth()
-  if (!loading && session && user) return <Navigate to="/" replace />
+  if (!loading && session && user) {
+    // back to the page that sent the user to log in (the AI consent page)
+    const next = sessionStorage.getItem(AFTER_LOGIN)
+    return <Navigate to={next?.startsWith('/oauth/') ? next : '/'} replace />
+  }
   return <Login />
 }
 
@@ -90,6 +96,7 @@ export default function App() {
       <BrowserRouter>
         <Routes>
           <Route path="/login" element={<LoginRoute />} />
+          <Route path="/oauth/consent" element={<Suspense fallback={loadingView}><OAuthConsent /></Suspense>} />
           <Route element={<Protected />}>
             {ROUTES.map(([path, Page]) => {
               const el = <ModuleGate><Suspense fallback={loadingView}><Page /></Suspense></ModuleGate>

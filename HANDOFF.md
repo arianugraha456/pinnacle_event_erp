@@ -268,6 +268,14 @@ Users who are not in `app_users` see nothing.
     - **When a page or rule changes, update `guide.ts` in the same change.**
     - The "Kirim WA" / "Kirim SO" / "Kirim Surat Jalan" / "Kirim slip via WhatsApp" buttons are hidden while module `whatsapp` is off (`useModuleOn` in `lib/modules.ts`).
 
+32. **Akses AI — read-only MCP for the Owner** (migration `20261218120000_mcp_readonly`; Edge Function `supabase/functions/erp-mcp`; `src/pages/OAuthConsent.tsx`, `src/pages/settings/AiAccessTab.tsx`).
+    - MCP URL: `https://<project>.supabase.co/functions/v1/erp-mcp` (Streamable HTTP, stateless, JSON replies). Tools: `list_tables`, `query` (one SELECT, ≤ 500 rows), `report` (same data as `gpt_report`). No tool writes.
+    - Login: Supabase Auth **OAuth 2.1 server**. The function answers `/.well-known/oauth-protected-resource` and returns 401 + `WWW-Authenticate: Bearer resource_metadata=…`, checks each token at `/auth/v1/user`, then calls the RPCs with the user's own token. Deploy with **verify_jwt = false**.
+    - DB (`public.mcp_schema/mcp_query/mcp_report`, authenticated only): active Owner check → one `audit_log` row (action `mcp`, shown as "Dibaca AI") → `transaction_read_only = on`, so Postgres refuses every write. Free SQL runs in `private.mcp_run`, owned by role **`erp_mcp_reader`**: SELECT on all public tables except `hr_*`, `wa_*`; `app_users` only some columns and never the Super Admin row; no private/auth schema. A new table is NOT readable until granted (re-run the grant loop of that migration). Text guard also refuses `hr_ wa_ private. auth. vault. storage.` etc. A failed call rolls back its audit row.
+    - ERP: `/oauth/consent` (outside the app shell; not logged in → /login → back via sessionStorage `after_login`); only an Owner can approve. Pengaturan → **Akses AI** (Owner): URL + copy, connect steps, allowed apps with **Cabut akses** (`auth.oauth.listGrants/revokeGrant`).
+    - One-time dashboard setup (cannot be done by SQL/MCP): Authentication → **OAuth Server** → enable, Authorization path `/oauth/consent`, enable **Dynamic client registration** (Claude registers itself); Authentication → URL Configuration: Site URL = the ERP URL. If the ERP moves (Render), update Site URL.
+    - Kill switch: `revoke execute on function public.mcp_query(text,int), public.mcp_schema(), public.mcp_report(text,date,date) from authenticated;` or delete the function.
+
 ## Railway
 - Project "pinnacle-event-erp", service `erp-web` (id 428ac78a-91a8-41c0-a0b6-ee06aca7af90), env production. It deploys from branch `claude/project-thread-64h63v`.
 - Variables: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` (used at build for the page and at run time by the WhatsApp connector; a change needs a rebuild), `WA_CONNECTOR_TOKEN` (secret, see item 27).

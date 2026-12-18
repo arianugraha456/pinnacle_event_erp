@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { LogIn, LogOut, PencilLine, Plus, Trash2 } from 'lucide-react'
+import { Bot, LogIn, LogOut, PencilLine, Plus, Trash2 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { isOwner, useAuth } from '../../lib/auth'
 import { Badge, Empty, ErrorBox, ListToolbar, matches } from '../../components/ui'
@@ -33,6 +33,7 @@ const MODULES: Record<string, { label: string; link?: (id: string) => string }> 
   chart_of_accounts: { label: 'Akun (COA)' },
   journal_entries: { label: 'Jurnal manual' },
   workflow_stages: { label: 'Tahapan' },
+  mcp: { label: 'Akses AI (lihat saja)' },
 }
 const ACTION: Record<string, { label: string; cls: string; icon: typeof Plus }> = {
   insert: { label: 'Tambah', cls: 'bg-lime text-ink', icon: Plus },
@@ -40,6 +41,7 @@ const ACTION: Record<string, { label: string; cls: string; icon: typeof Plus }> 
   delete: { label: 'Hapus', cls: 'bg-night text-lime', icon: Trash2 },
   login: { label: 'Masuk', cls: 'bg-slate-100 text-ink', icon: LogIn },
   logout: { label: 'Keluar', cls: 'bg-slate-100 text-ink', icon: LogOut },
+  mcp: { label: 'Dibaca AI', cls: 'bg-slate-100 text-ink', icon: Bot },
 }
 const FIELD: Record<string, string> = {
   stage: 'tahap', status: 'status', full_name: 'nama', role: 'peran', is_active: 'aktif', target_date: 'target', notes: 'catatan',
@@ -57,6 +59,12 @@ const fmt = (v: unknown): string => {
 }
 const isUuid = (s: string) => /^[0-9a-f-]{36}$/.test(s)
 const describe = (e: Entry) => {
+  if (e.action === 'mcp') {
+    const c = (e.changes ?? {}) as Record<string, unknown>
+    if (c.sql) return `Query: ${c.sql}`
+    if (c.report) return `Laporan ${c.report}${c.from || c.to ? ` (${c.from ?? '…'} s/d ${c.to ?? '…'})` : ''}`
+    return 'Melihat daftar tabel'
+  }
   if (e.action !== 'update' || !e.changes) return ''
   return Object.entries(e.changes)
     .filter(([k]) => !k.endsWith('_id') || k === 'sales_id')
@@ -131,7 +139,7 @@ export default function AuditTab() {
                   <td className="td text-sm">{m?.label ?? e.table_name}</td>
                   <td className="td text-sm">
                     {link ? <Link className="font-semibold text-brand" to={link}>{e.label ?? '(tanpa nama)'}</Link> : <span className="font-semibold">{e.label ?? ''}</span>}
-                    {e.action === 'update' && <div className="mt-0.5 text-xs text-slate-500">{describe(e)}</div>}
+                    {(e.action === 'update' || e.action === 'mcp') && <div className={`mt-0.5 text-xs text-slate-500 ${e.action === 'mcp' ? 'break-all font-mono' : ''}`}>{describe(e)}</div>}
                   </td>
                 </tr>
               )
