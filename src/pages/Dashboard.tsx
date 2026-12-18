@@ -9,6 +9,7 @@ import { NetChart } from './ProfitLoss'
 import { avgMonthlyOpex, flowItems, inflow, loadCashData, monthlyFlow, outflow, projection, signedRp, sumOf, type CashData } from '../lib/cashflow'
 import { FlowChart } from '../components/CashFlow'
 import { Badge, PageHeader } from '../components/ui'
+import { backupDue, lastBackupAt } from '../lib/backup'
 import { angka, INVOICE_STATUS, isOpenLead, rupiah, SOURCES, STAGES, tanggal, WO_STAGES } from '../lib/format'
 import { leadHealth } from '../lib/leadSla'
 import { isLate, STAGE_CLS } from './WorkOrders'
@@ -65,6 +66,8 @@ export default function Dashboard() {
   const [openCards, setOpenCards] = useState({ n: 0, amt: 0 })
   const [fin, setFin] = useState<{ months: MonthRow[]; cash: number; inventory: number } | null>(null)
   const [cd, setCd] = useState<CashData | null>(null)
+  const [backupLate, setBackupLate] = useState(false)
+  useEffect(() => { if (owner) lastBackupAt().then((d) => setBackupLate(backupDue(d))).catch(() => {}) }, [owner])
   useEffect(() => { if (owner) loadCashData().then(setCd).catch(() => {}) }, [owner])
   const cf = useMemo(() => {
     if (!cd) return null
@@ -218,6 +221,11 @@ export default function Dashboard() {
   return (
     <div>
       <PageHeader title={`Halo, ${user?.full_name ?? ''}`} subtitle={`Ringkasan bisnis per ${tanggal(now.toISOString())}${loading ? ' · memuat…' : ''}`} />
+      {backupLate && (
+        <Link to="/pengaturan/backup" className="mb-4 flex items-center gap-2 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 hover:bg-amber-100">
+          <span className="font-semibold">Pengingat backup:</span> sudah lebih dari 30 hari (atau belum pernah) backup data. Klik untuk mengunduh backup sekarang.
+        </Link>
+      )}
 
       <div className="mb-6 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <Kpi accent label="Penjualan bulan ini" value={rupiah(thisMonth.total)}

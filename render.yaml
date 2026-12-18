@@ -1,0 +1,20 @@
+# Render Blueprint: the ERP page and the WhatsApp connector as one free web service.
+# On the free plan the service sleeps after 15 minutes without visitors and wakes (about a minute)
+# when someone opens the ERP; the WhatsApp login stays in the database, so no new scan is needed.
+services:
+  - type: web
+    name: pinnacle-erp
+    runtime: node
+    plan: free
+    region: singapore
+    branch: claude/project-thread-64h63v
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    autoDeploy: false
+    envVars:
+      - key: VITE_SUPABASE_URL
+        sync: false
+      - key: VITE_SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: WA_CONNECTOR_TOKEN
+        sync: false

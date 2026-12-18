@@ -254,10 +254,23 @@ Users who are not in `app_users` see nothing.
         - A faked GPS on the phone can still pass; no photos are taken (by choice, to save storage).
     - Employees see only their own data: attendance, requests, kasbon and posted payslips. A payslip can be printed or sent via WhatsApp.
 
+30. **Backup Data** (migration `20261218110000_backup`; `src/pages/settings/BackupTab.tsx`, `src/lib/backup.ts`).
+    - Pengaturan > Backup Data (Owner): downloads every table of the public schema as one JSON file `backup-erp-YYYY-MM-DD.json` (`{app, format: 1, created_at, counts, tables}`).
+    - RPCs: `backup_tables()` (names and row counts), `backup_table(name, offset, limit ≤ 5000)` (one page as JSON, ordered by the first column) and `backup_mark()` (sets `app_settings.last_backup_at`, epoch seconds). Owner only; anon has no execute.
+    - `hr_*` tables are included only for the Super Admin, so HRIS stays hidden from the client. The private schema (WhatsApp login, counters) and Storage files are never included.
+    - The Dashboard shows the Owner a reminder when the last backup is older than 30 days or missing.
+    - Restore is manual (by the developer, from the JSON). The free Supabase plan keeps no downloadable backups, so this monthly file is the safety net.
+
 ## Railway
 - Project "pinnacle-event-erp", service `erp-web` (id 428ac78a-91a8-41c0-a0b6-ee06aca7af90), env production. It deploys from branch `claude/project-thread-64h63v`.
 - Variables: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` (used at build for the page and at run time by the WhatsApp connector; a change needs a rebuild), `WA_CONNECTOR_TOKEN` (secret, see item 27).
 - **Note:** a push did not always auto-deploy. Reconnecting the service source to the same branch (Railway MCP `connect-service-source`), or a manual redeploy in the dashboard, triggers the build.
+
+## Render (free plan, prepared — not live yet)
+- `render.yaml` (Blueprint) and `.node-version` (22) describe the same program as on Railway: build `npm ci && npm run build`, start `npm start`, plan free, region singapore, branch `claude/project-thread-64h63v`, autoDeploy off (deploy only on the user's command).
+- Variables to copy from Railway: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `WA_CONNECTOR_TOKEN`.
+- The free service sleeps after 15 minutes without visitors and takes about a minute to wake when the ERP is opened. The WhatsApp connector stops while asleep and reconnects on wake (the login is in the database). Outbound polling does not keep it awake.
+- Plan: run Render next to Railway, check the new address, then stop Railway.
 
 ## Demo data
 All data is dummy data, rebuilt on 16 Dec 2026 with the client's 45 master SKUs. `supabase/seed/demo_seed.sql` **wipes every transaction and contact** and **deletes every product that is not a client SKU** (pattern LAN/TIC/MERCH/PACK/ADD + 3 digits). It keeps users, settings, the chart of accounts and the three cash/bank accounts (Kas Tunai, BCA Operasional, Mandiri). Run it in one session; it is atomic (any error rolls everything back).
