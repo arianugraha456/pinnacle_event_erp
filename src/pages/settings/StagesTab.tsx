@@ -5,6 +5,14 @@ import { loadStages } from '../../lib/stages'
 import { ErrorBox } from '../../components/ui'
 import { errMsg, STAGE_COLORS, type Stage } from '../../lib/format'
 
+// colour choices for a stage, brand palette first
+const ColorOptions = () => (
+  <>
+    <optgroup label="Warna brand">{Object.entries(STAGE_COLORS).filter(([, c]) => c.group === 'brand').map(([k, c]) => <option key={k} value={k}>{c.label}</option>)}</optgroup>
+    <optgroup label="Warna tambahan">{Object.entries(STAGE_COLORS).filter(([, c]) => c.group === 'extra').map(([k, c]) => <option key={k} value={k}>{c.label}</option>)}</optgroup>
+  </>
+)
+
 type Row = Stage & { kind: 'lead' | 'wo' }
 const slug = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 24) || 'tahap'
 
@@ -102,8 +110,8 @@ function StageList({ kind, title, desc }: { kind: 'lead' | 'wo'; title: string; 
                 <td className="td">
                   <div className="flex items-center gap-2">
                     <span className={`h-4 w-4 shrink-0 rounded-full ${STAGE_COLORS[r.color]?.cls ?? ''}`} />
-                    <select className="input w-32 py-1.5" value={r.color} onChange={(e) => patch(r, { color: e.target.value })}>
-                      {Object.entries(STAGE_COLORS).map(([k, c]) => <option key={k} value={k}>{c.label}</option>)}
+                    <select className="input w-36 py-1.5" value={r.color} onChange={(e) => patch(r, { color: e.target.value })}>
+                      <ColorOptions />
                     </select>
                   </div>
                 </td>
@@ -127,7 +135,7 @@ function StageList({ kind, title, desc }: { kind: 'lead' | 'wo'; title: string; 
       </table>
       <div className="flex flex-wrap items-end gap-3 border-t border-slate-100 bg-slate-50 p-4">
         <div className="min-w-56 flex-1"><label className="label">Tahapan baru</label><input className="input" placeholder={kind === 'lead' ? 'mis. Kirim mockup' : 'mis. Quality control'} value={nw.label} onChange={(e) => setNw({ ...nw, label: e.target.value })} /></div>
-        <div><label className="label">Warna</label><select className="input" value={nw.color} onChange={(e) => setNw({ ...nw, color: e.target.value })}>{Object.entries(STAGE_COLORS).map(([k, c]) => <option key={k} value={k}>{c.label}</option>)}</select></div>
+        <div><label className="label">Warna</label><select className="input" value={nw.color} onChange={(e) => setNw({ ...nw, color: e.target.value })}><ColorOptions /></select></div>
         <div className="w-32"><label className="label">{kind === 'lead' ? 'SLA (hari)' : 'Progres (%)'}</label><input className="input" type="number" min="0" value={nw.n} onChange={(e) => setNw({ ...nw, n: e.target.value })} /></div>
         <button className="btn btn-primary" disabled={busy || !nw.label.trim()} onClick={add}><Plus size={16} />Tambah</button>
       </div>
