@@ -12,6 +12,7 @@ import { downloadExcel } from '../lib/excel'
 import { errMsg, STAGE_CLS, tanggal, WO_STAGES, woStageLabel } from '../lib/format'
 import type { SalesOrder, WorkOrder } from '../lib/types'
 import type { Staff } from '../lib/capacity'
+import SearchSelect from '../components/SearchSelect'
 
 const SELECT = '*, sales_orders(so_number, event_date, total, contacts(name, organization_name)), work_order_staff(staff_id, production_staff(name))'
 export { STAGE_CLS }
@@ -68,12 +69,10 @@ export function CreateWorkOrder({ open, onClose, presetSo }: { open: boolean; on
       ) : (
         <div className="space-y-4">
           <Field label="Sales Order (DP lunas)">
-            <select className="input" value={f.sales_order_id} onChange={(e) => {
-              const s = sos.find((x) => x.id === e.target.value)
-              setF({ ...f, sales_order_id: e.target.value, target_date: s?.event_date ?? f.target_date })
-            }}>
-              {sos.map((s) => <option key={s.id} value={s.id}>{s.so_number} · {s.contacts?.organization_name || s.contacts?.name}</option>)}
-            </select>
+            <SearchSelect value={f.sales_order_id} placeholder="Cari no. SO atau customer…" onChange={(v) => {
+              const s = sos.find((x) => x.id === v)
+              setF({ ...f, sales_order_id: v, target_date: s?.event_date ?? f.target_date })
+            }} options={sos.map((s) => ({ value: s.id, label: `${s.so_number} · ${s.contacts?.organization_name || s.contacts?.name || ''}` }))} />
           </Field>
           <Field label="Target selesai"><input className="input" type="date" value={f.target_date} onChange={(e) => setF({ ...f, target_date: e.target.value })} /></Field>
           <Field label="Tim produksi (bisa lebih dari satu orang)">

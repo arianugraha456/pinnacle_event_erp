@@ -12,6 +12,7 @@ import { AGE_BUCKETS, durasi, leadHealth, SLA_LABEL } from '../lib/leadSla'
 import { LeadHistory } from '../components/LeadHistory'
 import { AlarmClock, CalendarClock, History } from 'lucide-react'
 import type { AppUser, Contact, Lead, LeadStage, Quotation } from '../lib/types'
+import SearchSelect from '../components/SearchSelect'
 
 const PRIORITY_CLS = { low: 'bg-slate-100 text-slate-600', medium: 'bg-brand-20 text-brand', high: 'bg-night text-lime' }
 const SELECT = '*, contacts(name, organization_name, phone), app_users(full_name)'
@@ -99,10 +100,8 @@ function LeadForm({ lead, contacts, users, onSaved, onClose, reloadContacts }: {
       <div className="sm:col-span-2"><ErrorBox error={error} /></div>
       <Field label="Kontak / Customer *" className="sm:col-span-2">
         <div className="flex gap-2">
-          <select className="input" value={f.contact_id} onChange={(e) => set('contact_id', e.target.value)} disabled={!editable}>
-            <option value="">Pilih kontak…</option>
-            {contacts.map((c) => <option key={c.id} value={c.id}>{c.organization_name ? `${c.organization_name} (${c.name})` : c.name}</option>)}
-          </select>
+          <SearchSelect className="flex-1" value={f.contact_id} onChange={(v) => set('contact_id', v)} disabled={!editable} placeholder="Cari kontak…"
+            options={contacts.map((c) => ({ value: c.id, label: c.organization_name ? `${c.organization_name} (${c.name})` : c.name, hint: c.phone ?? undefined }))} />
           {editable && <button type="button" className="btn btn-ghost whitespace-nowrap" onClick={() => setNewContact(true)}>+ Baru</button>}
         </div>
       </Field>

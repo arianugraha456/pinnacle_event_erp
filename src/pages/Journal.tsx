@@ -9,6 +9,7 @@ import { downloadExcel } from '../lib/excel'
 import { OwnerOnly } from '../components/Owner'
 import { balances, iso, type Balance } from '../lib/finance'
 import { errMsg, rupiah, tanggal } from '../lib/format'
+import SearchSelect from '../components/SearchSelect'
 
 interface Coa { id: string; code: string; name: string; type: string; is_system: boolean }
 interface Line { id: string; account_id: string; debit: number; credit: number; memo: string | null }
@@ -203,8 +204,8 @@ export default function Journal() {
           <tbody>
             {form.lines.map((l, i) => (
               <tr key={i}>
-                <td className="px-2 py-1.5"><select className="input" value={l.account_id} onChange={(e) => setLine(i, 'account_id', e.target.value)}>
-                  <option value="">Pilih akun…</option>{coa.map((c) => <option key={c.id} value={c.id}>{c.code} {c.name}</option>)}</select></td>
+                <td className="px-2 py-1.5"><SearchSelect value={l.account_id} onChange={(v) => setLine(i, 'account_id', v)} placeholder="Cari kode atau nama akun…"
+                  options={coa.map((c) => ({ value: c.id, label: `${c.code} ${c.name}` }))} /></td>
                 <td className="px-2 py-1.5"><input className="input text-right" type="number" min="0" value={l.debit} onChange={(e) => setLine(i, 'debit', e.target.value)} /></td>
                 <td className="px-2 py-1.5"><input className="input text-right" type="number" min="0" value={l.credit} onChange={(e) => setLine(i, 'credit', e.target.value)} /></td>
               </tr>

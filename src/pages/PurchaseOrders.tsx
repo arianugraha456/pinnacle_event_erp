@@ -10,6 +10,7 @@ import { downloadExcel } from '../lib/excel'
 import { errMsg, PO_KIND, PO_STATUS, rupiah, tanggal } from '../lib/format'
 import type { Contact, Product, PurchaseOrder, SalesOrder } from '../lib/types'
 import { loadUsage90, stockHealth } from './Products'
+import SearchSelect from '../components/SearchSelect'
 
 export const PO_SELECT = '*, contacts(name, organization_name, phone, email, address), sales_orders(so_number)'
 
@@ -83,17 +84,16 @@ export function CreatePurchaseOrder({ open, onClose, presetSo, reorder }: {
         {!owner && <p className="text-xs text-slate-500">PO proyek hanya bisa dibuat oleh Owner.</p>}
         {f.kind === 'project' && (
           <Field label="Sales Order (DP lunas, belum dikirim)">
-            <select className="input" value={f.sales_order_id} onChange={(e) => setF({ ...f, sales_order_id: e.target.value })}>
-              <option value="">Pilih SO</option>
-              {presetSo && !sos.some((s) => s.id === presetSo.id) && <option value={presetSo.id}>{presetSo.so_number}</option>}
-              {sos.map((s) => <option key={s.id} value={s.id}>{s.so_number} · {s.contacts?.organization_name || s.contacts?.name}</option>)}
-            </select>
+            <SearchSelect value={f.sales_order_id} onChange={(v) => setF({ ...f, sales_order_id: v })} placeholder="Cari no. SO atau customer…"
+              options={[
+                ...(presetSo && !sos.some((s) => s.id === presetSo.id) ? [{ value: presetSo.id, label: presetSo.so_number }] : []),
+                ...sos.map((s) => ({ value: s.id, label: `${s.so_number} · ${s.contacts?.organization_name || s.contacts?.name || ''}` })),
+              ]} />
           </Field>
         )}
         <Field label="Supplier">
-          <select className="input" value={f.supplier_id} onChange={(e) => setF({ ...f, supplier_id: e.target.value })}>
-            {suppliers.map((s) => <option key={s.id} value={s.id}>{s.organization_name || s.name}</option>)}
-          </select>
+          <SearchSelect value={f.supplier_id} onChange={(v) => setF({ ...f, supplier_id: v })} placeholder="Cari supplier…"
+            options={suppliers.map((s) => ({ value: s.id, label: s.organization_name || s.name, hint: s.organization_name ? s.name : undefined }))} />
         </Field>
         {suppliers.length === 0 && <p className="text-xs text-slate-500">Belum ada kontak bertipe supplier. Tambahkan di menu Kontak / Mitra.</p>}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

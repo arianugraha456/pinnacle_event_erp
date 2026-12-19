@@ -13,6 +13,7 @@ import { suggest, type OpenDoc, type Party, type Suggestion } from '../lib/match
 import { guessMapping, readGrid, toLines, type Grid, type Line, type Mapping } from '../lib/statement'
 import { errMsg, rupiah, tanggal } from '../lib/format'
 import type { Allocation, CashCard } from '../lib/types'
+import SearchSelect from '../components/SearchSelect'
 
 interface Bank { id: string; name: string; coa_id: string }
 interface Account { id: string; code: string; name: string; type: string }
@@ -351,10 +352,8 @@ export default function CashCards() {
               </select>
             </Field>
             <Field label={form.direction === 'in' ? 'Dari (opsional)' : 'Ke (opsional)'}>
-              <select className="input" value={form.contact_id} onChange={(e) => setForm({ ...form, contact_id: e.target.value })}>
-                <option value="">Belum diketahui</option>
-                {partyOptions(form.direction).map((p) => <option key={p.id} value={p.id}>{p.organization_name || p.name}{p.organization_name ? ` · ${p.name}` : ''}</option>)}
-              </select>
+              <SearchSelect value={form.contact_id} onChange={(v) => setForm({ ...form, contact_id: v })} emptyLabel="Belum diketahui" placeholder="Cari kontak…"
+                options={partyOptions(form.direction).map((p) => ({ value: p.id, label: p.organization_name || p.name, hint: p.organization_name ? p.name : undefined }))} />
             </Field>
             <Field label="Keterangan"><input className="input" placeholder="seperti di mutasi bank, mis. TRF DP INV-DP/2026/12/0031" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></Field>
             <Field label="No. referensi (opsional)"><input className="input" value={form.reference} onChange={(e) => setForm({ ...form, reference: e.target.value })} /></Field>
@@ -458,10 +457,8 @@ function MatchPanel({ line, lines, banks, allocs, docs, accounts, hint, bankName
         <div><div className="label">Tanggal · rekening</div>{tanggal(line.trx_date)} · {bankName(line.bank_account_id)}</div>
         <div>
           <div className="label">{line.direction === 'in' ? 'Dari' : 'Ke'}</div>
-          <select className="input mt-0.5 py-1.5" value={line.contact_id ?? ''} onChange={(e) => onContact(e.target.value)}>
-            <option value="">Belum diketahui</option>
-            {parties.map((p) => <option key={p.id} value={p.id}>{p.organization_name || p.name}</option>)}
-          </select>
+          <SearchSelect className="mt-0.5" inputClassName="py-1.5" value={line.contact_id ?? ''} onChange={onContact} emptyLabel="Belum diketahui" placeholder="Cari kontak…"
+            options={parties.map((p) => ({ value: p.id, label: p.organization_name || p.name, hint: p.organization_name ? p.name : undefined }))} />
         </div>
         {line.description && <div><div className="label">Keterangan</div><div className="break-words">{line.description}</div></div>}
         {line.reference && <div><div className="label">Referensi</div>{line.reference}</div>}
@@ -571,10 +568,8 @@ function MatchPanel({ line, lines, banks, allocs, docs, accounts, hint, bankName
             ) : (
               <div className="grid gap-3 p-3 sm:grid-cols-[1fr_160px]">
                 <Field label="Akun">
-                  <select className="input" value={acc.account_id} onChange={(e) => setAcc({ ...acc, account_id: e.target.value })}>
-                    <option value="">Pilih akun…</option>
-                    {accounts.filter((a) => (line.direction === 'in' ? a.type !== 'expense' : a.type !== 'revenue')).map((a) => <option key={a.id} value={a.id}>{a.code} · {a.name}</option>)}
-                  </select>
+                  <SearchSelect value={acc.account_id} onChange={(v) => setAcc({ ...acc, account_id: v })} placeholder="Cari kode atau nama akun…"
+                    options={accounts.filter((a) => (line.direction === 'in' ? a.type !== 'expense' : a.type !== 'revenue')).map((a) => ({ value: a.id, label: `${a.code} · ${a.name}` }))} />
                 </Field>
                 <Field label="Nominal"><input className="input text-right" type="number" min="1" max={line.remaining} value={acc.amount} onChange={(e) => setAcc({ ...acc, amount: e.target.value })} /></Field>
                 <Field label="Catatan (opsional)"><input className="input" placeholder={line.direction === 'in' ? 'mis. bunga bank, setoran modal' : 'mis. biaya admin, gaji Desember'} value={acc.note} onChange={(e) => setAcc({ ...acc, note: e.target.value })} /></Field>

@@ -12,6 +12,7 @@ import { angka, errMsg, rupiah, tanggal, WO_STAGES, woStageLabel } from '../lib/
 import { isLate, STAGE_CLS } from './WorkOrders'
 import type { Staff } from '../lib/capacity'
 import type { Contact, Item, MaterialUsage, Product, SalesOrder, WorkOrder } from '../lib/types'
+import SearchSelect from '../components/SearchSelect'
 
 interface StageLog { id: string; from_stage: string | null; to_stage: string; changed_at: string; app_users?: { full_name: string } | null }
 
@@ -188,10 +189,8 @@ export default function WorkOrderDetail() {
             {editable && (
               <div className="mt-4 flex flex-wrap items-end gap-3 rounded-xl bg-slate-50 p-4">
                 <Field label="Bahan baku" className="min-w-56 flex-1">
-                  <select className="input" value={use.product_id} onChange={(e) => setUse({ ...use, product_id: e.target.value })}>
-                    <option value="">Pilih bahan…</option>
-                    {materials.map((m) => <option key={m.id} value={m.id}>{m.name} (stok {angka(m.current_stock)} {m.uom})</option>)}
-                  </select>
+                  <SearchSelect value={use.product_id} onChange={(v) => setUse({ ...use, product_id: v })} placeholder="Cari bahan…"
+                    options={materials.map((m) => ({ value: m.id, label: m.name, hint: `${m.sku} · stok ${angka(m.current_stock)} ${m.uom}` }))} />
                 </Field>
                 <Field label={`Qty${selected ? ` (${selected.uom})` : ''}`} className="w-32">
                   <input className="input" type="number" min="0" step="any" value={use.qty} onChange={(e) => setUse({ ...use, qty: e.target.value })} />

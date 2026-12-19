@@ -1,5 +1,6 @@
 import type { Item, Product } from '../lib/types'
 import { rupiah } from '../lib/format'
+import SearchSelect from './SearchSelect'
 
 export function ItemsEditor({ items, onChange, products, readOnly }: {
   items: Item[]; onChange: (items: Item[]) => void; products: Product[]; readOnly?: boolean
@@ -21,10 +22,8 @@ export function ItemsEditor({ items, onChange, products, readOnly }: {
             <tr key={it.id ?? `new-${i}`}>
               <td className="px-2 py-2">
                 {readOnly ? <span className="px-2 text-sm">{products.find((p) => p.id === it.product_id)?.sku ?? '-'}</span> : (
-                  <select className="input" value={it.product_id ?? ''} onChange={(e) => pickProduct(i, e.target.value)}>
-                    <option value="">Custom</option>
-                    {products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-                  </select>
+                  <SearchSelect value={it.product_id ?? ''} onChange={(v) => pickProduct(i, v)} emptyLabel="Custom" placeholder="Cari produk…"
+                    options={products.map((p) => ({ value: p.id, label: p.name, hint: p.sku }))} />
                 )}
               </td>
               <td className="px-2 py-2">

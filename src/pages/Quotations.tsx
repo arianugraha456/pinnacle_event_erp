@@ -8,6 +8,7 @@ import { ALL_TIME, inPeriod } from '../lib/period'
 import { downloadExcel } from '../lib/excel'
 import { errMsg, QUOTATION_STATUS, rupiah, tanggal } from '../lib/format'
 import type { Contact, Quotation } from '../lib/types'
+import SearchSelect from '../components/SearchSelect'
 
 export default function Quotations() {
   const { user } = useAuth()
@@ -113,10 +114,8 @@ export default function Quotations() {
       <Modal title="Quotation Baru" open={creating} onClose={() => setCreating(false)}>
         <ErrorBox error={error} />
         <Field label="Customer">
-          <select className="input" value={contactId} onChange={(e) => setContactId(e.target.value)}>
-            <option value="">Pilih customer…</option>
-            {contacts.map((c) => <option key={c.id} value={c.id}>{c.organization_name ? `${c.organization_name} (${c.name})` : c.name}</option>)}
-          </select>
+          <SearchSelect value={contactId} onChange={setContactId} placeholder="Cari customer…"
+            options={contacts.map((c) => ({ value: c.id, label: c.organization_name ? `${c.organization_name} (${c.name})` : c.name, hint: c.phone ?? undefined }))} />
         </Field>
         <p className="mt-2 text-xs text-slate-500">Quotation otomatis ditautkan ke lead aktif milik customer ini, jika ada.</p>
         <div className="mt-4 flex justify-end gap-2">

@@ -10,6 +10,7 @@ import { PrintDoc, PrintItems, PrintNote, PrintSignatures, PrintSummary, useComp
 import { angka, errMsg, PO_KIND, PO_STATUS, PRODUCT_TYPE, rupiah, tanggal } from '../lib/format'
 import type { PoItem, Product, PurchaseOrder } from '../lib/types'
 import { PO_SELECT } from './PurchaseOrders'
+import SearchSelect from '../components/SearchSelect'
 
 export default function PurchaseOrderDetail() {
   const { id } = useParams()
@@ -127,10 +128,8 @@ export default function PurchaseOrderDetail() {
                 <tr key={it.id ?? `new-${i}`}>
                   <td className="px-2 py-2">
                     {editable ? (
-                      <select className="input" value={it.product_id} onChange={(e) => { const np = product(e.target.value); update(i, { product_id: e.target.value, unit_cost: np ? Number(np.unit_cost) : it.unit_cost }) }}>
-                        <option value="">Pilih produk</option>
-                        {products.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-                      </select>
+                      <SearchSelect value={it.product_id} onChange={(v) => { const np = product(v); update(i, { product_id: v, unit_cost: np ? Number(np.unit_cost) : it.unit_cost }) }} placeholder="Cari produk…"
+                        options={products.map((x) => ({ value: x.id, label: x.name, hint: x.sku }))} />
                     ) : <span className="px-2 text-sm">{p?.name ?? '-'}</span>}
                   </td>
                   <td className="td">{p ? PRODUCT_TYPE[p.product_type] : '-'}</td>
