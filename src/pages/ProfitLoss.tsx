@@ -65,7 +65,7 @@ export default function ProfitLoss() {
   const cogs = rows.filter((r) => r.type === 'expense' && r.code.startsWith('5-') && r.balance !== 0)
   const opex = rows.filter((r) => r.type === 'expense' && !r.code.startsWith('5-') && r.balance !== 0)
   const sum = (a: Balance[]) => a.reduce((t, r) => t + r.balance, 0)
-  const openCode = (code: string) => { const r = rows.find((b) => b.code === code); if (r) setLedger(r) }
+  const openCode = (code: string) => { const r = rows.find((b) => b.code === code.split(',')[0].trim()); if (r) setLedger(r) }
   const totalRev = sum(revenue), totalCogs = sum(cogs), gross = totalRev - totalCogs, totalOpex = sum(opex), net = gross - totalOpex
 
   return (

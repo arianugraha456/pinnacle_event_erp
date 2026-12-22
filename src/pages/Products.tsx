@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { PackagePlus, Plus, SlidersHorizontal } from 'lucide-react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { History, PackagePlus, Plus, SlidersHorizontal } from 'lucide-react'
 import { supabase } from '../lib/supabase'
-import { canProduce, useAuth } from '../lib/auth'
+import { canProduce, isOwner, useAuth } from '../lib/auth'
 import { Badge, Empty, ErrorBox, Field, ListToolbar, matches, Modal, PageHeader, Stat } from '../components/ui'
 import { Pick } from '../components/filters'
 import { downloadExcel } from '../lib/excel'
 import { angka, errMsg, PRODUCT_TYPE, rupiah } from '../lib/format'
 import type { Product } from '../lib/types'
+import SearchSelect from '../components/SearchSelect'
+import { ACCOUNT_KINDS, useAccounts } from '../lib/productAccounts'
+import { InventoryValue, StockCard } from './products/InventoryValue'
 
 const UOM = ['pcs', 'meter', 'roll', 'kg', 'gram', 'lusin', 'set', 'unit']
 
@@ -52,6 +55,11 @@ export default function Products() {
   const [error, setError] = useState<string | null>(null)
   const [usage, setUsage] = useState<Record<string, number>>({})
   const canEdit = canProduce(user)
+  const owner = isOwner(user)
+  const acc = useAccounts()
+  const [params, setParams] = useSearchParams()
+  const tab = params.get('tab') === 'nilai' ? 'nilai' : 'produk'
+  const [card, setCard] = useState<Product | null>(null)
 
   const load = useCallback(() => {
     supabase.from('products').select('*').order('product_type').order('name').then(({ data }) => setRows((data as Product[]) ?? []))
@@ -65,6 +73,7 @@ export default function Products() {
     const payload = {
       sku: editing.sku, name: editing.name, product_type: editing.product_type ?? 'manufactured', uom: editing.uom ?? 'pcs',
       is_stocked: editing.is_stocked ?? true, unit_cost: Number(editing.unit_cost ?? 0), reorder_point: Number(editing.reorder_point ?? 0), updated_at: new Date().toISOString(),
+      ...(owner ? Object.fromEntries(ACCOUNT_KINDS.map((k) => [k.col, editing[k.col] || null])) : {}),
     }
     const { error } = editing.id
       ? await supabase.from('products').update(payload).eq('id', editing.id)
@@ -100,6 +109,13 @@ export default function Products() {
           {reorder > 0 && <Link className="btn btn-ghost" to="/purchase-order?reorder=1">Buat PO stok untuk barang menipis</Link>}
           <button className="btn btn-primary" onClick={() => setEditing({ product_type: 'raw_material', uom: 'pcs', is_stocked: true, reorder_point: 0 })}><Plus size={16} />Produk</button>
         </>} />
+      <div className="mb-4 flex gap-2">
+        {([['produk', 'Daftar produk'], ['nilai', 'Nilai persediaan & akun']] as const).map(([k, l]) => (
+          <button key={k} onClick={() => setParams(k === 'produk' ? {} : { tab: k }, { replace: true })}
+            className={`rounded-full px-4 py-1.5 text-sm font-medium ${tab === k ? 'bg-night text-white' : 'bg-slate-100 text-slate-600'}`}>{l}</button>
+        ))}
+      </div>
+      {tab === 'nilai' ? <InventoryValue onCard={setCard} /> : <>
       <div className="mb-6 grid gap-4 md:grid-cols-4">
         <Stat label="Jumlah produk" value={rows.length} />
         <Stat label="Nilai persediaan (aset)" value={rupiah(stockValue)} accent />
@@ -145,16 +161,18 @@ export default function Products() {
                 <td className="td text-right">{rupiah(r.unit_cost)}</td>
                 <td className="td text-right">{tracked(r) ? rupiah(Number(r.current_stock) * Number(r.unit_cost)) : '-'}</td>
                 <td className="td">{HEALTH[health(r)] && <Badge cls={HEALTH[health(r)]!.cls}>{HEALTH[health(r)]!.label}</Badge>}</td>
-                {canEdit && <td className="td text-right">{tracked(r) && (
+                {canEdit && <td className="td whitespace-nowrap text-right">{tracked(r) && (<>
+                  <button className="mr-3 inline-flex items-center gap-1 text-xs text-brand" onClick={() => setCard(r)}><History size={13} />Kartu stok</button>
                   <button className="inline-flex items-center gap-1 text-xs text-brand" onClick={() => { setAdj({ qty: '', reason: Number(r.current_stock) ? 'Penyesuaian stok opname' : 'Stok awal' }); setAdjusting(r) }}>
                     <SlidersHorizontal size={13} />Sesuaikan
-                  </button>)}</td>}
+                  </button></>)}</td>}
               </tr>
             ))}
           </tbody>
         </table>
         {filtered.length === 0 && <Empty>{rows.length ? 'Tidak ada produk yang cocok.' : 'Belum ada produk.'}</Empty>}
       </div>
+      </>}
       <Modal title={editing?.id ? 'Ubah Produk' : 'Produk Baru'} open={!!editing} onClose={() => setEditing(null)}>
         {editing && (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -169,6 +187,22 @@ export default function Products() {
             <Field label="Reorder point (stok minimum)"><input className="input" type="number" min="0" value={editing.reorder_point ?? 0} onChange={(e) => setEditing({ ...editing, reorder_point: Number(e.target.value) })} /></Field>
             <label className="flex items-center gap-2 self-end pb-2 text-sm"><input type="checkbox" checked={editing.is_stocked ?? true} onChange={(e) => setEditing({ ...editing, is_stocked: e.target.checked })} />Stok reguler (pantau reorder)</label>
             <p className="sm:col-span-2 text-xs text-slate-500">Matikan "stok reguler" untuk barang ad-hoc yang hanya dibeli per pesanan lewat PO proyek.</p>
+            <div className="sm:col-span-2 border-t border-slate-100 pt-4">
+              <div className="font-semibold">Akun akuntansi</div>
+              <p className="mb-3 text-xs text-slate-500">Kosongkan untuk memakai default jenis produk ({PRODUCT_TYPE[editing.product_type ?? 'manufactured']}) di Pengaturan → Akun Produk.{!owner && ' Hanya Owner yang bisa mengubah.'}</p>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                {ACCOUNT_KINDS.map((k) => (
+                  <div key={k.kind} title={k.hint}>
+                    <div className="label">{k.label}</div>
+                    {owner
+                      ? <SearchSelect value={editing[k.col] ?? ''} options={acc.options(k.kind)} placeholder="Ketik kode atau nama akun…"
+                          emptyLabel={`Default: ${acc.label(acc.defaultOf(editing.product_type, k.kind))}`}
+                          onChange={(v) => setEditing({ ...editing, [k.col]: v || null })} />
+                      : <div className="text-sm">{editing[k.col] ? acc.label(editing[k.col]) : `Default: ${acc.label(acc.defaultOf(editing.product_type, k.kind))}`}</div>}
+                  </div>
+                ))}
+              </div>
+            </div>
             <div className="sm:col-span-2 flex justify-end gap-2">
               <button className="btn btn-ghost" onClick={() => setEditing(null)}>Batal</button>
               <button className="btn btn-primary" disabled={!editing.sku || !editing.name} onClick={save}>Simpan</button>
@@ -176,9 +210,11 @@ export default function Products() {
           </div>
         )}
       </Modal>
+      <StockCard product={card} onClose={() => setCard(null)} />
       <Modal title={`Penyesuaian stok: ${adjusting?.name ?? ''}`} open={!!adjusting} onClose={() => setAdjusting(null)}>
         <ErrorBox error={error} />
-        <p className="mb-4 text-sm text-slate-500">Stok sekarang {angka(adjusting?.current_stock)} {adjusting?.uom}. Isi angka positif untuk menambah, negatif untuk mengurangi.</p>
+        <p className="mb-4 text-sm text-slate-500">Stok sekarang {angka(adjusting?.current_stock)} {adjusting?.uom}. Isi angka positif untuk menambah, negatif untuk mengurangi.
+          Alasan yang diawali "Stok awal" dicatat sebagai modal awal; selain itu selisihnya masuk akun selisih stok produk ({adjusting ? acc.label(adjusting.adjustment_account_id || acc.defaultOf(adjusting.product_type, 'adjustment')) : ''}).</p>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Perubahan qty"><input className="input" type="number" step="any" value={adj.qty} onChange={(e) => setAdj({ ...adj, qty: e.target.value })} /></Field>
           <Field label="Alasan"><input className="input" value={adj.reason} onChange={(e) => setAdj({ ...adj, reason: e.target.value })} /></Field>

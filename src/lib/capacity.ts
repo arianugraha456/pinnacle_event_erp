@@ -165,7 +165,7 @@ export function summary(d: CapacityData, horizon = 10) {
 }
 
 type SoRow = {
-  id: string; so_number: string; event_date: string | null; created_at: string; dp_reconciled: boolean
+  id: string; so_number: string; event_date: string | null; created_at: string; production_ready: boolean
   delivered_at: string | null; status: string
   contacts: { name: string; organization_name: string | null } | null
   sales_order_items: { qty: number; product_id: string | null; products: { product_type: string } | null }[]
@@ -180,7 +180,7 @@ export async function loadCapacity(): Promise<CapacityData> {
   const [{ data: st }, { data: wo }, { data: so }, { data: set }, { data: pr }, { data: sc }] = await Promise.all([
     supabase.from('production_staff').select('*').order('name'),
     supabase.from('work_orders').select('id, wo_number, stage, target_date, created_at, started_at, sales_order_id, work_order_staff(staff_id)'),
-    supabase.from('sales_orders').select('id, so_number, event_date, created_at, dp_reconciled, delivered_at, status, contacts(name, organization_name), sales_order_items(qty, product_id, products(product_type))')
+    supabase.from('sales_orders').select('id, so_number, event_date, created_at, production_ready, delivered_at, status, contacts(name, organization_name), sales_order_items(qty, product_id, products(product_type))')
       .neq('status', 'cancelled').is('delivered_at', null),
     supabase.from('app_settings').select('key, value').in('key', ['work_days_per_week', 'capacity_per_staff']),
     supabase.from('products').select('id, sku, name, daily_capacity').eq('product_type', 'manufactured').order('sku'),
@@ -202,7 +202,7 @@ export async function loadCapacity(): Promise<CapacityData> {
     if (!qty) continue
     const w = wos.find((x) => x.sales_order_id === s.id)
     if (w && w.stage === 'selesai') continue
-    if (!w && !s.dp_reconciled) continue
+    if (!w && !s.production_ready) continue
     const customer = s.contacts?.organization_name || s.contacts?.name || ''
     const factor = w ? remainingShare(w.stage) : 1
     const byProduct = new Map<string, number>()

@@ -72,17 +72,17 @@ export const GUIDE: Section[] = [
         ['1', 'Catat customer (sekali saja)', 'Sales / Owner', 'Kontak / Mitra'],
         ['2', 'Catat peluang penjualan dan tindak lanjutnya', 'Sales', 'Lead'],
         ['3', 'Buat penawaran harga, kirim ke customer, revisi bila perlu', 'Sales', 'Quotation'],
-        ['4', 'Customer setuju → klik **Diterima → Buat SO**. Lead otomatis Won, invoice DP {dp}% terbit otomatis', 'Sales', 'Quotation → Sales Order'],
+        ['4', 'Customer setuju → klik **Diterima → Buat SO**. Lead otomatis Won, invoice DP terbit otomatis (bila pesanan memakai DP)', 'Sales', 'Quotation → Sales Order'],
         ['5', 'Customer transfer DP → catat mutasi bank dan cocokkan ke invoice DP', 'Owner', 'Mutasi Bank'],
-        ['6', 'DP lunas → buat Work Order (produksi sendiri) dan/atau PO proyek (barang maklun)', 'Produksi / Owner', 'Work Order, Purchase Order'],
+        ['6', 'Syarat DP terpenuhi (lunas, tanpa DP, atau diizinkan Owner) → buat Work Order (produksi sendiri) dan/atau PO proyek (barang maklun)', 'Produksi / Owner', 'Work Order, Purchase Order'],
         ['7', 'Produksi berjalan per tahap, bahan dicatat; barang maklun diterima', 'Produksi', 'Work Order, Purchase Order'],
         ['8', 'Barang dikirim → **Tandai Barang Terkirim**. Invoice Pelunasan terbit otomatis', 'Sales / Owner', 'Sales Order'],
         ['9', 'Customer melunasi → cocokkan mutasi ke invoice Pelunasan. Pesanan selesai', 'Owner', 'Mutasi Bank'],
       ] },
       { t: 'list', title: 'Aturan yang dijaga sistem', items: [
-        'Hanya ada **dua termin**: **DP {dp}%** (jatuh tempo {dpDue} hari) dan **Pelunasan** (jatuh tempo {pelDue} hari setelah barang dikirim). Persentase dan jatuh tempo diatur Owner di Pengaturan → Umum & Bisnis.',
-        '**Work Order dan PO proyek baru bisa dibuat setelah DP lunas** (sudah dicocokkan Owner). PO stok tidak menunggu DP.',
-        '**Barang baru bisa ditandai terkirim** bila DP lunas, Work Order sudah Selesai (bila pesanan berisi produk produksi sendiri), dan semua PO proyek pesanan itu sudah Diterima.',
+        'Termin: **DP** (jatuh tempo {dpDue} hari) dan **Pelunasan** (jatuh tempo {pelDue} hari setelah barang dikirim). DP diatur **per quotation / SO**: persen (default {dp}%), nominal rupiah, atau **tanpa DP** (seluruh nilai ditagih di pelunasan).',
+        '**Work Order dan PO proyek** bisa dibuat setelah **syarat mulai produksi** terpenuhi. Default: DP lunas. Owner bisa mengubahnya per SO menjadi **DP dibayar sebagian** atau **boleh mulai tanpa menunggu DP**. SO tanpa DP langsung siap produksi. PO stok tidak menunggu DP.',
+        '**Barang baru bisa ditandai terkirim** bila syarat DP terpenuhi, Work Order sudah Selesai (bila pesanan berisi produk produksi sendiri), dan semua PO proyek pesanan itu sudah Diterima.',
         'Pembayaran **tidak diketik di invoice**. Semua uang masuk/keluar dicatat sebagai mutasi bank lalu dicocokkan ke invoice, PO, atau akun.',
         'Item dan harga Sales Order **terkunci** setelah DP dibayar.',
         'Stok tidak boleh minus; stok bertambah dari PO yang diterima dan berkurang saat dipakai produksi atau dikirim.',
@@ -220,14 +220,14 @@ export const GUIDE: Section[] = [
       { t: 'steps', title: 'Customer setuju', items: [
         'Buka quotation versi terbaru → klik **Diterima → Buat SO**.',
         'Isi **Tanggal event** dan **Link Google Drive** (desain / kriteria customer), lalu **Buat Sales Order**.',
-        'Sales Order dan **invoice DP {dp}%** terbit otomatis, dan lead menjadi **Won**.',
+        'Sales Order dan **invoice DP** (sesuai DP di quotation) terbit otomatis, dan lead menjadi **Won**. Bila quotation **tanpa DP**, tidak ada invoice DP dan WO bisa langsung dibuat.',
       ] },
       { t: 'list', items: [
         'Bila customer menolak, klik **Ditolak**.',
         'Status quotation: **Draft → Terkirim → Diterima / Ditolak**, atau **Direvisi** bila sudah diganti versi baru.',
         'Filter **Masa berlaku** membantu menemukan penawaran yang akan atau sudah kedaluwarsa.',
       ] },
-      { t: 'tip', text: 'Penawaran tercetak otomatis menampilkan nominal DP {dp}% yang dibutuhkan untuk mulai produksi.' },
+      { t: 'tip', text: 'Atur **Uang muka (DP)** di bawah Total: **Persen**, **Nominal (Rp)**, atau **Tanpa DP**. Penawaran tercetak otomatis menampilkan nominal DP yang dibutuhkan untuk mulai produksi.' },
     ],
   },
   {
@@ -235,28 +235,30 @@ export const GUIDE: Section[] = [
     summary: 'Pesanan yang sudah disetujui: desain, invoice, produksi, PO proyek, pengiriman dan margin.',
     access: { owner: 'Kelola', sales: 'Ubah, tandai terkirim', production: 'Lihat' },
     blocks: [
-      { t: 'p', text: 'SO dibuat dari quotation yang diterima. Status di daftar: **Menunggu DP**, **DP lunas · belum dikirim**, **Sudah dikirim**, atau **Batal**.' },
+      { t: 'p', text: 'SO dibuat dari quotation yang diterima. Kolom DP di daftar: **Menunggu DP**, **DP Lunas**, **Boleh mulai** (diizinkan Owner / DP sebagian), atau **Tanpa DP**.' },
       { t: 'list', title: 'Isi halaman SO', items: [
         '**Tanggal event** dan **Link Google Drive** desain: bisa diubah lalu **Simpan**. Tim produksi membuka desain dari sini.',
         '**Item & harga** bisa diubah selama DP belum dibayar. Setelah DP dibayar atau invoice pelunasan terbit, item terkunci.',
+        '**Pembayaran & mulai produksi:** ubah **Uang muka (DP)** (persen / nominal / tanpa DP) selama DP belum dibayar. Owner mengatur **Syarat mulai produksi**: tunggu DP lunas, boleh setelah DP dibayar sebagian, atau boleh mulai tanpa menunggu DP (isi alasannya). Klik **Simpan**.',
         '**Invoice:** daftar invoice DP & Pelunasan beserta statusnya.',
-        '**Produksi:** tombol **Buat Work Order** muncul setelah DP lunas.',
+        '**Produksi:** tombol **Buat Work Order** muncul setelah SO siap produksi.',
         '**PO Proyek** (Owner): tombol **Buat PO Proyek** untuk barang maklun pesanan ini.',
         '**HPP & Margin proyek:** bahan baku (WO), PO maklun proyek, barang dari stok, total HPP dan margin kotor.',
         '**Cetak SO** dan **Surat Jalan** untuk dokumen fisik.',
       ] },
       { t: 'steps', title: 'Mengirim barang', items: [
-        'Pastikan syaratnya terpenuhi: **DP lunas**, **Work Order Selesai** (bila ada produk produksi sendiri), dan **semua PO proyek sudah Diterima**.',
+        'Pastikan syaratnya terpenuhi: **syarat DP**, **Work Order Selesai** (bila ada produk produksi sendiri), dan **semua PO proyek sudah Diterima**.',
         'Cetak **Surat Jalan** untuk kurir/penerima.',
         'Klik **Tandai Barang Terkirim**.',
         'Sistem mencatat tanggal kirim, mengurangi stok barang yang diambil dari gudang, dan **menerbitkan invoice Pelunasan** otomatis (jatuh tempo {pelDue} hari).',
       ] },
       { t: 'list', items: [
         '**Batalkan SO** hanya bisa selama DP belum lunas.',
-        'Label **DP Lunas · siap produksi** berarti tim produksi sudah boleh mulai.',
+        'Label **… · siap produksi** (DP Lunas, Tanpa DP, Diizinkan Owner, atau DP dibayar sebagian) berarti tim produksi sudah boleh mulai.',
+        'Diizinkan mulai tanpa DP tidak menghapus tagihan: invoice DP tetap ditagih dan sisanya di invoice pelunasan.',
       ] },
       { t: 'p', needs: 'whatsapp', text: '**Kirim SO** dan **Kirim Surat Jalan** mengirim dokumen sebagai PDF lewat WhatsApp.' },
-      { t: 'warn', text: 'Tombol **Tandai Barang Terkirim** abu-abu? Salah satu syarat di atas belum terpenuhi. Cek status DP di panel Invoice, tahap WO di panel Produksi, dan status PO proyek.' },
+      { t: 'warn', text: 'Tombol **Tandai Barang Terkirim** abu-abu? Salah satu syarat di atas belum terpenuhi. Cek panel **Pembayaran & mulai produksi**, tahap WO di panel Produksi, dan status PO proyek.' },
     ],
   },
   {
@@ -298,12 +300,12 @@ export const GUIDE: Section[] = [
   // ───────────────────────── Produksi
   {
     id: 'work-order', group: 'Produksi', title: 'Work Order (WO)', module: 'work-order', roles: ALL,
-    summary: 'Perintah produksi untuk SO yang DP-nya lunas: tahap, tim, bahan, SPK dan HPP.',
+    summary: 'Perintah produksi untuk SO yang siap produksi: tahap, tim, bahan, SPK dan HPP.',
     access: { owner: 'Kelola', sales: 'Lihat', production: 'Kelola' },
     blocks: [
       { t: 'steps', title: 'Membuat WO', items: [
         'Klik **+ Work Order** (atau **Buat Work Order** di halaman SO).',
-        'Pilih **Sales Order (DP lunas)**. Hanya SO yang DP-nya sudah lunas yang muncul.',
+        'Pilih **Sales Order (siap produksi)**. Yang muncul: SO yang DP-nya lunas, tanpa DP, atau diizinkan Owner mulai lebih dulu.',
         'Isi **Target selesai**, pilih **Tim produksi** (boleh lebih dari satu orang), dan **Catatan produksi** (mis. warna tali navy, kait oval, packing per 50 pcs).',
         'Klik **Buat WO**, lalu **Cetak SPK** untuk lembar kerja di lantai produksi.',
       ] },
@@ -332,7 +334,7 @@ export const GUIDE: Section[] = [
         '**Beban 10 hari kerja ke depan** dibanding kapasitas tim: **Aman**, **Hampir penuh** (di atas 80%), atau **Overload** (di atas 100%).',
         '**Antrian kerja:** berapa hari kerja sampai order baru paling cepat bisa mulai. Gunakan ini untuk menjawab customer soal waktu pengerjaan.',
         'Grafik **Beban harian vs kapasitas** dan ringkasan **Per minggu**.',
-        '**Pesanan dalam antrian produksi:** semua WO berjalan, termasuk SO yang DP-nya lunas tapi belum dibuatkan WO ("Buat WO dulu").',
+        '**Pesanan dalam antrian produksi:** semua WO berjalan, termasuk SO yang siap produksi tapi belum dibuatkan WO ("Buat WO dulu").',
       ] },
       { t: 'steps', title: 'Menyiapkan data kapasitas', items: [
         'Klik **Anggota tim** untuk menambah anggota: **Nama**, **Posisi / keahlian**, **Kapasitas standar (pcs / hari)**, **Catatan**, dan centang **Aktif**.',
@@ -355,7 +357,7 @@ export const GUIDE: Section[] = [
     blocks: [
       { t: 'table', title: 'Dua jenis PO', head: ['Jenis', 'Kapan dipakai', 'Saat barang diterima'], rows: [
         ['**PO Stok**', 'Restock bahan / barang rutin. Tidak menunggu DP. Bisa dibuat Produksi & Owner', 'Stok bertambah; harga pokok dihitung ulang (rata-rata bergerak)'],
-        ['**PO Proyek**', 'Barang maklun / pesanan khusus untuk **satu SO**. Butuh DP lunas. Hanya Owner', 'Biayanya langsung menjadi HPP pesanan itu; stok gudang tidak berubah'],
+        ['**PO Proyek**', 'Barang maklun / pesanan khusus untuk **satu SO**. Butuh SO siap produksi. Hanya Owner', 'Biayanya langsung menjadi HPP pesanan itu; stok gudang tidak berubah'],
       ] },
       { t: 'steps', title: 'Membuat PO', items: [
         'Klik **PO Baru** (PO proyek juga bisa dari halaman SO → **Buat PO Proyek**).',
@@ -378,7 +380,7 @@ export const GUIDE: Section[] = [
   },
   {
     id: 'produk', group: 'Pembelian & Stok', title: 'Produk & Stok', module: 'produk', roles: ALL,
-    summary: 'Daftar produk, jenisnya, stok, titik pesan ulang, dan penyesuaian stok.',
+    summary: 'Daftar produk, stok, akun akuntansi per barang, nilai persediaan, kartu stok, dan penyesuaian stok.',
     access: { owner: 'Kelola', sales: 'Lihat', production: 'Tambah/ubah produk, sesuaikan stok' },
     blocks: [
       { t: 'table', title: 'Jenis produk', head: ['Tipe', 'Contoh', 'Stok dipantau?'], rows: [
@@ -397,6 +399,22 @@ export const GUIDE: Section[] = [
         'Pada baris produk, klik **Sesuaikan**.',
         'Isi **Perubahan qty** (angka positif menambah, negatif mengurangi) dan **Alasan** (mis. Stok awal, Penyesuaian stok opname).',
         'Klik **Simpan**. Penyesuaian tercatat di riwayat dan jurnal.',
+        'Alasan yang diawali **Stok awal** dicatat sebagai modal awal (3-1000). Selain itu, selisihnya masuk **akun selisih stok** produk.',
+      ] },
+      { t: 'table', title: 'Akun akuntansi per barang', head: ['Akun', 'Dipakai saat'], rows: [
+        ['Akun pendapatan', 'Invoice pelunasan terbit dan pengakuan DP saat barang dikirim (dibagi per produk sesuai nilai barisnya)'],
+        ['Akun HPP', 'Bahan dipakai di WO, barang stok dikirim, atau PO proyek diterima'],
+        ['Akun persediaan', 'Nilai stok: bertambah saat PO stok diterima, berkurang saat dipakai / dikirim'],
+        ['Akun selisih stok', 'Penyesuaian / stok opname (selain stok awal)'],
+      ] },
+      { t: 'list', only: O, items: [
+        'Klik nama produk → bagian **Akun akuntansi**. Kosongkan untuk memakai default jenis produknya (**Pengaturan → Akun Produk**).',
+        'Mengganti akun persediaan otomatis memindahkan nilai stok yang ada ke akun baru dengan jurnal, jadi Neraca tetap cocok.',
+        'Perubahan akun berlaku untuk transaksi berikutnya; jurnal lama tidak diubah.',
+      ] },
+      { t: 'list', title: 'Nilai persediaan & kartu stok', items: [
+        'Tab **Nilai persediaan & akun**: nilai stok per akun persediaan dibandingkan saldo buku besar (harus **cocok**), lalu tiap produk dengan stok, harga pokok, nilai, dan keempat akunnya. Bisa difilter dan diunduh ke Excel.',
+        '**Kartu stok** (di tiap baris): semua pergerakan barang (PO diterima, pemakaian WO, pengiriman SO, penyesuaian) dengan saldo berjalan.',
       ] },
       { t: 'list', items: [
         'Filter **Kondisi stok**: **Perlu reorder**, **Overstock**, **Tidak bergerak 90 hari**.',
@@ -618,11 +636,12 @@ export const GUIDE: Section[] = [
   // ───────────────────────── Sistem
   {
     id: 'pengaturan', group: 'Sistem', title: 'Pengaturan', roles: ALL,
-    summary: 'Profil perusahaan, aturan bisnis, tahapan, pengguna, backup, akses AI, riwayat, tampilan dan akun.',
+    summary: 'Profil perusahaan, aturan bisnis, akun produk, tahapan, pengguna, backup, akses AI, riwayat, tampilan dan akun.',
     blocks: [
       { t: 'table', only: O, title: 'Tab khusus Owner', head: ['Tab', 'Isi'], rows: [
         ['Perusahaan & Dokumen', 'Kop surat, rekening pembayaran, dan syarat yang tercetak di Penawaran, Invoice, PO, SPK dan Surat Jalan'],
-        ['Umum & Bisnis', 'Persentase DP (saat ini {dp}%), jatuh tempo invoice DP ({dpDue} hari) & pelunasan ({pelDue} hari), batas lead tanpa update ({idle} hari), hari kerja per minggu ({workdays}), dan buka/tutup pendaftaran akun'],
+        ['Akun Produk', 'Akun default per jenis produk: pendapatan, HPP, persediaan, dan selisih stok'],
+        ['Umum & Bisnis', 'Persentase DP default (saat ini {dp}%), jatuh tempo invoice DP ({dpDue} hari) & pelunasan ({pelDue} hari), batas lead tanpa update ({idle} hari), hari kerja per minggu ({workdays}), dan buka/tutup pendaftaran akun'],
         ['Tahapan CRM & WO', 'Ganti nama, warna, keterangan dan urutan tahapan; tambah tahapan baru; atur SLA (hari) tiap tahap lead dan Progres (%) tiap tahap WO'],
         ['Pengguna & Akses', 'Buat akun, ubah peran, aktif/nonaktifkan, reset password, setujui pendaftar, dan tabel hak akses per peran'],
         ['Backup Data', 'Unduh seluruh data ERP menjadi satu file; lakukan minimal sebulan sekali'],

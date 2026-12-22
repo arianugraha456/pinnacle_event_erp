@@ -154,9 +154,9 @@ export default function Dashboard() {
   const woOf = (soId: string) => wos.find((w) => w.sales_order_id === soId)
   const hasLanyard = (s: SoFull) => (s.sales_order_items ?? []).some((i) => i.products?.product_type === 'manufactured')
   const openProjectPo = pos.filter((p) => p.kind === 'project' && (p.status === 'draft' || p.status === 'ordered'))
-  const waitingDp = sos.filter((s) => !s.dp_reconciled && !s.delivered_at)
-  const readyNoWo = sos.filter((s) => s.dp_reconciled && !s.delivered_at && hasLanyard(s) && !woOf(s.id))
-  const readyToShip = sos.filter((s) => s.dp_reconciled && !s.delivered_at
+  const waitingDp = sos.filter((s) => !s.production_ready && !s.delivered_at)
+  const readyNoWo = sos.filter((s) => s.production_ready && !s.delivered_at && hasLanyard(s) && !woOf(s.id))
+  const readyToShip = sos.filter((s) => s.production_ready && !s.delivered_at
     && (!hasLanyard(s) || woOf(s.id)?.stage === 'selesai') && !openProjectPo.some((p) => p.sales_order_id === s.id))
   const lowStock = products.filter((p) => p.product_type !== 'manufactured' && Number(p.reorder_point) > 0 && Number(p.current_stock) <= Number(p.reorder_point))
   const unpaidPo = pos.filter((p) => p.status === 'received' && !p.paid_at)
@@ -206,7 +206,7 @@ export default function Dashboard() {
     { n: leadHs.filter((h) => h.needsAction).length, label: 'Lead perlu ditindaklanjuti', sub: [leadOver && `${leadOver} lewat SLA`, leadFollow && `${leadFollow} jatuh tempo`, leadIdle && `${leadIdle} tanpa update`].filter(Boolean).join(' · '), to: '/leads?f=action' },
     { n: overdue.length, label: 'Invoice lewat jatuh tempo', sub: rupiah(overdueAmt), to: '/invoice' },
     { n: waitingDp.length, label: 'SO menunggu pembayaran DP', sub: 'produksi & PO proyek belum bisa jalan', to: '/sales-order' },
-    { n: readyNoWo.length, label: 'SO siap produksi, belum ada WO', sub: 'DP sudah lunas', to: '/work-order?new=1' },
+    { n: readyNoWo.length, label: 'SO siap produksi, belum ada WO', sub: 'syarat DP sudah terpenuhi', to: '/work-order?new=1' },
     { n: lateWo.length, label: 'Work Order terlambat', sub: 'lewat target selesai', to: '/work-order' },
     { n: openProjectPo.length, label: 'PO maklun belum diterima', sub: rupiah(openProjectPo.reduce((a, p) => a + Number(p.total), 0)), to: '/purchase-order' },
     { n: readyToShip.length, label: 'Pesanan siap dikirim', sub: 'tandai terkirim agar Pelunasan terbit', to: '/sales-order' },

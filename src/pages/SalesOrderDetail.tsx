@@ -12,7 +12,8 @@ import { errMsg, INVOICE_STATUS, PO_STATUS, rupiah, tanggal, woStageLabel } from
 import { SO_STATUS } from './SalesOrders'
 import { PrintDoc, PrintItems, PrintNote, PrintSignatures, PrintSummary, useCompany } from '../components/PrintDoc'
 import { MessageCircle, Printer, Truck } from 'lucide-react'
-import type { Contact, Invoice, Item, Product, PurchaseOrder, SalesOrder, WorkOrder } from '../lib/types'
+import type { Contact, DpType, Invoice, Item, Product, PurchaseOrder, SalesOrder, StartRule, WorkOrder } from '../lib/types'
+import { DpEditor, dpAmount, dpLabel, readiness, START_RULE } from '../components/DpEditor'
 import { CreatePurchaseOrder } from './PurchaseOrders'
 
 export default function SalesOrderDetail() {
@@ -28,6 +29,10 @@ export default function SalesOrderDetail() {
   const [driveLink, setDriveLink] = useState('')
   const [eventDate, setEventDate] = useState('')
   const [discount, setDiscount] = useState(0)
+  const [dpType, setDpType] = useState<DpType>('percent')
+  const [dpValue, setDpValue] = useState<number | null>(null)
+  const [startRule, setStartRule] = useState<StartRule>('dp_paid')
+  const [releaseNote, setReleaseNote] = useState('')
   const [quotationNo, setQuotationNo] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -53,6 +58,10 @@ export default function SalesOrderDetail() {
     setDriveLink(s.drive_link ?? '')
     setEventDate(s.event_date ?? '')
     setDiscount(Number(s.discount))
+    setDpType(s.dp_type ?? 'percent')
+    setDpValue(s.dp_value ?? null)
+    setStartRule(s.start_rule ?? 'dp_paid')
+    setReleaseNote(s.release_note ?? '')
     const { data: w } = await supabase.from('work_orders').select('*').eq('sales_order_id', id!)
     setWos((w as WorkOrder[]) ?? [])
     const [{ data: p }, { data: h }] = await Promise.all([
@@ -89,6 +98,12 @@ export default function SalesOrderDetail() {
   // items and price are locked once the DP has been paid or the final invoice exists
   const itemsEditable = editable && !so.dp_reconciled && !pelunasan && (!dp || dp.status === 'unpaid')
   const subtotal = items.reduce((a, i) => a + i.qty * i.unit_price, 0)
+  // DP terms can change until something has been paid on the DP or the goods have left
+  const dpPaid = Number(dp?.amount_paid ?? 0) > 0
+  const dpEditable = editable && !so.delivered_at && !dpPaid
+  const ruleEditable = isOwner(user) && so.status !== 'cancelled' && !so.delivered_at
+  const total = Math.max(subtotal - discount, 0)
+  const ready = readiness(so, !!dp && Number(dp.amount) > 0)
 
   const save = async () => {
     setBusy(true)
@@ -97,6 +112,8 @@ export default function SalesOrderDetail() {
       if (itemsEditable) await saveItems(supabase, 'sales_order_items', 'sales_order_id', so.id, original, items)
       const { error } = await supabase.from('sales_orders').update({
         drive_link: driveLink || null, event_date: eventDate || null, ...(itemsEditable ? { discount } : {}),
+        ...(dpEditable ? { dp_type: dpType, dp_value: dpType === 'none' ? null : dpValue } : {}),
+        ...(ruleEditable ? { start_rule: startRule, release_note: startRule === 'released' ? releaseNote || null : null } : {}),
       }).eq('id', so.id)
       if (error) throw error
       await load()
@@ -111,7 +128,7 @@ export default function SalesOrderDetail() {
   const needsWo = items.some((i) => products.find((p) => p.id === i.product_id)?.product_type === 'manufactured')
   const woDone = wos.some((w) => w.stage === 'selesai')
   const openPo = pos.filter((p) => p.status === 'draft' || p.status === 'ordered')
-  const readyToShip = so.dp_reconciled && !so.delivered_at && so.status !== 'cancelled' && (!needsWo || woDone) && openPo.length === 0
+  const readyToShip = so.production_ready && !so.delivered_at && so.status !== 'cancelled' && (!needsWo || woDone) && openPo.length === 0
 
   const deliver = async () => {
     if (!window.confirm('Tandai barang sudah dikirim? Barang dari stok dibukukan sebagai HPP pesanan ini (PO maklun sudah jadi HPP saat diterima), lalu Invoice Pelunasan terbit otomatis.')) return
@@ -142,14 +159,13 @@ export default function SalesOrderDetail() {
         actions={<>
           <Badge cls={`${SO_STATUS[so.status].cls} self-center`}>{SO_STATUS[so.status].label}</Badge>
           {so.delivered_at ? <Badge cls="bg-night text-lime self-center">Terkirim {tanggal(so.delivered_at)}</Badge>
-            : so.dp_reconciled ? <Badge cls="bg-lime text-ink self-center">DP Lunas · siap produksi</Badge>
-            : <Badge cls="bg-slate-100 text-ink self-center">Menunggu pembayaran DP</Badge>}
+            : <Badge cls={`${ready.ready ? 'bg-lime text-ink' : 'bg-slate-100 text-ink'} self-center`}>{ready.label}</Badge>}
           <button className="btn btn-ghost" onClick={() => doPrint('so')}><Printer size={16} />Cetak SO</button>
-          {so.dp_reconciled && <button className="btn btn-ghost" onClick={() => doPrint('sj')}><Truck size={16} />Surat Jalan</button>}
+          {so.production_ready && <button className="btn btn-ghost" onClick={() => doPrint('sj')}><Truck size={16} />Surat Jalan</button>}
           {canSell(user) && waOn && <button className="btn btn-ghost" onClick={() => { setPrintKind('so'); setWa('so') }}><MessageCircle size={16} />Kirim SO</button>}
-          {canSell(user) && waOn && so.dp_reconciled && <button className="btn btn-ghost" onClick={() => { setPrintKind('sj'); setWa('sj') }}><MessageCircle size={16} />Kirim Surat Jalan</button>}
+          {canSell(user) && waOn && so.production_ready && <button className="btn btn-ghost" onClick={() => { setPrintKind('sj'); setWa('sj') }}><MessageCircle size={16} />Kirim Surat Jalan</button>}
           {editable && <button className="btn btn-primary" disabled={busy} onClick={save}>{saved ? 'Tersimpan ✓' : 'Simpan'}</button>}
-          {editable && !so.dp_reconciled && <button className="btn btn-danger" onClick={cancel}>Batalkan SO</button>}
+          {editable && !so.dp_reconciled && !so.delivered_at && <button className="btn btn-danger" onClick={cancel}>Batalkan SO</button>}
         </>}
       />
       <ErrorBox error={error} />
@@ -178,7 +194,28 @@ export default function SalesOrderDetail() {
         </div>
 
         <div className="card h-fit p-6">
-          <h2 className="mb-4 font-semibold">Invoice</h2>
+          <h2 className="mb-3 font-semibold">Pembayaran & mulai produksi</h2>
+          <div className="label">Uang muka (DP)</div>
+          {dpEditable
+            ? <DpEditor type={dpType} value={dpValue} total={total} onChange={(t, v) => { setDpType(t); setDpValue(v) }} />
+            : <div className="flex justify-between text-sm"><span>{dpLabel(so.dp_type, so.dp_value)}</span><span className="font-semibold">{rupiah(dpAmount(so.dp_type, so.dp_value, Number(so.total)))}</span></div>}
+          {editable && !dpEditable && !so.delivered_at && <p className="mt-1 text-xs text-slate-500">DP sudah dibayar, nominalnya tidak bisa diubah lagi.</p>}
+          <div className="label mt-4">Syarat mulai produksi</div>
+          {ruleEditable ? (
+            <div className="space-y-2">
+              <select className="input" value={startRule} onChange={(e) => setStartRule(e.target.value as StartRule)}>
+                {(Object.keys(START_RULE) as StartRule[]).map((k) => <option key={k} value={k}>{START_RULE[k].label}</option>)}
+              </select>
+              {startRule === 'released' && <input className="input" placeholder="Alasan (mis. pelanggan lama, bayar di akhir)" value={releaseNote} onChange={(e) => setReleaseNote(e.target.value)} />}
+              <p className="text-xs text-slate-500">{START_RULE[startRule].hint} Klik Simpan untuk menerapkan.</p>
+            </div>
+          ) : (
+            <div className="text-sm">{START_RULE[so.start_rule ?? 'dp_paid'].label}{so.start_rule === 'released' && so.release_note ? <span className="text-slate-500"> · {so.release_note}</span> : null}</div>
+          )}
+          {so.start_rule === 'released' && so.released_at && <p className="mt-1 text-xs text-slate-500">Diizinkan {tanggal(so.released_at)}</p>}
+
+          <h2 className="mb-4 mt-8 font-semibold">Invoice</h2>
+          {invoices.length === 0 && <p className="mb-3 text-xs text-slate-500">{so.dp_type === 'none' || Number(so.total) === 0 ? 'Tanpa DP: invoice pelunasan terbit saat barang dikirim.' : 'Invoice DP terbit otomatis.'}</p>}
           {invoices.map((i) => (
             <Link key={i.id} to={`/invoice/${i.id}`} className="mb-3 block rounded-lg border border-slate-200 p-4 hover:border-brand">
               <div className="flex items-center justify-between">
@@ -193,11 +230,11 @@ export default function SalesOrderDetail() {
             <>
               <button className="btn btn-lime w-full" disabled={busy || !readyToShip} onClick={deliver}>Tandai Barang Terkirim</button>
               <p className="mt-2 text-xs text-slate-500">
-                {!so.dp_reconciled ? 'Tersedia setelah DP lunas.' : needsWo && !woDone ? 'Tersedia setelah Work Order selesai.' : openPo.length ? `Menunggu barang maklun datang: ${openPo.map((p) => p.po_number).join(', ')}.` : 'Invoice Pelunasan terbit otomatis saat barang ditandai terkirim.'}
+                {!so.production_ready ? 'Tersedia setelah syarat DP terpenuhi.' : needsWo && !woDone ? 'Tersedia setelah Work Order selesai.' : openPo.length ? `Menunggu barang maklun datang: ${openPo.map((p) => p.po_number).join(', ')}.` : 'Invoice Pelunasan terbit otomatis saat barang ditandai terkirim.'}
               </p>
             </>
           )}
-          {!so.dp_reconciled && <p className="mt-3 text-xs text-slate-500">Purchase Order proyek dan Work Order baru bisa dibuat setelah DP direkonsiliasi oleh Owner.</p>}
+          {!so.production_ready && so.status !== 'cancelled' && <p className="mt-3 text-xs text-slate-500">Purchase Order proyek dan Work Order baru bisa dibuat setelah syarat DP terpenuhi. Owner bisa mengubah "Syarat mulai produksi" di atas.</p>}
           <h2 className="mb-4 mt-8 font-semibold">Produksi</h2>
           {wos.map((w) => (
             <Link key={w.id} to={`/work-order/${w.id}`} className="mb-3 flex items-center justify-between rounded-xl border border-slate-200 p-4 hover:border-brand">
@@ -205,10 +242,10 @@ export default function SalesOrderDetail() {
               <Badge cls={STAGE_CLS[w.stage]}>{woStageLabel(w.stage)}</Badge>
             </Link>
           ))}
-          {wos.length === 0 && (so.dp_reconciled
+          {wos.length === 0 && (so.production_ready
             ? (canProduce(user) ? <button className="btn btn-primary w-full" onClick={() => setCreatingWo(true)}>Buat Work Order</button>
-              : <p className="text-xs text-slate-500">DP lunas. Menunggu tim produksi membuat Work Order.</p>)
-            : <p className="text-xs text-slate-500">Belum bisa dibuat: menunggu DP lunas.</p>)}
+              : <p className="text-xs text-slate-500">Siap produksi. Menunggu tim produksi membuat Work Order.</p>)
+            : <p className="text-xs text-slate-500">Belum bisa dibuat: menunggu DP.</p>)}
 
           <h2 className="mb-4 mt-8 font-semibold">PO Proyek</h2>
           {pos.map((p) => (
@@ -218,7 +255,7 @@ export default function SalesOrderDetail() {
             </Link>
           ))}
           {pos.length === 0 && <p className="mb-3 text-xs text-slate-500">Belum ada PO khusus untuk pesanan ini.</p>}
-          {isOwner(user) && so.dp_reconciled && !so.delivered_at && <button className="btn btn-ghost w-full" onClick={() => setCreatingPo(true)}>Buat PO Proyek</button>}
+          {isOwner(user) && so.production_ready && !so.delivered_at && <button className="btn btn-ghost w-full" onClick={() => setCreatingPo(true)}>Buat PO Proyek</button>}
 
           {hpp && Number(hpp.total_hpp) > 0 && (
             <>
@@ -244,7 +281,7 @@ export default function SalesOrderDetail() {
             ['Tanggal', tanggal(so.created_at)],
             ['Tanggal event', tanggal(so.event_date)],
             ...(quotationNo ? [['Dari penawaran', quotationNo] as [string, string]] : []),
-            ['Status DP', so.dp_reconciled ? 'Lunas' : 'Menunggu'],
+            ['Status DP', !dp ? 'Tanpa DP' : so.dp_reconciled ? 'Lunas' : 'Menunggu'],
           ]}
         >
           <PrintItems rows={items.map((it) => ({ desc: it.description, qty: Number(it.qty), price: Number(it.unit_price), total: Number(it.qty) * Number(it.unit_price) }))} />

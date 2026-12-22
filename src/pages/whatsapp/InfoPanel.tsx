@@ -8,7 +8,7 @@ import { ContactForm } from '../Contacts'
 import { chatTitle, phoneLabel, type WaChat } from '../../lib/wa'
 
 interface LeadRow { id: string; stage: string; product_interest: string | null; next_follow_up: string | null; event_date: string | null; estimated_value: number | null }
-interface SoRow { id: string; so_number: string; status: string; total: number; dp_reconciled: boolean; delivered_at: string | null }
+interface SoRow { id: string; so_number: string; status: string; total: number; production_ready: boolean; delivered_at: string | null }
 interface InvRow { id: string; invoice_number: string; invoice_type: 'dp' | 'pelunasan'; status: string; amount: number; amount_paid: number; sales_order_id: string }
 
 // Right-hand panel of a chat: who it is, their open leads, and documents ready to send.
@@ -24,7 +24,7 @@ export function InfoPanel({ chat, onChanged }: { chat: WaChat; onChanged: () => 
     ;(async () => {
       const [l, s] = await Promise.all([
         supabase.from('leads').select('id, stage, product_interest, next_follow_up, event_date, estimated_value').eq('contact_id', chat.contact_id!).order('created_at', { ascending: false }).limit(10),
-        supabase.from('sales_orders').select('id, so_number, status, total, dp_reconciled, delivered_at').eq('contact_id', chat.contact_id!).neq('status', 'cancelled').order('created_at', { ascending: false }).limit(6),
+        supabase.from('sales_orders').select('id, so_number, status, total, production_ready, delivered_at').eq('contact_id', chat.contact_id!).neq('status', 'cancelled').order('created_at', { ascending: false }).limit(6),
       ])
       const soRows = (s.data as SoRow[]) ?? []
       const i = soRows.length
@@ -90,7 +90,7 @@ export function InfoPanel({ chat, onChanged }: { chat: WaChat; onChanged: () => 
                       Invoice {i.invoice_type === 'dp' ? 'DP' : 'Pelunasan'}
                     </DocBtn>
                   ))}
-                  {s.dp_reconciled && <DocBtn to={`/sales-order/${s.id}?wa=sj`} icon={<Truck size={12} />}>Surat Jalan</DocBtn>}
+                  {s.production_ready && <DocBtn to={`/sales-order/${s.id}?wa=sj`} icon={<Truck size={12} />}>Surat Jalan</DocBtn>}
                 </div>
               </div>
             ))}

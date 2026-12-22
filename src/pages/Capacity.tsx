@@ -306,7 +306,7 @@ export default function Capacity() {
       <section className="card overflow-hidden">
         <div className="p-6 pb-3">
           <h2 className="text-[15px] font-semibold">Pesanan dalam antrian produksi</h2>
-          <p className="mt-1 text-xs text-slate-500">Termasuk Sales Order yang DP-nya sudah lunas tapi belum dibuatkan Work Order.</p>
+          <p className="mt-1 text-xs text-slate-500">Termasuk Sales Order yang sudah siap produksi (syarat DP terpenuhi) tapi belum dibuatkan Work Order.</p>
         </div>
         <table className="w-full">
           <thead className="bg-slate-50"><tr>

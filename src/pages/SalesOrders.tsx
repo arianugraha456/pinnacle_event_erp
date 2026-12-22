@@ -25,8 +25,8 @@ export default function SalesOrders() {
       .then(({ data }) => setRows((data as SalesOrder[]) ?? []))
   }, [])
   const shown = useMemo(() => rows.filter((r) => {
-    if (filter === 'dp' && (r.dp_reconciled || r.status === 'cancelled')) return false
-    if (filter === 'proses' && (!r.dp_reconciled || r.delivered_at || r.status === 'cancelled')) return false
+    if (filter === 'dp' && (r.production_ready || r.delivered_at || r.status === 'cancelled')) return false
+    if (filter === 'proses' && (!r.production_ready || r.delivered_at || r.status === 'cancelled')) return false
     if (filter === 'kirim' && !r.delivered_at) return false
     if (filter === 'batal' && r.status !== 'cancelled') return false
     if (!inPeriod(basis === 'event' ? r.event_date : basis === 'kirim' ? r.delivered_at : r.created_at, period)) return false
@@ -44,7 +44,7 @@ export default function SalesOrders() {
           { header: 'Tanggal', value: (r) => r.created_at, type: 'date' },
           { header: 'Tanggal event', value: (r) => r.event_date, type: 'date' },
           { header: 'Total', value: (r) => r.total, type: 'money' },
-          { header: 'DP', value: (r) => (r.dp_reconciled ? 'Lunas' : 'Menunggu') },
+          { header: 'DP', value: (r) => (r.dp_type === 'none' ? 'Tanpa DP' : r.dp_reconciled ? 'Lunas' : r.production_ready ? 'Diizinkan mulai' : 'Menunggu') },
           { header: 'Pengiriman', value: (r) => (r.delivered_at ? 'Terkirim' : 'Belum') },
           { header: 'Tanggal kirim', value: (r) => r.delivered_at, type: 'date' },
           { header: 'Status', value: (r) => SO_STATUS[r.status].label },
@@ -73,7 +73,7 @@ export default function SalesOrders() {
                 <td className="td">{tanggal(r.created_at)}</td>
                 <td className="td">{tanggal(r.event_date)}</td>
                 <td className="td text-right font-medium">{rupiah(r.total)}</td>
-                <td className="td">{r.dp_reconciled ? <Badge cls="bg-lime text-ink">DP Lunas</Badge> : <Badge cls="bg-slate-100 text-ink">Menunggu DP</Badge>}</td>
+                <td className="td">{r.dp_type === 'none' ? <Badge cls="bg-brand-20 text-brand">Tanpa DP</Badge> : r.dp_reconciled ? <Badge cls="bg-lime text-ink">DP Lunas</Badge> : r.production_ready ? <Badge cls="bg-brand-20 text-brand">Boleh mulai</Badge> : <Badge cls="bg-slate-100 text-ink">Menunggu DP</Badge>}</td>
                 <td className="td"><Badge cls={SO_STATUS[r.status].cls}>{SO_STATUS[r.status].label}</Badge></td>
               </tr>
             ))}

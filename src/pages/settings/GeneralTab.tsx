@@ -6,7 +6,7 @@ import { errMsg } from '../../lib/format'
 // Business rules stored in app_settings (numeric values).
 const FIELDS = [
   { section: 'Penjualan & invoice' },
-  { key: 'dp_percent', label: 'Persentase DP (%)', hint: 'Dari total Sales Order. Dipakai saat invoice DP terbit.', min: 0, max: 100 },
+  { key: 'dp_percent', label: 'Persentase DP default (%)', hint: 'Isian awal untuk quotation baru. DP tetap bisa diubah per quotation / SO: persen, nominal, atau tanpa DP.', min: 0, max: 100 },
   { key: 'dp_due_days', label: 'Jatuh tempo invoice DP (hari)', hint: 'Dihitung sejak SO dibuat.', min: 0, max: 365 },
   { key: 'pelunasan_due_days', label: 'Jatuh tempo invoice pelunasan (hari)', hint: 'Dihitung sejak invoice pelunasan terbit.', min: 0, max: 365 },
   { section: 'CRM' },

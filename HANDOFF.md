@@ -106,8 +106,14 @@ Users who are not in `app_users` see nothing.
    - Only a draft can be edited.
    - A sent quotation is changed through `revise_quotation`, which creates a new version numbered `-R1`, `-R2`, and so on. The old version is marked `revised`, so the history is kept.
    - Accepting a quotation calls `create_so_from_quotation`.
-3. **Sales Order.** Inserting an SO creates the DP invoice (`dp_percent` in `app_settings`). `dp_reconciled` turns true when the DP invoice is fully paid. Only the owner records payments.
-4. **Gate.** A Work Order and a project PO need the DP to be paid. A stock PO is never gated.
+3. **Sales Order and DP** (migration `20261222090000_flex_dp_accounts`).
+   - DP is set per quotation and per SO: `dp_type` = `percent` (`dp_value` %, default `app_settings.dp_percent`), `amount` (rupiah) or `none`. The quotation's terms are copied to the SO and to revisions.
+   - `private.sync_dp_invoice` keeps the DP invoice in step: created when the amount is > 0, resized while nothing is paid, deleted when the DP becomes 0. DP terms are locked once any DP payment exists or the SO is delivered.
+   - `dp_reconciled` = DP invoice fully paid. Only the owner records payments.
+4. **Gate.** A Work Order, a project PO and delivery need `sales_orders.production_ready`, which `private.refresh_production_ready` computes:
+   - no DP (none, or amount 0) → ready;
+   - `start_rule` `dp_paid` (default) → DP fully paid; `dp_partial` → any DP payment; `released` → ready now (owner decision, stamped `released_by/at`, with `release_note`).
+   - Only the owner can change `start_rule`; nobody writes `production_ready` directly. Releasing does not cancel the DP invoice. A stock PO is never gated.
 5. **Purchase Order.**
    - Status flow: draft → ordered → received, or cancelled.
    - **Stock PO** received: stock goes up, `unit_cost` is recalculated as a moving average, and the journal posts Dr Persediaan (1-1400) / Cr Utang Usaha (2-1100).
@@ -122,6 +128,10 @@ Users who are not in `app_users` see nothing.
 
    There are only two payment terms: DP and Pelunasan.
 9. **Accounting.**
+   - **Accounts per product.** Each product has income, HPP (cogs), valuation (persediaan) and adjustment accounts. Empty columns fall back to `product_type_accounts` (Pengaturan → Akun Produk, owner only), resolved by `private.product_account(product, kind)`. Only the owner can set them; types are validated by `private.check_product_account`.
+   - Postings use them: invoice/DP revenue is split per income account by line value (`private.split_lines`), stock PO receipts debit each product's valuation account, project PO receipts, material usage and SO stock issues debit the product's cogs account, adjustments use the adjustment account (a reason starting "Stok awal" goes to 3-1000).
+   - Changing a valuation account (product override or type default) moves the current stock value with a `valuation_move` journal, so the balance check stays at 0. Past journals are not rewritten.
+   - Monitoring RPCs: `inventory_valuation()`, `inventory_by_account()` (stock value vs ledger per account), `stock_card(product)`. UI: Produk & Stok → tab "Nilai persediaan & akun" and "Kartu stok". The account-level rules below describe the defaults.
    - **Accrual.** An invoice books Piutang 1-1300 when issued. A DP invoice is credited to Uang Muka Pelanggan 2-1400 (a liability) until the SO is delivered, then moved to Pendapatan 4-1000. A Pelunasan invoice (created at delivery) is credited straight to 4-1000. So revenue = the value of SOs delivered in the period.
    - Money in sits in 2-1300 until matched; matching to an invoice clears Piutang (Dr 2-1300 / Cr 1-1300).
    - **Cek saldo** on Neraca and Laba Rugi (`components/Ledger.tsx`, `balance_checks` / `pnl_checks`) compares each key account with its source documents and shows the difference. Clicking any account opens its **buku besar** (`account_ledger`) with running balance, source links and Excel.
@@ -322,7 +332,8 @@ Result on 16 Dec 2026: 129 leads, 144 QT, 67 SO (59 delivered), 35 WO, 38 projec
 
 ## Open items
 - HRIS: check the PPh 21 TER table and BPJS rates against the latest rules with the client's accountant; fill in employees and link their ERP accounts before turning the module on.
-- DP percentage is not confirmed by the client. 50% is a placeholder in `app_settings.dp_percent`.
+- DP percentage default is not confirmed by the client (50% placeholder). DP can now be set per quotation/SO, so this is only the starting value.
+- Flexible DP + per-product accounts (`20261222090000_flex_dp_accounts`) is tested locally only; not applied to live Supabase yet.
 - Create a `main` branch so PRs have a base (waiting for aria's OK).
 - Create a separate read-only or demo account for the client.
 - The temporary test accounts (e2e-*@example.test) were deleted after the browser test. Their history (WO stage changes, delivery of SO/2026/12/0008) was reassigned to the demo account with the same role.

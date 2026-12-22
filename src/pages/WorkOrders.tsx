@@ -33,9 +33,9 @@ export function CreateWorkOrder({ open, onClose, presetSo }: { open: boolean; on
     if (!open) return
     setError(null)
     supabase.from('production_staff').select('*').eq('is_active', true).order('name').then(({ data }) => setStaff((data as Staff[]) ?? []))
-    // SOs that are ready for production: DP paid, not cancelled, no WO yet
+    // SOs that are ready for production (DP rule met or released by the Owner), not cancelled, no WO yet
     Promise.all([
-      supabase.from('sales_orders').select('*, contacts(name, organization_name)').eq('dp_reconciled', true).neq('status', 'cancelled').order('event_date'),
+      supabase.from('sales_orders').select('*, contacts(name, organization_name)').eq('production_ready', true).neq('status', 'cancelled').order('event_date'),
       supabase.from('work_orders').select('sales_order_id'),
     ]).then(([{ data: s }, { data: w }]) => {
       const used = new Set((w ?? []).map((x) => x.sales_order_id))
@@ -65,10 +65,10 @@ export function CreateWorkOrder({ open, onClose, presetSo }: { open: boolean; on
     <Modal title="Buat Work Order" open={open} onClose={onClose}>
       <ErrorBox error={error} />
       {sos.length === 0 && !presetSo ? (
-        <p className="text-sm text-slate-500">Belum ada Sales Order yang siap produksi. WO hanya bisa dibuat setelah DP lunas (direkonsiliasi Owner).</p>
+        <p className="text-sm text-slate-500">Belum ada Sales Order yang siap produksi. WO bisa dibuat setelah syarat DP terpenuhi, atau bila Owner mengizinkan mulai tanpa menunggu DP di halaman Sales Order.</p>
       ) : (
         <div className="space-y-4">
-          <Field label="Sales Order (DP lunas)">
+          <Field label="Sales Order (siap produksi)">
             <SearchSelect value={f.sales_order_id} placeholder="Cari no. SO atau customer…" onChange={(v) => {
               const s = sos.find((x) => x.id === v)
               setF({ ...f, sales_order_id: v, target_date: s?.event_date ?? f.target_date })
@@ -122,7 +122,7 @@ export default function WorkOrders() {
     <div>
       <PageHeader
         title="Work Order"
-        subtitle="Alur produksi: Persiapan → Produksi → Finishing → Selesai. WO hanya untuk SO yang DP-nya sudah lunas."
+        subtitle="Alur produksi: Persiapan → Produksi → Finishing → Selesai. WO untuk SO yang sudah siap produksi (DP lunas, tanpa DP, atau diizinkan Owner)."
         actions={<>
           <div className="flex rounded-full border border-slate-200 bg-white p-1 text-sm">
             {(['kanban', 'table'] as const).map((v) => (

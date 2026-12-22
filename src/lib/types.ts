@@ -17,7 +17,10 @@ export interface Contact {
 export interface Product {
   id: string; sku: string; name: string; product_type: 'manufactured' | 'maklun' | 'service' | 'raw_material'
   uom: string; is_stocked: boolean; current_stock: number; unit_cost: number; reorder_point: number
+  income_account_id?: string | null; cogs_account_id?: string | null; valuation_account_id?: string | null; adjustment_account_id?: string | null
 }
+export type DpType = 'percent' | 'amount' | 'none'
+export type StartRule = 'dp_paid' | 'dp_partial' | 'released'
 export interface Lead {
   id: string; contact_id: string | null; sales_id: string | null; source: LeadSource; priority: Priority
   stage: LeadStage; event_date: string | null; product_interest: string | null; estimated_value: number | null
@@ -34,12 +37,15 @@ export interface Quotation {
   id: string; lead_id: string | null; contact_id: string; quotation_number: string; valid_until: string | null
   subtotal: number; discount: number; total: number; notes: string | null; status: QuotationStatus
   revision: number; parent_id: string | null; created_at: string; updated_at: string
+  dp_type?: DpType; dp_value?: number | null
   contacts?: Pick<Contact, 'name' | 'organization_name'> | null
 }
 export interface SalesOrder {
   id: string; quotation_id: string | null; lead_id: string | null; contact_id: string; so_number: string
   status: 'draft' | 'confirmed' | 'cancelled'; event_date: string | null; drive_link: string | null
   total: number; discount: number; dp_reconciled: boolean; created_at: string; delivered_at: string | null
+  dp_type: DpType; dp_value: number | null; start_rule: StartRule; production_ready: boolean
+  released_by: string | null; released_at: string | null; release_note: string | null
   contacts?: Pick<Contact, 'name' | 'organization_name'> | null
 }
 export interface Invoice {

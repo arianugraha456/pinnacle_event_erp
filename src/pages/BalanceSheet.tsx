@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { CheckCircle2, FileSpreadsheet, Printer } from 'lucide-react'
 import { ErrorBox, PageHeader } from '../components/ui'
 import { OwnerOnly } from '../components/Owner'
@@ -24,6 +25,15 @@ export default function BalanceSheet() {
   const [checks, setChecks] = useState<Check[] | null>(null)
   const [ledger, setLedger] = useState<LedgerAccount | null>(null)
   useEffect(() => { loadChecks('balance_checks').then(setChecks).catch((e) => setError(errMsg(e))) }, [])
+  // /keuangan/neraca?akun=1-1400 opens that account's ledger
+  const [params, setParams] = useSearchParams()
+  const askedCode = params.get('akun')
+  useEffect(() => {
+    if (!askedCode || !all.length) return
+    const r = all.find((b) => b.code === askedCode)
+    if (r) setLedger(r)
+    setParams({}, { replace: true })
+  }, [askedCode, all, setParams])
 
   useEffect(() => {
     const prevEnd = iso(new Date(Number(asOf.slice(0, 4)), 0, 0))
@@ -48,7 +58,8 @@ export default function BalanceSheet() {
   const totalLiab = sum(liabilities)
   const totalEquity = sum(equity) + retained + currentYear
   const open = (r: Balance) => () => setLedger(r)
-  const openCode = (code: string) => { const r = all.find((b) => b.code === code); if (r) setLedger(r) }
+  // a check row can cover several accounts ("1-1400, 1-1410"): open the first
+  const openCode = (code: string) => { const r = all.find((b) => b.code === code.split(',')[0].trim()); if (r) setLedger(r) }
   const balanced = Math.abs(totalAssets - (totalLiab + totalEquity)) < 1
 
   return (

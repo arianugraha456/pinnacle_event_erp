@@ -36,7 +36,7 @@ export function CreatePurchaseOrder({ open, onClose, presetSo, reorder }: {
       if (list[0]) setF((p) => ({ ...p, supplier_id: p.supplier_id || list[0].id }))
     })
     // project PO: only for SOs whose DP is paid and that have not shipped yet
-    supabase.from('sales_orders').select('*, contacts(name, organization_name)').eq('dp_reconciled', true)
+    supabase.from('sales_orders').select('*, contacts(name, organization_name)').eq('production_ready', true)
       .neq('status', 'cancelled').is('delivered_at', null).order('created_at', { ascending: false })
       .then(({ data }) => setSos((data as SalesOrder[]) ?? []))
   }, [open, presetSo, reorder])

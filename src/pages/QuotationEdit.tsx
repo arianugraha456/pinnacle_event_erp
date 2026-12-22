@@ -7,7 +7,8 @@ import { Badge, ErrorBox, Field, Modal, PageHeader } from '../components/ui'
 import { ItemsEditor, saveItems } from '../components/ItemsEditor'
 import { PrintDoc, PrintItems, PrintNote, PrintSignatures, PrintSummary, useCompany } from '../components/PrintDoc'
 import { errMsg, QUOTATION_STATUS, rupiah, tanggal } from '../lib/format'
-import type { Contact, Item, Lead, Product, Quotation } from '../lib/types'
+import type { Contact, DpType, Item, Lead, Product, Quotation } from '../lib/types'
+import { DpEditor, dpAmount, dpLabel } from '../components/DpEditor'
 
 export default function QuotationEdit() {
   const { id } = useParams()
@@ -29,7 +30,8 @@ export default function QuotationEdit() {
   const [accepting, setAccepting] = useState(false)
   const [eventDate, setEventDate] = useState('')
   const [driveLink, setDriveLink] = useState('')
-  const [dpPercent, setDpPercent] = useState(50)
+  const [dpType, setDpType] = useState<DpType>('percent')
+  const [dpValue, setDpValue] = useState<number | null>(50)
   const company = useCompany()
   const [versions, setVersions] = useState<Pick<Quotation, 'id' | 'quotation_number' | 'revision' | 'status' | 'total' | 'created_at'>[]>([])
 
@@ -40,6 +42,8 @@ export default function QuotationEdit() {
     setDiscount(Number(qq.discount))
     setValidUntil(qq.valid_until ?? '')
     setNotes(qq.notes ?? '')
+    setDpType(qq.dp_type ?? 'percent')
+    setDpValue(qq.dp_value ?? null)
     const [{ data: its }, { data: c }, { data: so }] = await Promise.all([
       supabase.from('quotation_items').select('*').eq('quotation_id', id!).order('id'),
       supabase.from('contacts').select('*').eq('id', qq.contact_id).single(),
@@ -66,7 +70,6 @@ export default function QuotationEdit() {
   useEffect(() => {
     load()
     supabase.from('products').select('*').in('product_type', ['manufactured', 'maklun', 'service']).order('sku').order('name').then(({ data }) => setProducts((data as Product[]) ?? []))
-    supabase.from('app_settings').select('value').eq('key', 'dp_percent').maybeSingle().then(({ data }) => data && setDpPercent(Number(data.value)))
   }, [load])
 
   if (!q) return <div className="text-sm text-slate-400">Memuat…</div>
@@ -76,6 +79,11 @@ export default function QuotationEdit() {
   const decidable = canSell(user) && (q.status === 'draft' || q.status === 'sent')
   const subtotal = items.reduce((a, i) => a + i.qty * i.unit_price, 0)
   const total = Math.max(subtotal - discount, 0)
+  const dp = dpAmount(dpType, dpValue, total)
+  const dpText = dpType === 'none' ? 'Tanpa DP' : dpType === 'amount' ? `DP ${rupiah(dp)}` : `DP ${Number(dpValue ?? 0)}%`
+  const terms = dpType === 'none'
+    ? company?.quotation_terms?.replace(/^.*DP \d+%.*(\n|$)/m, '')
+    : company?.quotation_terms?.replace(/DP \d+%/, dpText)
 
   const save = async (status?: Quotation['status']) => {
     setBusy(true)
@@ -83,7 +91,7 @@ export default function QuotationEdit() {
     try {
       if (editable) await saveItems(supabase, 'quotation_items', 'quotation_id', q.id, original, items)
       const { error } = await supabase.from('quotations').update({
-        ...(editable ? { discount, valid_until: validUntil || null, notes: notes || null } : {}), ...(status ? { status } : {}),
+        ...(editable ? { discount, valid_until: validUntil || null, notes: notes || null, dp_type: dpType, dp_value: dpType === 'none' ? null : dpValue } : {}), ...(status ? { status } : {}),
       }).eq('id', q.id)
       if (error) throw error
       await load()
@@ -180,7 +188,7 @@ export default function QuotationEdit() {
         <div className="mt-6 flex flex-col-reverse justify-between gap-6 md:flex-row">
           <div className="flex-1">
             <div className="label">Catatan / syarat</div>
-            {editable ? <textarea className="input" rows={4} value={notes} placeholder={`DP ${dpPercent}% sebelum produksi, pelunasan sebelum barang dikirim.`} onChange={(e) => { setNotes(e.target.value); setDirty(true) }} />
+            {editable ? <textarea className="input" rows={4} value={notes} placeholder={dpType === 'none' ? 'Pembayaran penuh setelah barang dikirim.' : `${dpText} sebelum produksi, pelunasan sebelum barang dikirim.`} onChange={(e) => { setNotes(e.target.value); setDirty(true) }} />
               : <p className="whitespace-pre-wrap text-sm">{q.notes || '-'}</p>}
           </div>
           <div className="w-full space-y-2 text-sm md:w-72">
@@ -191,7 +199,10 @@ export default function QuotationEdit() {
                 : <span>{rupiah(discount)}</span>}
             </div>
             <div className="flex justify-between border-t border-slate-200 pt-2 text-base font-semibold"><span>Total</span><span>{rupiah(total)}</span></div>
-            <div className="flex justify-between text-xs text-slate-500"><span>DP {dpPercent}%</span><span>{rupiah(Math.round(total * dpPercent / 100))}</span></div>
+            {editable
+              ? <div className="border-t border-slate-200 pt-2"><div className="label">Uang muka (DP)</div>
+                  <DpEditor type={dpType} value={dpValue} total={total} onChange={(t, v) => { setDpType(t); setDpValue(v); setDirty(true) }} /></div>
+              : <div className="flex justify-between text-xs text-slate-500"><span>{dpLabel(dpType, dpValue)}</span><span>{rupiah(dp)}</span></div>}
           </div>
         </div>
       </div>
@@ -229,11 +240,11 @@ export default function QuotationEdit() {
       >
         <PrintItems rows={items.map((it) => ({ desc: it.description, qty: Number(it.qty), price: Number(it.unit_price), total: Number(it.qty) * Number(it.unit_price) }))} />
         <PrintSummary
-          rows={[['Subtotal', subtotal], ...(discount > 0 ? [['Diskon', -discount] as [string, number]] : []), [`DP ${dpPercent}% untuk mulai produksi`, Math.round(total * dpPercent / 100)]]}
+          rows={[['Subtotal', subtotal], ...(discount > 0 ? [['Diskon', -discount] as [string, number]] : []), ...(dp > 0 ? [[`${dpText} untuk mulai produksi`, dp] as [string, number]] : [])]}
           grand={['Total', total]}
           notes={<>
             <PrintNote title="Catatan" text={q.notes} />
-            <PrintNote title="Syarat & ketentuan" text={company?.quotation_terms?.replace(/DP \d+%/, `DP ${dpPercent}%`)} />
+            <PrintNote title="Syarat & ketentuan" text={terms} />
           </>}
         />
         <PrintSignatures blocks={[
@@ -244,7 +255,7 @@ export default function QuotationEdit() {
 
       <Modal title="Quotation diterima: buat Sales Order" open={accepting} onClose={() => setAccepting(false)}>
         <p className="mb-4 text-sm text-slate-500">
-          Lead akan ditandai Won, Sales Order dibuat dengan item yang sama, dan invoice DP {dpPercent}% ({rupiah(Math.round(total * dpPercent / 100))}) terbit otomatis.
+          Lead akan ditandai Won, Sales Order dibuat dengan item yang sama, {dp > 0 ? <>dan invoice {dpText} ({rupiah(dp)}) terbit otomatis.</> : <>tanpa invoice DP: Work Order bisa langsung dibuat, seluruh nilai ditagih di invoice pelunasan.</>}
         </p>
         <div className="space-y-4">
           <Field label="Tanggal event"><input className="input" type="date" value={eventDate} onChange={(e) => setEventDate(e.target.value)} /></Field>

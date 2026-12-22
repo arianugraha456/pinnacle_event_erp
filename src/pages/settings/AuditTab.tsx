@@ -46,7 +46,7 @@ const ACTION: Record<string, { label: string; cls: string; icon: typeof Plus }> 
 const FIELD: Record<string, string> = {
   stage: 'tahap', status: 'status', full_name: 'nama', role: 'peran', is_active: 'aktif', target_date: 'target', notes: 'catatan',
   event_date: 'tgl event', estimated_value: 'estimasi nilai', sales_id: 'sales', next_follow_up: 'tindak lanjut', lost_reason: 'alasan lost',
-  dp_reconciled: 'DP direkonsiliasi', delivered_at: 'dikirim', paid_at: 'dibayar', received_at: 'diterima', value: 'nilai', label: 'nama',
+  dp_reconciled: 'DP direkonsiliasi', production_ready: 'siap produksi', start_rule: 'syarat mulai produksi', dp_type: 'jenis DP', dp_value: 'nilai DP', release_note: 'alasan izin produksi', income_account_id: 'akun pendapatan', cogs_account_id: 'akun HPP', valuation_account_id: 'akun persediaan', adjustment_account_id: 'akun selisih stok', delivered_at: 'dikirim', paid_at: 'dibayar', received_at: 'diterima', value: 'nilai', label: 'nama',
   discount: 'diskon', valid_until: 'berlaku s/d', drive_link: 'link desain', reorder_point: 'titik reorder', daily_capacity: 'kapasitas/hari',
   started_at: 'mulai', finished_at: 'selesai', amount: 'jumlah', name: 'nama', phone: 'telepon', email: 'email', address: 'alamat',
 }
