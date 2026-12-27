@@ -101,30 +101,35 @@ Users who are not in `app_users` see nothing.
 **Demo accounts** (dummy emails): owner@example.com, sales@example.com, produksi@example.com. aria has the passwords. They are not stored in the repo.
 
 ## Business rules (as implemented)
-1. **Leads.** A lead moves new → follow_up → negotiation → won/lost. Lost requires a reason. It records source, `customer_category`, priority and event date. A Won lead (set manually, or automatically when its quotation is accepted) is ready for a quotation.
+0. **Order flow (Enrico's correction, migration `20261227090000_enrico_flow`).** Lead → (quotation optional) → **Draft SO** → customer approves order & final design → SO confirmed (lead Won) → DP invoice + WO "Menunggu Izin Produksi" → Siap Produksi (DP verified, no DP, or owner-approved release request) → Produksi → QC & Packing (fail → back to Produksi) → Produk Jadi → final invoice → handover only when all invoices are paid (and partnership follow verified) → diambil / dikirim + received = Order Selesai → partnership content until "konten tayang & collab aktif".
+1. **Leads.** A lead moves new → follow_up → negotiation → won/lost. Lost requires a reason. It records source, `customer_category`, priority, deadline (`event_date`), `qty_estimate`, `spec_notes` and the PIC (`sales_id`). A lead becomes Won when its SO is confirmed (`confirm_sales_order`); the form no longer offers Won manually.
 2. **Quotations.**
-   - Only a draft can be edited.
+   - Optional. Only a draft can be edited.
    - A sent quotation is changed through `revise_quotation`, which creates a new version numbered `-R1`, `-R2`, and so on. The old version is marked `revised`, so the history is kept.
-   - Accepting a quotation calls `create_so_from_quotation`.
-3. **Sales Order and DP** (migration `20261222090000_flex_dp_accounts`).
-   - DP is set per quotation and per SO: `dp_type` = `percent` (`dp_value` %, default `app_settings.dp_percent`), `amount` (rupiah) or `none`. The quotation's terms are copied to the SO and to revisions.
-   - `private.sync_dp_invoice` keeps the DP invoice in step: created when the amount is > 0, resized while nothing is paid, deleted when the DP becomes 0. DP terms are locked once any DP payment exists or the SO is delivered.
-   - `dp_reconciled` = DP invoice fully paid. Only the owner records payments.
-4. **Gate.** A Work Order, a project PO and delivery need `sales_orders.production_ready`, which `private.refresh_production_ready` computes:
-   - no DP (none, or amount 0) → ready;
-   - `start_rule` `dp_paid` (default) → DP fully paid; `dp_partial` → any DP payment; `released` → ready now (owner decision, stamped `released_by/at`, with `release_note`).
-   - Only the owner can change `start_rule`; nobody writes `production_ready` directly. Releasing does not cancel the DP invoice. A stock PO is never gated.
+   - Accepting a quotation calls `create_so_from_quotation`, which now creates a **Draft** SO (quotation accepted, the lead's other open quotations rejected, lead → negotiation).
+3. **Sales Order.**
+   - Created only as `draft` (`so_guard` rejects any other status on insert): `create_draft_order(p_contact, p_lead)` ("Buat Order" on Lead, Kontak and Sales Order list) or from a quotation.
+   - `confirm_sales_order(p_so, p_channel, p_proof, p_note)` requires items with qty & price, deadline, `drive_link`, `design_version` and a proof; it stamps `approved_at/approval_*`, keeps `approval_snapshot` (items, total, DP, deadline, design), sets status confirmed, the lead Won, and creates a WO (stage persiapan) when the SO has manufactured items.
+   - After confirmation, items (`so_items_guard`), discount, customer, design link and version are locked. `reopen_sales_order` (owner, reason) returns it to draft only with no payment, WO still at persiapan without material usage, and no active project PO; it deletes the WO and the unpaid invoices.
+   - Status, approval, release, handover and partnership-verification columns can only change through these functions (`so_guard`, security invoker, active for `authenticated` at trigger depth 1). Cancel stays a direct update, refused once anything is paid or delivered.
+   - DP (`dp_type`/`dp_value`, per quotation/SO) is locked once any payment or a final invoice exists. `sync_dp_invoice` creates the DP invoice only for confirmed SOs and deletes an unpaid one when the SO goes back to draft.
+4. **Production permission.** `production_ready` (computed by `private.refresh_production_ready`) = confirmed AND `approved_at` AND (DP 0 OR DP invoice paid OR `release_status = 'approved'`).
+   - `request_production_release(p_so, p_reason, p_commit_date)` (sales/owner) stores the reason, commitment date, requester/time and the verified paid amount and remaining balance; `decide_production_release(p_so, p_approve, p_note)` (owner only; reason required to reject) stamps `released_by/at` and `release_decision_note`.
+   - `start_rule` and the `dp_partial` option are gone. Approval only opens production: the invoices stay billed and handover still needs full payment.
+   - A WO can be created for any confirmed SO; it cannot leave persiapan, and materials cannot be used, until `production_ready` (`wo_stage_rules`, `wo_usage_gate`). The UI shows "Menunggu Izin Produksi · Menunggu DP / Menunggu Persetujuan Owner". Project POs still need `production_ready`; stock POs are never gated.
 5. **Purchase Order.**
    - Status flow: draft → ordered → received, or cancelled.
    - **Stock PO** received: stock goes up, `unit_cost` is recalculated as a moving average, and the journal posts Dr Persediaan (1-1400) / Cr Utang Usaha (2-1100).
    - **Project PO** (maklun for one SO) received: general stock and the BOM are **not** touched. The journal posts Dr **HPP 5-2000** / Cr Utang Usaha right away, so the cost is the HPP of that sale.
    - Supplier payment: record a **Dana Keluar** card and reconcile it to the received PO (rule 19). An advance paid before receipt stays as an unallocated out-card (1-1500).
 6. **Stock.** Every product except `manufactured` (lanyards, made to order) is tracked and cannot go negative. `is_stocked` means "regular stock, watch the reorder point". `reorder_point` is set per SKU. The Products page shows reorder, overstock and idle-for-90-days items and can create a stock PO for low items.
-7. **Work Order.** Stages are persiapan → produksi → finishing → selesai. Material usage reduces stock and posts HPP bahan baku (5-1000).
-8. **Delivery.** `deliver_sales_order` requires the DP paid and the WO selesai if the SO contains lanyards. A project PO that is still draft or ordered **blocks delivery**: the maklun goods must arrive first. It then:
-   - issues from general stock only the non-manufactured items that a project PO does not cover (`so_stock_issues`, HPP 5-2000)
-   - sets `delivered_at`
-   - creates the Pelunasan invoice automatically
+7. **Work Order.** Stages (all system): persiapan "Siap Produksi" → produksi → qc "QC & Packing" → selesai "Produk Jadi" (finishing was removed; its WOs moved to qc). `selesai` is reached only through `record_wo_qc(p_wo, qty_ok, spec_ok, packing_done, pass, note)`; a fail needs a note, increments `qc_fail_count`, moves the WO back to produksi and logs the note in `wo_stage_logs.note`. When every WO of an SO is selesai, the final invoice is issued (`wo_done_bill`). Material usage reduces stock and posts HPP bahan baku (5-1000).
+8. **Final invoice and handover.**
+   - Final invoice ("Tagih sisa pembayaran"): `issue_final_invoice(p_so)` (sales/owner, any time after confirmation) or automatically when all WOs are Produk Jadi; amount = total − already billed.
+   - `handover_sales_order(p_so, p_method, p_courier, p_tracking, p_receiver, p_proof)` replaces `deliver_sales_order` (dropped from the API). It requires: confirmed, every WO selesai (and a WO if the SO has manufactured items), no draft/ordered project PO, invoices billed up to the total and all paid, and for partnership orders with `follow_required` a verified follow (`verify_partnership(p_so, 'follow')`). It issues stock items not covered by a project PO (`so_stock_issues`, product COGS/valuation accounts) and sets `delivered_at`.
+   - `diambil` needs the receiver and sets `received_at` at once; `dikirim` needs courier + tracking number, then `confirm_so_receipt(p_so, p_receiver, p_proof)` sets `received_at` = Order Selesai.
+   - Partnership: `is_partnership`, `partner_pic`, `follow_required`, `content_required`, `content_due`; after `received_at`, `verify_partnership(p_so, 'content', note, link)` = Partnership Selesai. Open content obligations are listed on the Dashboard.
+   - Accounting: every customer invoice (DP and pelunasan) posts Dr Piutang 1-1300 / Cr Uang Muka Pelanggan 2-1400; at handover `post_so_revenue` moves the sum of all invoices from 2-1400 to the product income accounts. `balance_checks` row 2-1400 = invoices of SOs not yet handed over; `pnl_checks` revenue = invoices of SOs handed over in the period.
 
    There are only two payment terms: DP and Pelunasan.
 9. **Accounting.**
@@ -334,6 +339,7 @@ Result on 16 Dec 2026: 129 leads, 144 QT, 67 SO (59 delivered), 35 WO, 38 projec
 - HRIS: check the PPh 21 TER table and BPJS rates against the latest rules with the client's accountant; fill in employees and link their ERP accounts before turning the module on.
 - DP percentage default is not confirmed by the client (50% placeholder). DP can now be set per quotation/SO, so this is only the starting value.
 - Flexible DP + per-product accounts (`20261222090000_flex_dp_accounts`) is live since 22 Dec 2026 (Railway f516aa5). Checked with SQL and a mocked browser harness, not yet with a real login on the live site.
+- Enrico's order flow (`20261227090000_enrico_flow`) is committed and tested locally, **not yet applied live / deployed** (waiting for aria's command). Existing confirmed SOs are backfilled as approved at their creation date (channel `lainnya`), delivered SOs as received at delivery. Migration and frontend must go live together (the old "Tandai Barang Terkirim" RPC is removed).
 - Create a `main` branch so PRs have a base (waiting for aria's OK).
 - Create a separate read-only or demo account for the client.
 - The temporary test accounts (e2e-*@example.test) were deleted after the browser test. Their history (WO stage changes, delivery of SO/2026/12/0008) was reassigned to the demo account with the same role.

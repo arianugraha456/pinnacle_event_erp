@@ -20,7 +20,8 @@ export interface Product {
   income_account_id?: string | null; cogs_account_id?: string | null; valuation_account_id?: string | null; adjustment_account_id?: string | null
 }
 export type DpType = 'percent' | 'amount' | 'none'
-export type StartRule = 'dp_paid' | 'dp_partial' | 'released'
+export type ReleaseStatus = 'none' | 'requested' | 'approved' | 'rejected'
+export type ApprovalChannel = 'whatsapp' | 'email' | 'tanda_tangan' | 'lainnya'
 export interface Lead {
   id: string; contact_id: string | null; sales_id: string | null; source: LeadSource; priority: Priority
   stage: LeadStage; event_date: string | null; product_interest: string | null; estimated_value: number | null
@@ -29,6 +30,7 @@ export interface Lead {
   last_activity_at: string; stage_changed_at: string; next_follow_up: string | null
   contacts?: Pick<Contact, 'name' | 'organization_name' | 'phone'> | null
   app_users?: Pick<AppUser, 'full_name'> | null
+  qty_estimate?: number | null; spec_notes?: string | null
 }
 export interface Item {
   id?: string; product_id: string | null; description: string; qty: number; unit_price: number; line_total?: number
@@ -44,8 +46,17 @@ export interface SalesOrder {
   id: string; quotation_id: string | null; lead_id: string | null; contact_id: string; so_number: string
   status: 'draft' | 'confirmed' | 'cancelled'; event_date: string | null; drive_link: string | null
   total: number; discount: number; dp_reconciled: boolean; created_at: string; delivered_at: string | null
-  dp_type: DpType; dp_value: number | null; start_rule: StartRule; production_ready: boolean
-  released_by: string | null; released_at: string | null; release_note: string | null
+  dp_type: DpType; dp_value: number | null; production_ready: boolean
+  sales_id: string | null; notes: string | null; design_version: string | null; confirmed_at: string | null
+  approved_at: string | null; approval_channel: ApprovalChannel | null; approval_proof: string | null; approval_note: string | null
+  approval_by: string | null; approval_snapshot: Record<string, unknown> | null
+  release_status: ReleaseStatus; release_note: string | null; release_commit_date: string | null
+  release_requested_by: string | null; release_requested_at: string | null; release_paid: number | null; release_remaining: number | null
+  released_by: string | null; released_at: string | null; release_decision_note: string | null
+  handover_method: 'diambil' | 'dikirim' | null; courier: string | null; tracking_no: string | null
+  received_at: string | null; receiver_name: string | null; receipt_proof: string | null
+  is_partnership: boolean; partner_pic: string | null; follow_required: boolean; follow_verified_at: string | null; follow_note: string | null
+  content_required: boolean; content_due: string | null; content_link: string | null; content_done_at: string | null; content_note: string | null
   contacts?: Pick<Contact, 'name' | 'organization_name'> | null
 }
 export interface Invoice {
@@ -59,8 +70,9 @@ export interface WorkOrder {
   id: string; sales_order_id: string; wo_number: string; stage: WoStage; drive_link: string | null
   started_at: string | null; finished_at: string | null; created_at: string; updated_at: string
   target_date: string | null; assigned_to: string | null; notes: string | null
+  qc_qty_ok?: boolean; qc_spec_ok?: boolean; qc_packing_done?: boolean; qc_passed_at?: string | null; qc_note?: string | null; qc_fail_count?: number
   work_order_staff?: { staff_id: string; production_staff?: { name: string } | null }[]
-  sales_orders?: (Pick<SalesOrder, 'so_number' | 'event_date' | 'total'> & { contacts?: Pick<Contact, 'name' | 'organization_name'> | null }) | null
+  sales_orders?: (Pick<SalesOrder, 'so_number' | 'event_date' | 'total'> & Partial<Pick<SalesOrder, 'production_ready' | 'release_status' | 'status'>> & { contacts?: Pick<Contact, 'name' | 'organization_name'> | null }) | null
   app_users?: Pick<AppUser, 'full_name'> | null
 }
 export interface MaterialUsage {

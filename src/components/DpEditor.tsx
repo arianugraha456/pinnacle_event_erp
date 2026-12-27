@@ -1,5 +1,5 @@
 import { rupiah } from '../lib/format'
-import type { DpType, SalesOrder, StartRule } from '../lib/types'
+import type { DpType, SalesOrder } from '../lib/types'
 
 // Same rule as private.dp_amount in the database.
 export function dpAmount(type: DpType | undefined, value: number | null | undefined, total: number) {
@@ -15,20 +15,25 @@ export function dpLabel(type: DpType | undefined, value: number | null | undefin
   return `DP ${Number(value ?? 0)}%`
 }
 
-export const START_RULE: Record<StartRule, { label: string; hint: string }> = {
-  dp_paid: { label: 'Tunggu DP lunas', hint: 'Work Order, PO proyek dan pengiriman baru bisa setelah invoice DP lunas.' },
-  dp_partial: { label: 'Boleh mulai setelah DP dibayar sebagian', hint: 'Cukup ada pembayaran DP berapa pun.' },
-  released: { label: 'Boleh mulai tanpa menunggu DP', hint: 'Keputusan Owner, misalnya pelanggan lama atau instansi yang bayar di akhir. Invoice DP (bila ada) tetap ditagih.' },
+// Where a Sales Order stands before production may start (Enrico's flow)
+type ReadyFields = Pick<SalesOrder, 'status' | 'production_ready' | 'dp_reconciled' | 'release_status'> & Partial<Pick<SalesOrder, 'delivered_at' | 'received_at' | 'approved_at'>>
+export function readiness(so: ReadyFields, hasDp: boolean) {
+  if (so.status === 'cancelled') return { ready: false, label: 'Dibatalkan', reason: 'Dibatalkan' }
+  if (so.status === 'draft') return { ready: false, label: 'Draft · menunggu persetujuan pelanggan', reason: 'Menunggu persetujuan pelanggan' }
+  if (!so.production_ready) {
+    const reason = so.release_status === 'requested' ? 'Menunggu Persetujuan Owner' : 'Menunggu DP'
+    return { ready: false, label: `Menunggu Izin Produksi · ${reason}`, reason }
+  }
+  if (so.dp_reconciled) return { ready: true, label: 'DP terverifikasi · siap produksi', reason: null }
+  if (so.release_status === 'approved') return { ready: true, label: 'Diizinkan Owner · siap produksi', reason: null }
+  if (!hasDp) return { ready: true, label: 'Tanpa DP · siap produksi', reason: null }
+  return { ready: true, label: 'Siap produksi', reason: null }
 }
+/** text shown on a WO while its order may not start yet */
+export const waitReason = (so?: Partial<Pick<SalesOrder, 'production_ready' | 'release_status' | 'status'>> | null) =>
+  !so || so.production_ready || so.production_ready === undefined ? null : so.release_status === 'requested' ? 'Menunggu Persetujuan Owner' : 'Menunggu DP'
 
-// Readiness badge text for a Sales Order
-export function readiness(so: Pick<SalesOrder, 'production_ready' | 'dp_reconciled' | 'dp_type' | 'start_rule'>, hasDp: boolean) {
-  if (!so.production_ready) return { ready: false, label: 'Menunggu pembayaran DP' }
-  if (so.dp_reconciled) return { ready: true, label: 'DP Lunas · siap produksi' }
-  if (!hasDp) return { ready: true, label: 'Tanpa DP · siap produksi' }
-  if (so.start_rule === 'released') return { ready: true, label: 'Diizinkan Owner · siap produksi' }
-  return { ready: true, label: 'DP dibayar sebagian · siap produksi' }
-}
+export const APPROVAL_CHANNEL: Record<string, string> = { whatsapp: 'WhatsApp', email: 'Email', tanda_tangan: 'Tanda tangan / PO tertulis', lainnya: 'Lainnya' }
 
 interface Props {
   type: DpType

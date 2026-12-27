@@ -122,7 +122,8 @@ export default function Dashboard() {
       out.push({ key: ym(d), label: `${BULAN[d.getMonth()]} ${String(d.getFullYear()).slice(2)}`, total: 0, lanyard: 0, maklun: 0, count: 0 })
     }
     for (const s of sos) {
-      const m = out.find((x) => x.key === ym(new Date(s.created_at)))
+      if (s.status === 'draft') continue
+      const m = out.find((x) => x.key === ym(new Date(s.confirmed_at ?? s.created_at)))
       if (!m) continue
       m.total += Number(s.total)
       m.count++
@@ -154,10 +155,23 @@ export default function Dashboard() {
   const woOf = (soId: string) => wos.find((w) => w.sales_order_id === soId)
   const hasLanyard = (s: SoFull) => (s.sales_order_items ?? []).some((i) => i.products?.product_type === 'manufactured')
   const openProjectPo = pos.filter((p) => p.kind === 'project' && (p.status === 'draft' || p.status === 'ordered'))
-  const waitingDp = sos.filter((s) => !s.production_ready && !s.delivered_at)
-  const readyNoWo = sos.filter((s) => s.production_ready && !s.delivered_at && hasLanyard(s) && !woOf(s.id))
-  const readyToShip = sos.filter((s) => s.production_ready && !s.delivered_at
-    && (!hasLanyard(s) || woOf(s.id)?.stage === 'selesai') && !openProjectPo.some((p) => p.sales_order_id === s.id))
+  const confirmed = sos.filter((s) => s.status === 'confirmed')
+  const drafts = sos.filter((s) => s.status === 'draft')
+  const waitingDp = confirmed.filter((s) => !s.production_ready && !s.delivered_at && s.release_status !== 'requested')
+  const releaseReq = confirmed.filter((s) => !s.production_ready && s.release_status === 'requested')
+  const readyNoWo = confirmed.filter((s) => !s.delivered_at && hasLanyard(s) && !woOf(s.id))
+  const inQc = wos.filter((w) => w.stage === 'qc')
+  const invOf = (soId: string) => invoices.filter((i) => i.sales_order_id === soId)
+  const fullyPaid = (s: SoFull) => invOf(s.id).reduce((a, i) => a + Number(i.amount), 0) >= Number(s.total) && invOf(s.id).every((i) => i.status === 'paid')
+  const goodsReady = (s: SoFull) => s.production_ready && !s.delivered_at
+    && (!hasLanyard(s) || (wos.some((w) => w.sales_order_id === s.id) && wos.filter((w) => w.sales_order_id === s.id).every((w) => w.stage === 'selesai')))
+    && !openProjectPo.some((p) => p.sales_order_id === s.id)
+  const unpaidReady = confirmed.filter((s) => goodsReady(s) && !fullyPaid(s))
+  const followPending = confirmed.filter((s) => s.is_partnership && s.follow_required && !s.follow_verified_at && !s.delivered_at)
+  const readyToShip = confirmed.filter((s) => goodsReady(s) && fullyPaid(s) && !(s.is_partnership && s.follow_required && !s.follow_verified_at))
+  const inTransit = confirmed.filter((s) => s.delivered_at && !s.received_at)
+  const contentOpen = confirmed.filter((s) => s.is_partnership && s.content_required && s.received_at && !s.content_done_at)
+  const contentLate = contentOpen.filter((s) => s.content_due && s.content_due < todayStr).length
   const lowStock = products.filter((p) => p.product_type !== 'manufactured' && Number(p.reorder_point) > 0 && Number(p.current_stock) <= Number(p.reorder_point))
   const unpaidPo = pos.filter((p) => p.status === 'received' && !p.paid_at)
   const payable = unpaidPo.reduce((a, p) => a + Number(p.total), 0)
@@ -189,6 +203,7 @@ export default function Dashboard() {
   const customers = useMemo(() => {
     const map = new Map<string, { name: string; total: number; count: number }>()
     for (const s of sos) {
+      if (s.status === 'draft') continue
       const k = s.contact_id
       const e = map.get(k) ?? { name: cust(s.contacts), total: 0, count: 0 }
       e.total += Number(s.total); e.count++
@@ -205,11 +220,18 @@ export default function Dashboard() {
   const actions = [
     { n: leadHs.filter((h) => h.needsAction).length, label: 'Lead perlu ditindaklanjuti', sub: [leadOver && `${leadOver} lewat SLA`, leadFollow && `${leadFollow} jatuh tempo`, leadIdle && `${leadIdle} tanpa update`].filter(Boolean).join(' · '), to: '/leads?f=action' },
     { n: overdue.length, label: 'Invoice lewat jatuh tempo', sub: rupiah(overdueAmt), to: '/invoice' },
-    { n: waitingDp.length, label: 'SO menunggu pembayaran DP', sub: 'produksi & PO proyek belum bisa jalan', to: '/sales-order' },
-    { n: readyNoWo.length, label: 'SO siap produksi, belum ada WO', sub: 'syarat DP sudah terpenuhi', to: '/work-order?new=1' },
+    { n: drafts.length, label: 'Draft SO menunggu persetujuan pelanggan', sub: 'cek pesanan & desain final, lalu konfirmasi', to: '/sales-order' },
+    ...(owner ? [{ n: releaseReq.length, label: 'Permohonan produksi tanpa DP', sub: 'menunggu keputusan Owner', to: '/sales-order' }] : []),
+    { n: waitingDp.length, label: 'Menunggu Izin Produksi · Menunggu DP', sub: 'follow up DP ke pelanggan', to: '/sales-order' },
+    { n: readyNoWo.length, label: 'SO dikonfirmasi, belum ada WO', sub: 'buat Work Order', to: '/work-order?new=1' },
+    { n: inQc.length, label: 'WO di QC & Packing', sub: 'isi hasil QC', to: '/work-order' },
     { n: lateWo.length, label: 'Work Order terlambat', sub: 'lewat target selesai', to: '/work-order' },
     { n: openProjectPo.length, label: 'PO maklun belum diterima', sub: rupiah(openProjectPo.reduce((a, p) => a + Number(p.total), 0)), to: '/purchase-order' },
-    { n: readyToShip.length, label: 'Pesanan siap dikirim', sub: 'tandai terkirim agar Pelunasan terbit', to: '/sales-order' },
+    { n: unpaidReady.length, label: 'Produk jadi, belum lunas', sub: 'tagih sisa pembayaran; penyerahan ditahan', to: '/sales-order' },
+    { n: followPending.length, label: 'Partnership: follow belum dicek', sub: 'wajib sebelum serah terima', to: '/sales-order' },
+    { n: readyToShip.length, label: 'Pesanan siap diserahkan', sub: 'lunas & produk jadi', to: '/sales-order' },
+    { n: inTransit.length, label: 'Dikirim, menunggu konfirmasi diterima', sub: 'catat penerima & bukti', to: '/sales-order' },
+    { n: contentOpen.length, label: 'Partnership: konten belum tayang', sub: contentLate ? `${contentLate} lewat batas` : 'ingatkan PIC partnership', to: '/sales-order' },
     { n: lowStock.length, label: 'Stok di bawah titik pesan ulang', sub: lowStock.slice(0, 2).map((p) => p.name).join(', '), to: '/produk' },
     ...(owner ? [{ n: unpaidPo.length, label: 'Utang supplier belum dibayar', sub: rupiah(payable), to: '/purchase-order' }] : []),
     ...(owner ? [{ n: openCards.n, label: 'Mutasi bank belum dicocokkan', sub: rupiah(openCards.amt), to: '/keuangan/mutasi' }] : []),

@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { createDraftOrder } from '../components/CreateOrder'
 import { supabase } from '../lib/supabase'
 import { canSell, useAuth } from '../lib/auth'
 import { Empty, ErrorBox, Field, ListToolbar, matches, Modal, PageHeader } from '../components/ui'
@@ -64,6 +66,10 @@ export default function Contacts() {
   const [type, setType] = useState('')
   const [period, setPeriod] = useState(ALL_TIME)
   const [editing, setEditing] = useState<Partial<Contact> | null>(null)
+  const nav = useNavigate()
+  const order = async (c: Contact) => {
+    try { nav(`/sales-order/${await createDraftOrder(c.id)}`) } catch (e) { window.alert(errMsg(e)) }
+  }
 
   const load = useCallback(() => {
     supabase.from('contacts').select('*').order('created_at', { ascending: false }).then(({ data }) => setRows((data as Contact[]) ?? []))
@@ -102,7 +108,7 @@ export default function Contacts() {
       <div className="card overflow-hidden">
         <table className="w-full">
           <thead className="bg-slate-50"><tr>
-            <th className="th">Nama</th><th className="th">Organisasi</th><th className="th">Kontak</th><th className="th">Tipe</th><th className="th">Dibuat</th>
+            <th className="th">Nama</th><th className="th">Organisasi</th><th className="th">Kontak</th><th className="th">Tipe</th><th className="th">Dibuat</th>{canSell(user) && <th className="th" />}
           </tr></thead>
           <tbody className="divide-y divide-slate-100">
             {filtered.map((r) => (
@@ -112,6 +118,7 @@ export default function Contacts() {
                 <td className="td text-slate-500">{[r.phone, r.email].filter(Boolean).join(' · ') || '-'}</td>
                 <td className="td">{TYPE_LABEL[r.type]}</td>
                 <td className="td text-slate-500">{tanggal(r.created_at)}</td>
+                {canSell(user) && <td className="td text-right">{r.type !== 'supplier' && <button className="btn btn-ghost py-1 text-xs" onClick={(e) => { e.stopPropagation(); order(r) }}>+ Buat Order</button>}</td>}
               </tr>
             ))}
           </tbody>

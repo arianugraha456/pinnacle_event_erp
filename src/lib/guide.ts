@@ -44,7 +44,7 @@ export const GUIDE: Section[] = [
       { t: 'info', text: '**Lupa password?** Password tidak bisa direset sendiri. Hubungi Owner; Owner membuat password baru di Pengaturan → Pengguna & Akses → ikon Reset password.' },
       { t: 'table', title: 'Tiga peran pengguna', head: ['Peran', 'Untuk siapa', 'Pekerjaan utama'], rows: [
         ['Owner', 'Pemilik / manajemen', 'Semua menu, termasuk Keuangan, Pengaturan, pencatatan pembayaran, dan pengguna'],
-        ['Sales', 'Tim penjualan', 'Kontak, Lead, Quotation, Sales Order, menandai barang terkirim, melihat Invoice'],
+        ['Sales', 'Tim penjualan', 'Kontak, Lead, Quotation, Sales Order (konfirmasi pesanan, ajukan izin produksi, serahkan barang), melihat Invoice'],
         ['Produksi', 'Tim produksi & gudang', 'Work Order, Kapasitas & Tim, PO stok, Produk & Stok'],
       ] },
       { t: 'p', text: 'Semua peran bisa **melihat** data penjualan dan produksi supaya koordinasi mudah, tetapi hanya bisa **mengubah** bagian yang menjadi tugasnya. Aturan ini dijaga oleh sistem, bukan hanya oleh tampilan. Rincian lengkapnya ada di Pengaturan → Pengguna & Akses (khusus Owner).' },
@@ -65,27 +65,33 @@ export const GUIDE: Section[] = [
     ],
   },
   {
-    id: 'alur', group: 'Dasar', title: 'Alur kerja: dari lead sampai lunas', roles: ALL,
+    id: 'alur', group: 'Dasar', title: 'Alur kerja: dari lead sampai order selesai', roles: ALL,
     summary: 'Gambaran besar satu pesanan, siapa mengerjakan apa, dan aturan yang dijaga sistem.',
     blocks: [
       { t: 'table', head: ['#', 'Langkah', 'Siapa', 'Di menu'], rows: [
-        ['1', 'Catat customer (sekali saja)', 'Sales / Owner', 'Kontak / Mitra'],
-        ['2', 'Catat peluang penjualan dan tindak lanjutnya', 'Sales', 'Lead'],
-        ['3', 'Buat penawaran harga, kirim ke customer, revisi bila perlu', 'Sales', 'Quotation'],
-        ['4', 'Customer setuju → klik **Diterima → Buat SO**. Lead otomatis Won, invoice DP terbit otomatis (bila pesanan memakai DP)', 'Sales', 'Quotation → Sales Order'],
-        ['5', 'Customer transfer DP → catat mutasi bank dan cocokkan ke invoice DP', 'Owner', 'Mutasi Bank'],
-        ['6', 'Syarat DP terpenuhi (lunas, tanpa DP, atau diizinkan Owner) → buat Work Order (produksi sendiri) dan/atau PO proyek (barang maklun)', 'Produksi / Owner', 'Work Order, Purchase Order'],
-        ['7', 'Produksi berjalan per tahap, bahan dicatat; barang maklun diterima', 'Produksi', 'Work Order, Purchase Order'],
-        ['8', 'Barang dikirim → **Tandai Barang Terkirim**. Invoice Pelunasan terbit otomatis', 'Sales / Owner', 'Sales Order'],
-        ['9', 'Customer melunasi → cocokkan mutasi ke invoice Pelunasan. Pesanan selesai', 'Owner', 'Mutasi Bank'],
+        ['1', '**Lead baru**: catat customer, sumber lead, dan PIC Sales', 'Sales', 'Kontak, Lead'],
+        ['2', 'Gali kebutuhan: produk, jumlah, spesifikasi, deadline. Penawaran cukup lewat WhatsApp; buat **Quotation** hanya bila diperlukan', 'Sales', 'Lead (Quotation bila perlu)'],
+        ['3', 'Negosiasi: setiap follow-up punya PIC dan tanggal tindak lanjut berikutnya. Hasilnya **Lost** (isi alasan) atau **Deal**', 'Sales', 'Lead'],
+        ['4', 'Deal → klik **Buat Order** langsung dari lead atau pelanggan (atau **Diterima → Buat Draft SO** dari quotation). Terbentuk **Draft Sales Order**', 'Sales', 'Lead, Kontak, Sales Order'],
+        ['5', 'Di Draft SO: terima desain dari pelanggan, cek kelengkapan pesanan & kesiapan file. Bila belum lengkap, perbaiki lalu cek ulang. Siapkan salinan desain final dan isi **versi desain**', 'Sales', 'Sales Order'],
+        ['6', '**Konfirmasi Pesanan & Persetujuan Desain**: pelanggan menyetujui produk, spesifikasi, jumlah, harga, deadline dan versi desain final. Bila pelanggan minta perubahan, kembali ke langkah 5. Setelah setuju, simpan **bukti persetujuan** → SO terkonfirmasi, **lead Won**', 'Sales', 'Sales Order'],
+        ['7', 'Otomatis: **invoice DP** terbit dan **Work Order** dibuat dengan status **Menunggu Izin Produksi** (data dari SO, tanpa input ulang)', 'Sistem', 'Invoice, Work Order'],
+        ['8', 'Normal: DP sesuai kesepakatan terverifikasi (cocokkan mutasi) → WO **Siap Produksi**. Pengecualian: DP belum/kurang → Sales klik **Ajukan produksi tanpa menunggu DP** → Owner **setujui** atau **tolak** (produksi ditahan, follow up DP)', 'Owner / Sales', 'Mutasi Bank, Sales Order'],
+        ['9', 'Produksi → **QC & Packing**. QC tidak lolos → kembali ke Produksi untuk diperbaiki lalu QC ulang. QC lolos (jumlah & spesifikasi sesuai, packing selesai) → **Produk Jadi**', 'Produksi', 'Work Order'],
+        ['10', '**Tagih sisa pembayaran**: invoice pelunasan terbit otomatis saat Produk Jadi (bisa diterbitkan lebih awal). Penyerahan **ditahan** sampai semua tagihan lunas terverifikasi. Order partnership: kewajiban **follow** juga harus dicek dulu', 'Sales / Owner', 'Sales Order, Mutasi Bank'],
+        ['11', '**Serahkan Barang**: *Diambil* (catat penerima & bukti serah terima) atau *Dikirim* (catat kurir & resi, lalu **Konfirmasi Barang Diterima**) → **Order Selesai**', 'Sales', 'Sales Order'],
+        ['12', 'Partnership dengan kewajiban konten: follow up konten & collab, PIC partnership diingatkan di Dashboard sampai **Konten tayang & collab aktif** → **Partnership Selesai**', 'Sales (PIC partnership)', 'Sales Order, Dashboard'],
       ] },
       { t: 'list', title: 'Aturan yang dijaga sistem', items: [
-        'Termin: **DP** (jatuh tempo {dpDue} hari) dan **Pelunasan** (jatuh tempo {pelDue} hari setelah barang dikirim). DP diatur **per quotation / SO**: persen (default {dp}%), nominal rupiah, atau **tanpa DP** (seluruh nilai ditagih di pelunasan).',
-        '**Work Order dan PO proyek** bisa dibuat setelah **syarat mulai produksi** terpenuhi. Default: DP lunas. Owner bisa mengubahnya per SO menjadi **DP dibayar sebagian** atau **boleh mulai tanpa menunggu DP**. SO tanpa DP langsung siap produksi. PO stok tidak menunggu DP.',
-        '**Barang baru bisa ditandai terkirim** bila syarat DP terpenuhi, Work Order sudah Selesai (bila pesanan berisi produk produksi sendiri), dan semua PO proyek pesanan itu sudah Diterima.',
+        'Termin: **DP** (jatuh tempo {dpDue} hari sejak pesanan dikonfirmasi) dan **Pelunasan** (jatuh tempo {pelDue} hari sejak ditagih). DP diatur **per quotation / SO**: persen (default {dp}%), nominal rupiah, atau **tanpa DP**.',
+        'Selama **Draft**, belum ada invoice dan Work Order. Isi pesanan (item, harga, diskon, desain final) **terkunci** setelah pelanggan menyetujui; bila pelanggan minta perubahan, Owner klik **Kembalikan ke Draft** (hanya bila belum ada pembayaran dan produksi belum mulai).',
+        'Work Order keluar dari status **Menunggu Izin Produksi** hanya bila: persetujuan pelanggan tercatat **dan** DP terverifikasi, pesanan tanpa DP, **atau** Owner menyetujui permohonan produksi tanpa menunggu DP. Alasan menunggu tampil jelas: **Menunggu DP** atau **Menunggu Persetujuan Owner**.',
+        'Izin Owner mencatat: order, alasan permohonan, nilai yang sudah terverifikasi dan sisa tagihan, nama Owner dan waktu keputusan, serta tanggal komitmen pembayaran pelanggan. Izin **hanya membuka produksi**: invoice tetap ditagih dan barang tidak diserahkan sebelum lunas.',
+        '**Produk Jadi** hanya lewat QC yang lolos; tombol pindah tahap tidak bisa melewati QC.',
+        '**Barang baru bisa diserahkan** bila Produk Jadi, PO maklun sudah diterima, semua invoice lunas terverifikasi, dan (order partnership) follow sudah dicek.',
         'Pembayaran **tidak diketik di invoice**. Semua uang masuk/keluar dicatat sebagai mutasi bank lalu dicocokkan ke invoice, PO, atau akun.',
-        'Item dan harga Sales Order **terkunci** setelah DP dibayar.',
-        'Stok tidak boleh minus; stok bertambah dari PO yang diterima dan berkurang saat dipakai produksi atau dikirim.',
+        'Akuntansi: semua invoice pelanggan dicatat sebagai **Uang Muka Pelanggan** sampai barang diserahkan; saat diserahkan, seluruh nilai pesanan diakui sebagai pendapatan.',
+        'Stok tidak boleh minus; stok bertambah dari PO yang diterima dan berkurang saat dipakai produksi atau diserahkan.',
       ] },
       { t: 'tip', text: 'Menu **Tracking Pesanan** menampilkan posisi setiap pesanan di alur ini, lengkap dengan tanggal tiap tahap dan tanda bila terlambat.' },
     ],
@@ -96,11 +102,11 @@ export const GUIDE: Section[] = [
     blocks: [
       { t: 'list', title: 'Isi Dashboard', items: [
         '**Angka utama:** Penjualan bulan ini, Penawaran terbuka, Tagihan belum dibayar, dan Beban produksi 10 hari ke depan.',
-        '**Perlu tindakan:** daftar pekerjaan tertunda (lead perlu ditindaklanjuti, invoice lewat jatuh tempo, SO menunggu DP, SO siap produksi tanpa WO, WO terlambat, PO maklun belum diterima, pesanan siap dikirim, stok di bawah titik pesan ulang, WO belum ada PIC). Klik baris untuk langsung membuka daftarnya.',
+        '**Perlu tindakan:** daftar pekerjaan tertunda (lead perlu ditindaklanjuti, invoice lewat jatuh tempo, Draft SO menunggu persetujuan pelanggan, permohonan produksi tanpa DP untuk Owner, Menunggu DP, WO di QC, WO terlambat, PO maklun belum diterima, produk jadi belum lunas, follow partnership belum dicek, pesanan siap diserahkan, kiriman menunggu diterima, konten partnership belum tayang, stok di bawah titik pesan ulang, WO belum ada PIC). Klik baris untuk langsung membuka daftarnya.',
         '**Penjualan 6 bulan** (lanyard vs maklun), **Profitabilitas proyek** (proyek dengan margin di bawah 40% ditandai), **Customer terbesar**, **Status produksi**, **Funnel lead**, **Sumber lead**, dan **Tagihan yang harus ditagih**.',
       ] },
       { t: 'list', only: O, title: 'Khusus Owner', items: [
-        '**Keuangan bulan ini:** pendapatan (pesanan terkirim), HPP, margin kotor, beban operasional, laba bersih, serta saldo kas & bank, piutang, utang supplier dan persediaan.',
+        '**Keuangan bulan ini:** pendapatan (pesanan diserahkan), HPP, margin kotor, beban operasional, laba bersih, serta saldo kas & bank, piutang, utang supplier dan persediaan.',
         '**Arus kas bulan ini** dengan proyeksi saldo 30 hari, dan grafik **Arus kas 6 bulan**.',
         'Perlu tindakan juga memuat **Utang supplier belum dibayar** dan **Mutasi bank belum dicocokkan**.',
         '**Pengingat backup** muncul bila backup data terakhir sudah lebih dari 30 hari.',
@@ -138,7 +144,7 @@ export const GUIDE: Section[] = [
       { t: 'steps', title: 'Mencatat lead baru', items: [
         'Klik **+ Lead Baru**.',
         'Pilih **Kontak / Customer** (atau **+ Baru** bila belum ada).',
-        'Isi **Sumber**, **Kategori customer**, **Prioritas**, **Produk yang diminati** (mis. "Lanyard 2cm full print 200pcs"), **Estimasi nilai**, **Tanggal event** dan **Sales PIC**.',
+        'Isi **Sumber**, **Kategori customer**, **Prioritas**, lalu gali kebutuhan: **Produk yang diminati**, **Perkiraan jumlah**, **Spesifikasi yang diminta**, **Deadline / tanggal event**, **Estimasi nilai**, dan **Sales PIC**.',
         'Klik **Simpan**. Lead masuk ke tahap pertama.',
       ] },
       { t: 'p', text: 'Tahapan lead saat ini: **{leadStages}**. Nama, urutan dan batas SLA tiap tahap diatur Owner di Pengaturan → Tahapan CRM & WO.' },
@@ -146,7 +152,7 @@ export const GUIDE: Section[] = [
         'Tampilan **Kanban**: geser (drag) kartu ke kolom tahap berikutnya. Tampilan **Tabel**: daftar lengkap dengan filter.',
         'Klik kartu/baris untuk membuka detail lead.',
         'Lead yang batal: klik **Tandai Lost** dan isi **Alasan lost** (wajib), mis. harga, pilih vendor lain, event batal.',
-        'Lead otomatis menjadi **Won** saat quotation-nya diterima.',
+        'Lead otomatis menjadi **Won** saat pesanannya dikonfirmasi pelanggan (Konfirmasi Pesanan & Persetujuan Desain di SO). Tahap Won tidak dipilih manual.',
       ] },
       { t: 'list', title: 'Kartu ringkasan (klik untuk menyaring)', items: [
         '**Lead terbuka** beserta rata-rata umurnya.',
@@ -161,9 +167,9 @@ export const GUIDE: Section[] = [
         'Isi **Apa yang terjadi?**, lalu **Rencana tindak lanjut** dan **Tanggal tindak lanjut**.',
         'Klik **Simpan update**. Perubahan tahap tercatat otomatis di riwayat.',
       ] },
-      { t: 'steps', title: 'Membuat quotation dari lead', items: [
-        'Buka lead → klik **+ Buat Quotation**.',
-        'Quotation baru terbuka dan otomatis tertaut ke lead serta customer-nya.',
+      { t: 'steps', title: 'Deal: buat order dari lead', items: [
+        'Penawaran cukup lewat WhatsApp? Buka lead → klik **+ Buat Order**. Draft Sales Order terbuka, tertaut ke lead dan customer, berisi catatan kebutuhan dari lead.',
+        'Butuh penawaran resmi? Klik **+ Quotation (bila perlu)**. Setelah diterima, quotation menjadi Draft SO.',
       ] },
       { t: 'tip', text: 'Setiap kali menghubungi customer, catat di riwayat dan isi tanggal tindak lanjut berikutnya. Dengan begitu lead tidak pernah "hilang" dan Owner bisa melihat perkembangannya.' },
       { t: 'tip', needs: 'whatsapp', text: 'Lead yang jadwal tindak lanjutnya jatuh tempo juga muncul di **WhatsApp → Follow-up lead**, sehingga pesan bisa langsung dikirim dari ERP.' },
@@ -217,10 +223,11 @@ export const GUIDE: Section[] = [
         'Quotation yang sudah **Terkirim** tidak bisa diubah langsung. Klik **Buat Revisi**.',
         'Versi baru dibuat dengan nomor berakhiran **-R1**, **-R2**, dan seterusnya. Versi lama ditandai **Direvisi** dan tetap tersimpan di **Histori penawaran**.',
       ] },
+      { t: 'p', text: 'Quotation **tidak wajib**. Bila penawaran cukup lewat WhatsApp, langsung klik **+ Buat Order** di Lead atau Kontak.' },
       { t: 'steps', title: 'Customer setuju', items: [
         'Buka quotation versi terbaru → klik **Diterima → Buat SO**.',
-        'Isi **Tanggal event** dan **Link Google Drive** (desain / kriteria customer), lalu **Buat Sales Order**.',
-        'Sales Order dan **invoice DP** (sesuai DP di quotation) terbit otomatis, dan lead menjadi **Won**. Bila quotation **tanpa DP**, tidak ada invoice DP dan WO bisa langsung dibuat.',
+        'Isi **Tanggal event** dan **Link Google Drive** (desain dari pelanggan), lalu **Buat Draft SO**.',
+        'Terbentuk **Draft Sales Order** dengan item & DP yang sama. Lanjutkan cek desain dan **Konfirmasi Pesanan & Persetujuan Desain** di halaman SO; saat itu lead menjadi **Won**, invoice DP terbit dan Work Order dibuat.',
       ] },
       { t: 'list', items: [
         'Bila customer menolak, klik **Ditolak**.',
@@ -232,33 +239,41 @@ export const GUIDE: Section[] = [
   },
   {
     id: 'sales-order', group: 'Penjualan', title: 'Sales Order (SO)', module: 'sales-order', roles: ALL,
-    summary: 'Pesanan yang sudah disetujui: desain, invoice, produksi, PO proyek, pengiriman dan margin.',
-    access: { owner: 'Kelola', sales: 'Ubah, tandai terkirim', production: 'Lihat' },
+    summary: 'Pesanan dari Draft sampai Order Selesai: persetujuan desain, izin produksi, tagihan, penyerahan dan partnership.',
+    access: { owner: 'Kelola, izin produksi, kembalikan ke Draft', sales: 'Buat, konfirmasi, ajukan izin, serahkan', production: 'Lihat' },
     blocks: [
-      { t: 'p', text: 'SO dibuat dari quotation yang diterima. Kolom DP di daftar: **Menunggu DP**, **DP Lunas**, **Boleh mulai** (diizinkan Owner / DP sebagian), atau **Tanpa DP**.' },
-      { t: 'list', title: 'Isi halaman SO', items: [
-        '**Tanggal event** dan **Link Google Drive** desain: bisa diubah lalu **Simpan**. Tim produksi membuka desain dari sini.',
-        '**Item & harga** bisa diubah selama DP belum dibayar. Setelah DP dibayar atau invoice pelunasan terbit, item terkunci.',
-        '**Pembayaran & mulai produksi:** ubah **Uang muka (DP)** (persen / nominal / tanpa DP) selama DP belum dibayar. Owner mengatur **Syarat mulai produksi**: tunggu DP lunas, boleh setelah DP dibayar sebagian, atau boleh mulai tanpa menunggu DP (isi alasannya). Klik **Simpan**.',
-        '**Invoice:** daftar invoice DP & Pelunasan beserta statusnya.',
-        '**Produksi:** tombol **Buat Work Order** muncul setelah SO siap produksi.',
-        '**PO Proyek** (Owner): tombol **Buat PO Proyek** untuk barang maklun pesanan ini.',
-        '**HPP & Margin proyek:** bahan baku (WO), PO maklun proyek, barang dari stok, total HPP dan margin kotor.',
-        '**Cetak SO** dan **Surat Jalan** untuk dokumen fisik.',
+      { t: 'p', text: 'SO dibuat dengan **+ Buat Order** (dari menu Sales Order, Lead atau Kontak) atau dari quotation yang diterima, dan selalu dimulai sebagai **Draft**. Kolom **Tahap** di daftar: Draft, Menunggu DP / Menunggu Persetujuan Owner, Produksi / siap diserahkan, Dikirim, Order Selesai.' },
+      { t: 'steps', title: 'Draft → konfirmasi pesanan', items: [
+        'Isi item (produk, spesifikasi di deskripsi, jumlah, harga), **Deadline**, **File desain final** dan **Versi desain final**, lalu **Simpan**. Checklist di atas halaman menunjukkan apa yang belum lengkap.',
+        'Kirim ringkasan pesanan & desain final ke pelanggan. Bila pelanggan minta perubahan, perbaiki lalu kirim ulang.',
+        'Setelah pelanggan setuju, klik **Konfirmasi Pesanan & Persetujuan Desain**, pilih cara persetujuan (WhatsApp / email / tanda tangan), isi **bukti persetujuan** (link screenshot / dokumen), lalu konfirmasi.',
+        'Otomatis: lead menjadi **Won**, invoice DP terbit, Work Order dibuat dengan status **Menunggu Izin Produksi**, dan isi pesanan terkunci.',
       ] },
-      { t: 'steps', title: 'Mengirim barang', items: [
-        'Pastikan syaratnya terpenuhi: **syarat DP**, **Work Order Selesai** (bila ada produk produksi sendiri), dan **semua PO proyek sudah Diterima**.',
-        'Cetak **Surat Jalan** untuk kurir/penerima.',
-        'Klik **Tandai Barang Terkirim**.',
-        'Sistem mencatat tanggal kirim, mengurangi stok barang yang diambil dari gudang, dan **menerbitkan invoice Pelunasan** otomatis (jatuh tempo {pelDue} hari).',
+      { t: 'steps', title: 'Izin produksi', items: [
+        'Normal: setelah DP sesuai kesepakatan terverifikasi (dicocokkan di Mutasi Bank), status berubah menjadi **Siap Produksi** dengan sendirinya.',
+        'DP belum dibayar atau kurang, tetapi produksi perlu dimulai: klik **Ajukan produksi tanpa menunggu DP**, isi **alasan** dan **tanggal komitmen pembayaran**. Sistem mencatat nilai yang sudah terverifikasi dan sisa tagihan.',
+        'Owner klik **Tinjau permohonan** → **Setujui produksi** atau **Tolak** (wajib isi alasan; produksi ditahan dan DP di-follow up).',
+        'Izin hanya membuka produksi: invoice tetap ditagih dan barang tidak diserahkan sebelum lunas.',
+      ] },
+      { t: 'steps', title: 'Tagih sisa & serahkan barang', items: [
+        'Invoice pelunasan terbit otomatis saat semua WO menjadi **Produk Jadi**. Bisa juga diterbitkan lebih awal dengan **Tagih sisa pembayaran**.',
+        'Panel **Penyerahan barang** menampilkan syarat: izin produksi, Produk Jadi, barang maklun diterima, tagihan pelunasan terbit, **semua invoice lunas terverifikasi**, dan (partnership) **follow sudah dicek**.',
+        'Klik **Serahkan Barang** → **Diambil pelanggan** (isi nama penerima & bukti serah terima: langsung **Order Selesai**) atau **Dikirim lewat kurir** (isi kurir & nomor resi).',
+        'Untuk barang yang dikirim, setelah sampai klik **Konfirmasi Barang Diterima** (nama penerima & bukti) → **Order Selesai**.',
+      ] },
+      { t: 'steps', title: 'Order partnership', items: [
+        'Centang **Order partnership**, pilih **PIC partnership**, tentukan kewajiban **follow** dan/atau **konten & collab**, serta **batas konten tayang**. Klik **Simpan**.',
+        'Sebelum serah terima: cek follow pelanggan lalu klik **Follow sudah dicek**.',
+        'Setelah Order Selesai: follow up konten & collab. Dashboard mengingatkan PIC sampai konten tayang. Isi link konten lalu klik **Konten tayang & collab aktif** → **Partnership Selesai**.',
       ] },
       { t: 'list', items: [
-        '**Batalkan SO** hanya bisa selama DP belum lunas.',
-        'Label **… · siap produksi** (DP Lunas, Tanpa DP, Diizinkan Owner, atau DP dibayar sebagian) berarti tim produksi sudah boleh mulai.',
-        'Diizinkan mulai tanpa DP tidak menghapus tagihan: invoice DP tetap ditagih dan sisanya di invoice pelunasan.',
+        '**Kembalikan ke Draft** (Owner): bila pelanggan minta perubahan setelah menyetujui. Hanya bila belum ada pembayaran dan produksi belum mulai; pesanan perlu disetujui ulang.',
+        '**Batalkan SO** hanya bisa selama belum ada pembayaran dan barang belum diserahkan.',
+        '**Uang muka (DP)** (persen / nominal / tanpa DP) bisa diubah selama belum ada pembayaran.',
+        '**HPP & Margin proyek:** bahan baku (WO), PO maklun proyek, barang dari stok, total HPP dan margin kotor. **Cetak SO** dan **Surat Jalan** (berisi kurir & resi) untuk dokumen fisik.',
       ] },
       { t: 'p', needs: 'whatsapp', text: '**Kirim SO** dan **Kirim Surat Jalan** mengirim dokumen sebagai PDF lewat WhatsApp.' },
-      { t: 'warn', text: 'Tombol **Tandai Barang Terkirim** abu-abu? Salah satu syarat di atas belum terpenuhi. Cek panel **Pembayaran & mulai produksi**, tahap WO di panel Produksi, dan status PO proyek.' },
+      { t: 'warn', text: 'Tombol **Serahkan Barang** abu-abu? Lihat checklist di panel Penyerahan barang: biasanya invoice belum lunas terverifikasi atau WO belum lolos QC.' },
     ],
   },
   {
@@ -267,7 +282,7 @@ export const GUIDE: Section[] = [
     access: { owner: 'Kelola & cocokkan pembayaran', sales: 'Lihat & cetak', production: 'Lihat' },
     blocks: [
       { t: 'list', items: [
-        'Invoice **tidak dibuat manual**. **Invoice DP** terbit saat SO dibuat; **invoice Pelunasan** terbit saat barang ditandai terkirim.',
+        'Invoice **tidak diketik manual**. **Invoice DP** terbit saat pesanan dikonfirmasi pelanggan; **invoice Pelunasan** terbit saat semua WO menjadi Produk Jadi atau saat Sales klik **Tagih sisa pembayaran**.',
         'Status: **Belum Dibayar**, **Dibayar Sebagian**, **Lunas**. Invoice lunas tercetak dengan cap **LUNAS**.',
         'Filter **Termin** (DP / Pelunasan) dan **Jatuh tempo** (lewat jatuh tempo / 7 hari ke depan) membantu penagihan.',
         'Di halaman invoice: **Cetak / PDF** dan **Lihat SO**. Rekening tujuan pembayaran diambil dari Pengaturan → Perusahaan & Dokumen.',
@@ -288,7 +303,7 @@ export const GUIDE: Section[] = [
     access: { owner: 'Lihat', sales: 'Lihat', production: 'Lihat' },
     blocks: [
       { t: 'list', items: [
-        'Tahapan: Lead → Quotation → SO → Invoice DP → Produksi (WO) → PO maklun → Pengiriman → Pelunasan → Selesai.',
+        'Tahapan: Lead → Quotation (bila ada) → Sales Order (Draft → disetujui) → Invoice DP → Izin Produksi → Produksi & QC → PO maklun → Pelunasan → Penyerahan → Order Selesai → Partnership (bila ada).',
         'Klik baris untuk melihat detail tiap tahap (tanggal & jam), lalu klik tahap untuk membuka dokumennya.',
         'Tahap yang terlambat diberi tanda. Gunakan filter **Status**, **Tahap sekarang** dan **Periode**.',
         'Quotation yang masih terbuka juga ikut tampil, jadi peluang yang belum menjadi SO tetap terpantau.',
@@ -305,11 +320,17 @@ export const GUIDE: Section[] = [
     blocks: [
       { t: 'steps', title: 'Membuat WO', items: [
         'Klik **+ Work Order** (atau **Buat Work Order** di halaman SO).',
-        'Pilih **Sales Order (siap produksi)**. Yang muncul: SO yang DP-nya lunas, tanpa DP, atau diizinkan Owner mulai lebih dulu.',
+        'Biasanya tidak perlu: WO **dibuat otomatis** saat pesanan dikonfirmasi pelanggan. Tombol ini untuk WO tambahan.',
+        'Pilih **Sales Order** yang sudah dikonfirmasi pelanggan.',
         'Isi **Target selesai**, pilih **Tim produksi** (boleh lebih dari satu orang), dan **Catatan produksi** (mis. warna tali navy, kait oval, packing per 50 pcs).',
         'Klik **Buat WO**, lalu **Cetak SPK** untuk lembar kerja di lantai produksi.',
       ] },
-      { t: 'p', text: 'Tahapan WO saat ini: **{woStages}**. Di halaman WO, gunakan tombol tahap berikutnya untuk memajukan WO (dan tombol tahap sebelumnya bila perlu mundur). Tahap terakhir: **Tandai Selesai**.' },
+      { t: 'p', text: 'Tahapan WO: **Menunggu Izin Produksi** (tampil dengan alasan: Menunggu DP / Menunggu Persetujuan Owner) → **{woStages}**. Klik **Mulai Produksi** setelah izin terbit, lalu **Lanjut ke QC & Packing**.' },
+      { t: 'steps', title: 'QC & Packing', items: [
+        'Di tahap QC & Packing, centang **Jumlah sesuai pesanan**, **Spesifikasi & desain sesuai**, dan **Packing selesai**.',
+        'Semua sesuai → **QC lolos · Produk Jadi**. Invoice pelunasan terbit otomatis bila semua WO pesanan itu sudah Produk Jadi.',
+        'Ada yang tidak sesuai → tulis temuan lalu **QC tidak lolos · perbaiki produksi**: WO kembali ke Produksi, lalu QC ulang. Riwayat mencatat temuannya.',
+      ] },
       { t: 'steps', title: 'Mencatat pemakaian bahan baku', items: [
         'Di bagian **Pemakaian bahan baku**, pilih bahan dan isi qty, lalu **Catat**.',
         'Stok bahan berkurang otomatis dan biayanya menjadi HPP pesanan.',
@@ -682,7 +703,7 @@ export const GUIDE: Section[] = [
         'Buka **Dashboard → Perlu tindakan** dan kartu **Perlu tindakan** di Lead.',
         'Catat setiap lead baru di hari yang sama, lengkap dengan sumber dan tanggal event.',
         'Setelah menghubungi customer, isi **Riwayat & tindak lanjut** dan tanggal tindak lanjut berikutnya.',
-        'Tandai quotation **Terkirim** setelah dikirim; klik **Diterima → Buat SO** begitu customer setuju.',
+        'Tandai quotation **Terkirim** setelah dikirim; klik **Diterima → Buat SO** begitu customer setuju (atau **+ Buat Order** dari lead bila tanpa quotation).',
         'Pantau **Invoice** lewat jatuh tempo dan ingatkan customer.',
       ] },
       { t: 'list', only: ['production'], title: 'Produksi: setiap hari', items: [
@@ -716,7 +737,8 @@ export const GUIDE: Section[] = [
     blocks: [
       { t: 'faq', items: [
         ['Tombol "Buat Work Order" / "Buat PO Proyek" tidak muncul atau SO tidak ada di pilihan.', 'DP pesanan itu belum lunas. Owner perlu mencatat transfer DP di Mutasi Bank dan mencocokkannya ke invoice DP. Setelah itu SO berlabel "DP Lunas · siap produksi".'],
-        ['Tombol "Tandai Barang Terkirim" tidak bisa diklik.', 'Cek tiga syarat: DP lunas, Work Order sudah Selesai (bila ada produk produksi sendiri), dan semua PO proyek pesanan itu sudah Diterima.'],
+        ['Tombol "Serahkan Barang" tidak bisa diklik.', 'Lihat checklist Penyerahan barang di halaman SO: Produk Jadi (QC lolos), PO maklun diterima, tagihan pelunasan terbit, semua invoice lunas terverifikasi, dan follow partnership sudah dicek.'],
+        ['WO tidak bisa mulai produksi.', 'WO masih Menunggu Izin Produksi: DP belum terverifikasi atau permohonan tanpa DP belum disetujui Owner. Alasannya tertulis di WO dan SO.'],
         ['Quotation tidak bisa diubah.', 'Quotation yang sudah Terkirim dikunci. Klik "Buat Revisi" untuk membuat versi baru; versi lama tetap tersimpan.'],
         ['Item atau harga di Sales Order terkunci.', 'Item SO terkunci setelah DP dibayar agar tagihan tetap konsisten. Bila memang harus berubah, hubungi Owner.'],
         ['Muncul pesan stok tidak cukup / tidak boleh minus.', 'Stok di sistem kurang dari yang dipakai. Terima PO yang barangnya sudah datang, atau lakukan penyesuaian stok (stok opname) di Produk & Stok.'],
@@ -738,7 +760,10 @@ export const GUIDE: Section[] = [
         ['SLA', 'Batas hari maksimal lead boleh berada di satu tahap'],
         ['Quotation (QT)', 'Surat penawaran harga ke customer'],
         ['Sales Order (SO)', 'Pesanan yang sudah disetujui customer'],
-        ['DP', 'Uang muka {dp}% dari nilai pesanan, syarat mulai produksi'],
+        ['DP', 'Uang muka sesuai kesepakatan (default {dp}%); terverifikasi → WO Siap Produksi'],
+        ['Izin produksi', 'Persetujuan Owner untuk mulai produksi sebelum DP terverifikasi'],
+        ['Produk Jadi', 'WO lolos QC: jumlah & spesifikasi sesuai, packing selesai'],
+        ['Order Selesai', 'Barang sudah diterima pelanggan (diambil atau dikirim & dikonfirmasi)'],
         ['Pelunasan', 'Sisa tagihan setelah DP, terbit saat barang dikirim'],
         ['Invoice', 'Tagihan ke customer (DP atau Pelunasan)'],
         ['Work Order (WO) / SPK', 'Perintah kerja produksi untuk satu SO; SPK adalah lembar cetaknya'],

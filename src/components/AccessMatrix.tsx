@@ -77,7 +77,7 @@ export function AccessMatrix() {
         <div><b className="text-ink">Aturan alur yang berlaku untuk semua peran</b>
           <ul className="mt-1 list-disc space-y-0.5 pl-4">
             <li>Work Order dan PO maklun baru bisa dibuat setelah invoice DP lunas.</li>
-            <li>Pesanan baru bisa dikirim setelah semua WO selesai dan PO maklun diterima; invoice pelunasan terbit otomatis saat dikirim.</li>
+            <li>Pesanan dikonfirmasi setelah pelanggan menyetujui pesanan & desain final. Produksi mulai setelah DP terverifikasi atau izin Owner. Barang baru diserahkan setelah Produk Jadi (QC lolos) dan seluruh tagihan lunas terverifikasi.</li>
             <li>Uang masuk/keluar dicatat sebagai mutasi bank, lalu dicocokkan ke invoice, PO, atau akun biaya/pendapatan (Owner).</li>
           </ul>
         </div>

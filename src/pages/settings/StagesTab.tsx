@@ -150,7 +150,7 @@ export default function StagesTab() {
       <StageList kind="lead" title="Tahapan Lead (CRM)"
         desc="Kolom papan Lead. SLA = berapa hari maksimal lead boleh berada di tahap ini sebelum ditandai Lewat SLA (kosong = tanpa batas). Lead Baru, Won dan Lost adalah tahap sistem: Won otomatis saat quotation diterima." />
       <StageList kind="wo" title="Tahapan Work Order"
-        desc="Kolom papan Work Order. Progres = perkiraan persen pekerjaan yang sudah selesai saat WO di tahap ini; dipakai menghitung sisa beban di Kapasitas. Persiapan dan Selesai adalah tahap sistem: tanggal mulai tercatat saat WO keluar dari Persiapan, dan SO baru bisa dikirim setelah WO Selesai." />
+        desc="Kolom papan Work Order. Progres = perkiraan persen pekerjaan yang sudah selesai saat WO di tahap ini; dipakai menghitung sisa beban di Kapasitas. Siap Produksi, Produksi, QC & Packing dan Produk Jadi adalah tahap sistem (alur Enrico): WO keluar dari Siap Produksi hanya bila Sales Order sudah diizinkan produksi, dan Produk Jadi hanya lewat QC yang lolos. Tahap tambahan bisa disisipkan di antara Produksi dan QC." />
     </div>
   )
 }

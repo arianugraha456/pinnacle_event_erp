@@ -48,10 +48,10 @@ export const STAGES: Stage[] = [
   st('negotiation', 'Negosiasi', 'biru', 30, { sla_days: 7 }), st('won', 'Won', 'lime', 90, { is_system: true }), st('lost', 'Lost', 'hitam', 99, { is_system: true }),
 ]
 export const WO_STAGES: Stage[] = [
-  st('persiapan', 'Persiapan', 'abu', 10, { progress: 0, is_system: true, hint: 'Cek desain, siapkan bahan & PO' }),
-  st('produksi', 'Produksi', 'biru', 20, { progress: 40, hint: 'Cetak / sablon / jahit' }),
-  st('finishing', 'Finishing', 'biru-muda', 30, { progress: 80, hint: 'Pasang aksesoris, QC, packing' }),
-  st('selesai', 'Selesai', 'lime', 90, { progress: 100, is_system: true, hint: 'Siap kirim / diambil' }),
+  st('persiapan', 'Siap Produksi', 'abu', 10, { progress: 0, is_system: true, hint: 'Desain final & bahan siap; menunggu dikerjakan' }),
+  st('produksi', 'Produksi', 'biru', 20, { progress: 40, is_system: true, hint: 'Cetak / sablon / jahit' }),
+  st('qc', 'QC & Packing', 'biru-muda', 80, { progress: 80, is_system: true, hint: 'Cek jumlah & spesifikasi, QC, packing' }),
+  st('selesai', 'Produk Jadi', 'lime', 90, { progress: 100, is_system: true, hint: 'Jumlah & spesifikasi sesuai, QC lolos, packing selesai' }),
 ]
 export function setStages(kind: 'lead' | 'wo', rows: Stage[]) {
   const target = kind === 'lead' ? STAGES : WO_STAGES

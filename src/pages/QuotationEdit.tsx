@@ -253,19 +253,19 @@ export default function QuotationEdit() {
         ]} />
       </PrintDoc>
 
-      <Modal title="Quotation diterima: buat Sales Order" open={accepting} onClose={() => setAccepting(false)}>
+      <Modal title="Quotation diterima: buat Draft Sales Order" open={accepting} onClose={() => setAccepting(false)}>
         <p className="mb-4 text-sm text-slate-500">
-          Lead akan ditandai Won, Sales Order dibuat dengan item yang sama, {dp > 0 ? <>dan invoice {dpText} ({rupiah(dp)}) terbit otomatis.</> : <>tanpa invoice DP: Work Order bisa langsung dibuat, seluruh nilai ditagih di invoice pelunasan.</>}
+          Draft Sales Order dibuat dengan item yang sama ({dp > 0 ? <>{dpText} {rupiah(dp)}</> : 'tanpa DP'}). Lengkapi desain final di Draft SO, lalu klik "Konfirmasi Pesanan & Persetujuan Desain" setelah pelanggan setuju: saat itu lead menjadi Won, invoice DP terbit dan Work Order dibuat.
         </p>
         <div className="space-y-4">
           <Field label="Tanggal event"><input className="input" type="date" value={eventDate} onChange={(e) => setEventDate(e.target.value)} /></Field>
-          <Field label="Link Google Drive (desain / kriteria customer)">
+          <Field label="Link Google Drive (desain dari pelanggan)">
             <input className="input" type="url" placeholder="https://drive.google.com/…" value={driveLink} onChange={(e) => setDriveLink(e.target.value)} />
           </Field>
         </div>
         <div className="mt-6 flex justify-end gap-2">
           <button className="btn btn-ghost" onClick={() => setAccepting(false)}>Batal</button>
-          <button className="btn btn-primary" disabled={busy} onClick={accept}>Buat Sales Order</button>
+          <button className="btn btn-primary" disabled={busy} onClick={accept}>Buat Draft SO</button>
         </div>
       </Modal>
     </div>

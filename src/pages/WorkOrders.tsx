@@ -10,11 +10,12 @@ import { PeriodFilter, Pick } from '../components/filters'
 import { ALL_TIME, inPeriod } from '../lib/period'
 import { downloadExcel } from '../lib/excel'
 import { errMsg, STAGE_CLS, tanggal, WO_STAGES, woStageLabel } from '../lib/format'
+import { waitReason } from '../components/DpEditor'
 import type { SalesOrder, WorkOrder } from '../lib/types'
 import type { Staff } from '../lib/capacity'
 import SearchSelect from '../components/SearchSelect'
 
-const SELECT = '*, sales_orders(so_number, event_date, total, contacts(name, organization_name)), work_order_staff(staff_id, production_staff(name))'
+const SELECT = '*, sales_orders(so_number, event_date, total, status, production_ready, release_status, contacts(name, organization_name)), work_order_staff(staff_id, production_staff(name))'
 export { STAGE_CLS }
 
 const today = () => new Date().toISOString().slice(0, 10)
@@ -33,9 +34,9 @@ export function CreateWorkOrder({ open, onClose, presetSo }: { open: boolean; on
     if (!open) return
     setError(null)
     supabase.from('production_staff').select('*').eq('is_active', true).order('name').then(({ data }) => setStaff((data as Staff[]) ?? []))
-    // SOs that are ready for production (DP rule met or released by the Owner), not cancelled, no WO yet
+    // confirmed orders (customer approved) without a WO yet; the WO waits for production permission if needed
     Promise.all([
-      supabase.from('sales_orders').select('*, contacts(name, organization_name)').eq('production_ready', true).neq('status', 'cancelled').order('event_date'),
+      supabase.from('sales_orders').select('*, contacts(name, organization_name)').eq('status', 'confirmed').is('delivered_at', null).order('event_date'),
       supabase.from('work_orders').select('sales_order_id'),
     ]).then(([{ data: s }, { data: w }]) => {
       const used = new Set((w ?? []).map((x) => x.sales_order_id))
@@ -141,7 +142,7 @@ export default function WorkOrders() {
           { header: 'Customer', value: (w) => customer(w), width: 32 },
           { header: 'SO', value: (w) => w.sales_orders?.so_number, width: 18 },
           { header: 'Tim', value: (w) => teamNames(w) },
-          { header: 'Tahap', value: (w) => woStageLabel(w.stage), width: 12 },
+          { header: 'Tahap', value: (w) => (w.stage === 'persiapan' && waitReason(w.sales_orders) ? `Menunggu Izin Produksi · ${waitReason(w.sales_orders)}` : woStageLabel(w.stage)), width: 18 },
           { header: 'Mulai', value: (w) => w.started_at, type: 'date' },
           { header: 'Target', value: (w) => w.target_date, type: 'date' },
           { header: 'Selesai', value: (w) => w.finished_at, type: 'date' },
@@ -157,9 +158,10 @@ export default function WorkOrders() {
       </ListToolbar>
 
       {view === 'kanban' ? (
-        <div className="grid auto-cols-[minmax(16rem,85vw)] grid-flow-col gap-4 overflow-x-auto pb-2 sm:auto-cols-[minmax(16rem,1fr)] lg:grid-flow-row lg:grid-cols-4 lg:overflow-visible lg:pb-0">
-          {WO_STAGES.map((s, idx) => {
-            const col = shown.filter((w) => w.stage === s.key)
+        <div className="grid auto-cols-[minmax(16rem,85vw)] grid-flow-col gap-4 overflow-x-auto pb-2 sm:auto-cols-[minmax(16rem,1fr)] lg:grid-flow-row lg:grid-cols-5 lg:overflow-visible lg:pb-0">
+          {[{ key: '__izin', label: 'Menunggu Izin Produksi', hint: 'Menunggu DP atau persetujuan Owner' }, ...WO_STAGES].map((s, idx) => {
+            const col = shown.filter((w) => s.key === '__izin' ? w.stage === 'persiapan' && !!waitReason(w.sales_orders)
+              : w.stage === s.key && !(s.key === 'persiapan' && waitReason(w.sales_orders)))
             return (
               <div key={s.key} className="flex min-h-[60vh] flex-col rounded-2xl bg-white/60 p-3 ring-1 ring-slate-100">
                 <div className="mb-3 flex items-start justify-between px-1">
@@ -179,6 +181,7 @@ export default function WorkOrders() {
                         {isLate(w) && <Badge cls="bg-night text-lime">Terlambat</Badge>}
                       </div>
                       <div className="mt-1 text-slate-600">{customer(w)}</div>
+                      {s.key === '__izin' && <div className="mt-1 text-xs font-semibold text-amber-800">{waitReason(w.sales_orders)}</div>}
                       <div className="mt-2 flex items-center justify-between text-xs text-slate-500">
                         <span className="flex items-center gap-1"><CalendarClock size={13} />{tanggal(w.target_date)}</span>
                         <span className="truncate pl-2">{teamNames(w)}</span>
@@ -207,7 +210,7 @@ export default function WorkOrders() {
                   <td className="td">{tanggal(w.started_at)}</td>
                   <td className="td">{tanggal(w.target_date)} {isLate(w) && <Badge cls="bg-night text-lime ml-1">Terlambat</Badge>}</td>
                   <td className="td">{tanggal(w.finished_at)}</td>
-                  <td className="td"><Badge cls={STAGE_CLS[w.stage]}>{woStageLabel(w.stage)}</Badge></td>
+                  <td className="td">{w.stage === 'persiapan' && waitReason(w.sales_orders) ? <Badge cls="bg-amber-100 text-amber-900">Menunggu Izin · {waitReason(w.sales_orders)}</Badge> : <Badge cls={STAGE_CLS[w.stage]}>{woStageLabel(w.stage)}</Badge>}</td>
                 </tr>
               ))}
             </tbody>

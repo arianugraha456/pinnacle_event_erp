@@ -28,10 +28,11 @@ function LeadForm({ lead, contacts, users, onSaved, onClose, reloadContacts }: {
     source: lead.source ?? 'instagram', priority: lead.priority ?? 'medium', stage: lead.stage ?? 'new',
     event_date: lead.event_date ?? '', product_interest: lead.product_interest ?? '',
     estimated_value: lead.estimated_value?.toString() ?? '', lost_reason: lead.lost_reason ?? '', notes: lead.notes ?? '',
-    customer_category: lead.customer_category ?? '',
+    customer_category: lead.customer_category ?? '', qty_estimate: lead.qty_estimate?.toString() ?? '', spec_notes: lead.spec_notes ?? '',
   })
   const [newContact, setNewContact] = useState(false)
   const [quotes, setQuotes] = useState<Quotation[]>([])
+  const [orders, setOrders] = useState<{ id: string; so_number: string; status: string; total: number }[]>([])
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const set = (k: string, v: string) => setF((p) => ({ ...p, [k]: v }))
@@ -40,6 +41,7 @@ function LeadForm({ lead, contacts, users, onSaved, onClose, reloadContacts }: {
   useEffect(() => {
     if (!lead.id) return
     supabase.from('quotations').select('*').eq('lead_id', lead.id).order('created_at').then(({ data }) => setQuotes((data as Quotation[]) ?? []))
+    supabase.from('sales_orders').select('id, so_number, status, total').eq('lead_id', lead.id).neq('status', 'cancelled').then(({ data }) => setOrders(data ?? []))
   }, [lead.id])
 
   const save = async (): Promise<string | null> => {
@@ -50,7 +52,8 @@ function LeadForm({ lead, contacts, users, onSaved, onClose, reloadContacts }: {
       contact_id: f.contact_id, sales_id: f.sales_id || null, source: f.source, priority: f.priority, stage: f.stage,
       event_date: f.event_date || null, product_interest: f.product_interest || null,
       estimated_value: f.estimated_value ? Number(f.estimated_value) : null,
-      lost_reason: f.stage === 'lost' ? f.lost_reason : null, notes: f.notes || null, customer_category: f.customer_category || null, updated_at: new Date().toISOString(),
+      lost_reason: f.stage === 'lost' ? f.lost_reason : null, notes: f.notes || null, customer_category: f.customer_category || null,
+      qty_estimate: f.qty_estimate ? Number(f.qty_estimate) : null, spec_notes: f.spec_notes || null, updated_at: new Date().toISOString(),
     }
     const { data, error } = lead.id
       ? await supabase.from('leads').update(payload).eq('id', lead.id).select().single()
@@ -82,6 +85,17 @@ function LeadForm({ lead, contacts, users, onSaved, onClose, reloadContacts }: {
     setBusy(false)
     if (error) return setError(errMsg(error))
     nav(`/quotation/${data.id}`)
+  }
+
+  // Deal without a quotation: the offer was made on WhatsApp, the order goes straight to a Draft SO
+  const makeOrder = async () => {
+    const id = await save()
+    if (!id) return
+    setBusy(true)
+    const { data, error } = await supabase.rpc('create_draft_order', { p_contact: f.contact_id, p_lead: id })
+    setBusy(false)
+    if (error) return setError(errMsg(error))
+    nav(`/sales-order/${data}`)
   }
 
   if (newContact)
@@ -122,8 +136,10 @@ function LeadForm({ lead, contacts, users, onSaved, onClose, reloadContacts }: {
         </select>
       </Field>
       <Field label="Produk yang diminati"><input className="input" placeholder="mis. Lanyard 2cm full print 200pcs" value={f.product_interest} onChange={(e) => set('product_interest', e.target.value)} /></Field>
+      <Field label="Perkiraan jumlah (pcs)"><input className="input" type="number" min="0" value={f.qty_estimate} onChange={(e) => set('qty_estimate', e.target.value)} /></Field>
+      <Field label="Spesifikasi yang diminta"><input className="input" placeholder="ukuran, bahan, warna, finishing" value={f.spec_notes} onChange={(e) => set('spec_notes', e.target.value)} /></Field>
       <Field label="Estimasi nilai (Rp)"><input className="input" type="number" min="0" value={f.estimated_value} onChange={(e) => set('estimated_value', e.target.value)} /></Field>
-      <Field label="Tanggal event"><input className="input" type="date" value={f.event_date} onChange={(e) => set('event_date', e.target.value)} /></Field>
+      <Field label="Deadline / tanggal event"><input className="input" type="date" value={f.event_date} onChange={(e) => set('event_date', e.target.value)} /></Field>
       <Field label="Sales PIC">
         <select className="input" value={f.sales_id} onChange={(e) => set('sales_id', e.target.value)}>
           <option value="">-</option>
@@ -132,8 +148,9 @@ function LeadForm({ lead, contacts, users, onSaved, onClose, reloadContacts }: {
       </Field>
       <Field label="Tahap">
         <select className="input" value={f.stage} onChange={(e) => set('stage', e.target.value)}>
-          {STAGES.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
+          {STAGES.filter((s) => s.key !== 'won' || lead.stage === 'won').map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
         </select>
+        {lead.stage !== 'won' && <p className="mt-1 text-[11px] text-slate-500">Lead menjadi Won otomatis saat pesanan dikonfirmasi pelanggan.</p>}
       </Field>
       {f.stage === 'lost' && (
         <Field label="Alasan lost *"><input className="input" value={f.lost_reason} onChange={(e) => set('lost_reason', e.target.value)} /></Field>
@@ -143,11 +160,17 @@ function LeadForm({ lead, contacts, users, onSaved, onClose, reloadContacts }: {
       {lead.id && (
         <div className="sm:col-span-2 rounded-lg bg-slate-50 p-4">
           <div className="mb-2 text-xs font-semibold uppercase text-slate-500">Quotation</div>
-          {quotes.length === 0 && <p className="text-sm text-slate-400">Belum ada quotation.</p>}
+          {quotes.length === 0 && <p className="text-sm text-slate-400">Belum ada quotation (boleh: penawaran cukup lewat WhatsApp).</p>}
           {quotes.map((q) => (
             <Link key={q.id} to={`/quotation/${q.id}`} className="flex items-center justify-between py-1 text-sm hover:text-brand">
               <span>{q.quotation_number} {q.revision > 0 && <span className="text-slate-400">rev.{q.revision}</span>}</span>
               <span className="flex items-center gap-3">{rupiah(q.total)}<Badge cls={QUOTATION_STATUS[q.status].cls}>{QUOTATION_STATUS[q.status].label}</Badge></span>
+            </Link>
+          ))}
+          {orders.length > 0 && <div className="mb-2 mt-3 text-xs font-semibold uppercase text-slate-500">Sales Order</div>}
+          {orders.map((o) => (
+            <Link key={o.id} to={`/sales-order/${o.id}`} className="flex items-center justify-between py-1 text-sm hover:text-brand">
+              <span>{o.so_number}</span><span className="flex items-center gap-3">{rupiah(o.total)}<Badge cls="bg-slate-100 text-ink">{o.status === 'draft' ? 'Draft' : 'Dikonfirmasi'}</Badge></span>
             </Link>
           ))}
         </div>
@@ -155,7 +178,10 @@ function LeadForm({ lead, contacts, users, onSaved, onClose, reloadContacts }: {
 
       {editable && (
         <div className="sm:col-span-2 flex justify-between gap-2">
-          <button type="button" className="btn btn-lime" disabled={busy || f.stage === 'lost'} onClick={makeQuotation}>+ Buat Quotation</button>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="btn btn-lime" disabled={busy || f.stage === 'lost' || orders.length > 0} onClick={makeOrder} title="Deal tanpa quotation: langsung buat Draft Sales Order">+ Buat Order</button>
+            <button type="button" className="btn btn-ghost" disabled={busy || f.stage === 'lost'} onClick={makeQuotation}>+ Quotation (bila perlu)</button>
+          </div>
           <div className="flex gap-2">
             <button type="button" className="btn btn-ghost" onClick={onClose}>Batal</button>
             <button className="btn btn-primary" disabled={busy}>Simpan</button>

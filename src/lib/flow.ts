@@ -5,7 +5,7 @@ import { INVOICE_STATUS, leadStage, QUOTATION_STATUS, tanggal, woStage } from '.
 /** One deal from lead to done: the documents that belong together. */
 export interface FlowLead { id: string; stage: string; created_at?: string; stage_changed_at?: string | null }
 export interface FlowQuote { id: string; quotation_number: string; status: string; revision: number; parent_id: string | null; lead_id: string | null; contact_id: string; total: number; created_at: string; updated_at?: string; contacts?: { name: string; organization_name: string | null } | null }
-export interface FlowSo { id: string; so_number: string; status: string; quotation_id: string | null; lead_id: string | null; contact_id: string; total: number; event_date: string | null; delivered_at: string | null; created_at: string; contacts?: { name: string; organization_name: string | null } | null }
+export interface FlowSo { id: string; so_number: string; status: string; quotation_id: string | null; lead_id: string | null; contact_id: string; total: number; event_date: string | null; delivered_at: string | null; created_at: string; approved_at?: string | null; production_ready?: boolean; release_status?: string; released_at?: string | null; received_at?: string | null; handover_method?: string | null; is_partnership?: boolean; content_required?: boolean; content_done_at?: string | null; contacts?: { name: string; organization_name: string | null } | null }
 export interface FlowInvoice { id: string; invoice_number: string; invoice_type: 'dp' | 'pelunasan'; status: string; amount: number; amount_paid: number; sales_order_id: string; due_date: string | null; created_at?: string; paid_on?: string | null }
 export interface FlowWo { id: string; wo_number: string; stage: string; sales_order_id: string; target_date: string | null; finished_at: string | null; started_at?: string | null; created_at?: string }
 export interface FlowPo { id: string; po_number: string; status: string; total: number; amount_paid: number; paid_at: string | null; sales_order_id: string | null; received_at: string | null }
@@ -40,20 +40,29 @@ export function buildSteps(d: Deal): Step[] {
         ...(quote.status === 'accepted' && quote.updated_at ? { at: quote.updated_at, atLabel: 'Diterima' } : { at: quote.created_at, atLabel: 'Dibuat' }) }
     : { key: 'quotation', label: 'Quotation', ids: [], sub: so ? 'Langsung SO' : 'Belum dibuat', state: so ? 'done' : 'pending' })
   steps.push(so
-    ? { key: 'so', label: 'Sales Order', ids: [so.id], to: `/sales-order/${so.id}`, sub: `${so.so_number}${so.event_date ? ` · event ${tanggal(so.event_date)}` : ''}`, state: so.status === 'confirmed' ? 'done' : 'active', at: so.created_at, atLabel: 'Dibuat' }
+    ? { key: 'so', label: 'Sales Order', ids: [so.id], to: `/sales-order/${so.id}`,
+        sub: `${so.so_number} · ${so.status === 'draft' ? 'Draft: cek pesanan & desain' : 'Disetujui pelanggan'}${so.event_date ? ` · deadline ${tanggal(so.event_date)}` : ''}`,
+        state: so.status === 'confirmed' ? 'done' : 'active',
+        ...(so.approved_at ? { at: so.approved_at, atLabel: 'Disetujui' } : { at: so.created_at, atLabel: 'Dibuat' }) }
     : { key: 'so', label: 'Sales Order', ids: [], sub: d.so?.status === 'cancelled' ? 'Dibatalkan' : 'Belum ada', state: 'pending' })
-  steps.push(dp
-    ? { key: 'dp', label: 'Invoice DP', ids: [dp.id], to: `/invoice/${dp.id}`, sub: `${dp.invoice_number} · ${INVOICE_STATUS[dp.status]?.label}`,
-        state: dpPaid ? 'done' : 'active', late: !dpPaid && !!dp.due_date && dp.due_date < today(),
-        ...(dpPaid && dp.paid_on ? { at: dp.paid_on, atLabel: 'Lunas' } : { at: dp.created_at, atLabel: 'Terbit' }) }
-    : { key: 'dp', label: 'Invoice DP', ids: [], sub: 'Belum terbit', state: 'pending' })
+  const confirmed = so?.status === 'confirmed'
+  if (dp || !so || so.status === 'draft')
+    steps.push(dp
+      ? { key: 'dp', label: 'Invoice DP', ids: [dp.id], to: `/invoice/${dp.id}`, sub: `${dp.invoice_number} · ${INVOICE_STATUS[dp.status]?.label}`,
+          state: dpPaid ? 'done' : 'active', late: !dpPaid && !!dp.due_date && dp.due_date < today(),
+          ...(dpPaid && dp.paid_on ? { at: dp.paid_on, atLabel: 'Lunas' } : { at: dp.created_at, atLabel: 'Terbit' }) }
+      : { key: 'dp', label: 'Invoice DP', ids: [], sub: 'Terbit saat pesanan dikonfirmasi', state: 'pending' })
+  const ready = !!so?.production_ready
+  steps.push({ key: 'izin', label: 'Izin Produksi', ids: so ? [so.id] : [], to: so ? `/sales-order/${so.id}` : undefined,
+    sub: !confirmed ? 'Menunggu konfirmasi pesanan' : ready ? (so?.release_status === 'approved' ? 'Disetujui Owner tanpa menunggu DP' : dp ? 'DP terverifikasi' : 'Tanpa DP') : so?.release_status === 'requested' ? 'Menunggu Persetujuan Owner' : 'Menunggu DP',
+    state: ready ? 'done' : confirmed ? 'active' : 'pending', ...(ready && so?.release_status === 'approved' && so.released_at ? { at: so.released_at, atLabel: 'Diizinkan' } : {}) })
   steps.push(wos.length
-    ? { key: 'wo', label: 'Produksi', ids: wos.map((w) => w.id), to: `/work-order/${wos[0].id}`,
-        sub: wos.map((w) => `${w.wo_number} · ${woStage(w.stage)?.label ?? w.stage}`).join(', '),
-        ...(wosDone ? { at: wos.map((w) => w.finished_at ?? '').sort().pop() || null, atLabel: 'Selesai' }
+    ? { key: 'wo', label: 'Produksi & QC', ids: wos.map((w) => w.id), to: `/work-order/${wos[0].id}`,
+        sub: wos.map((w) => `${w.wo_number} · ${!ready && w.stage === 'persiapan' ? 'Menunggu Izin Produksi' : woStage(w.stage)?.label ?? w.stage}`).join(', '),
+        ...(wosDone ? { at: wos.map((w) => w.finished_at ?? '').sort().pop() || null, atLabel: 'Produk Jadi' }
           : { at: wos.find((w) => w.started_at)?.started_at ?? wos[0].created_at, atLabel: wos.some((w) => w.started_at) ? 'Mulai' : 'Dibuat' }),
-        state: wosDone ? 'done' : 'active', late: !wosDone && wos.some((w) => w.stage !== 'selesai' && !!w.target_date && w.target_date < today()) }
-    : { key: 'wo', label: 'Produksi', ids: [], sub: so && dpPaid ? 'Siap dibuatkan WO' : 'Menunggu DP', state: so && dpPaid ? 'active' : 'pending' })
+        state: wosDone ? 'done' : ready ? 'active' : 'pending', late: !wosDone && wos.some((w) => w.stage !== 'selesai' && !!w.target_date && w.target_date < today()) }
+    : { key: 'wo', label: 'Produksi & QC', ids: [], sub: confirmed ? 'Tanpa produksi internal' : 'WO dibuat saat pesanan dikonfirmasi', state: confirmed ? 'done' : 'pending' })
   if (pos.length) {
     const received = pos.every((p) => p.status === 'received')
     const paid = pos.every((p) => !!p.paid_at)
@@ -61,29 +70,40 @@ export function buildSteps(d: Deal): Step[] {
       sub: `${pos.length} PO · ${received ? (paid ? 'diterima & lunas' : 'diterima, belum lunas') : 'menunggu barang'}`,
       state: received ? 'done' : 'active', ...(received ? { at: pos.map((p) => p.received_at ?? '').sort().pop() || null, atLabel: 'Diterima' } : {}) })
   }
-  steps.push(so?.delivered_at
-    ? { key: 'kirim', label: 'Pengiriman', ids: [so.id], to: `/sales-order/${so.id}`, sub: 'Terkirim', state: 'done', at: so.delivered_at, atLabel: 'Terkirim' }
-    : { key: 'kirim', label: 'Pengiriman', ids: [], to: so ? `/sales-order/${so.id}` : undefined, sub: wosDone ? 'Siap dikirim' : 'Belum dikirim', state: wosDone ? 'active' : 'pending' })
+  const allPaid = d.invoices.length > 0 && d.invoices.every((i) => i.status === 'paid') && d.invoices.reduce((a, i) => a + Number(i.amount), 0) >= Number(so?.total ?? 0)
+  const goodsReady = confirmed && (wos.length === 0 || wosDone) && pos.every((p) => p.status === 'received')
   steps.push(pl
     ? { key: 'pelunasan', label: 'Pelunasan', ids: [pl.id], to: `/invoice/${pl.id}`, sub: `${pl.invoice_number} · ${INVOICE_STATUS[pl.status]?.label}`,
         state: pl.status === 'paid' ? 'done' : 'active', late: pl.status !== 'paid' && !!pl.due_date && pl.due_date < today(),
         ...(pl.status === 'paid' && pl.paid_on ? { at: pl.paid_on, atLabel: 'Lunas' } : { at: pl.created_at, atLabel: 'Terbit' }) }
-    : { key: 'pelunasan', label: 'Pelunasan', ids: [], sub: 'Terbit saat dikirim', state: 'pending' })
-  const finished = !!so?.delivered_at && pl?.status === 'paid'
-  steps.push({ key: 'selesai', label: 'Selesai', ids: [], sub: finished ? 'Semua tahap tuntas' : '', state: finished ? 'done' : 'pending',
-    ...(finished ? { at: [so?.delivered_at ?? '', pl?.paid_on ?? ''].sort().pop() || null, atLabel: 'Tuntas' } : {}) })
+    : { key: 'pelunasan', label: 'Pelunasan', ids: [], sub: allPaid ? 'Sudah lunas di DP' : 'Ditagih setelah Produk Jadi', state: allPaid ? 'done' : goodsReady ? 'active' : 'pending' })
+  steps.push(so?.delivered_at
+    ? { key: 'kirim', label: 'Penyerahan', ids: [so.id], to: `/sales-order/${so.id}`,
+        sub: so.handover_method === 'diambil' ? 'Diambil pelanggan' : so.received_at ? 'Dikirim & diterima' : 'Dikirim, menunggu diterima',
+        state: so.received_at ? 'done' : 'active', at: so.received_at ?? so.delivered_at, atLabel: so.received_at ? 'Diterima' : 'Dikirim' }
+    : { key: 'kirim', label: 'Penyerahan', ids: [], to: so ? `/sales-order/${so.id}` : undefined,
+        sub: goodsReady ? (allPaid ? 'Siap diserahkan' : 'Ditahan sampai lunas') : 'Belum', state: goodsReady && allPaid ? 'active' : 'pending' })
+  const finished = !!so?.received_at
+  steps.push({ key: 'selesai', label: 'Order Selesai', ids: [], sub: finished ? 'Barang diterima pelanggan' : '', state: finished ? 'done' : 'pending',
+    ...(finished ? { at: so?.received_at, atLabel: 'Selesai' } : {}) })
+  if (so?.is_partnership && so.content_required) {
+    steps.push({ key: 'partnership', label: 'Partnership', ids: [so.id], to: `/sales-order/${so.id}`,
+      sub: so.content_done_at ? 'Konten tayang & collab aktif' : 'Menunggu konten tayang', state: so.content_done_at ? 'done' : finished ? 'active' : 'pending',
+      ...(so.content_done_at ? { at: so.content_done_at, atLabel: 'Selesai' } : {}) })
+  }
   return steps
 }
 
 export function flowSummary(steps: Step[]) {
   const done = steps.filter((s) => s.state === 'done').length
   const current = steps.find((s) => s.state === 'active') ?? steps.find((s) => s.state === 'pending')
-  const finished = steps[steps.length - 1]?.state === 'done'
+  const main = steps.filter((s) => s.key !== 'partnership')
+  const finished = main[main.length - 1]?.state === 'done'
   return { done, total: steps.length, pct: Math.round((done / steps.length) * 100), current, finished, late: steps.some((s) => s.late) }
 }
 
 const Q_COLS = 'id, quotation_number, status, revision, parent_id, lead_id, contact_id, total, created_at, updated_at'
-const SO_COLS = 'id, so_number, status, quotation_id, lead_id, contact_id, total, event_date, delivered_at, created_at'
+export const SO_COLS = 'id, so_number, status, quotation_id, lead_id, contact_id, total, event_date, delivered_at, created_at, approved_at, production_ready, release_status, released_at, received_at, handover_method, is_partnership, content_required, content_done_at'
 
 /** Load the deal around any one of its documents. */
 export async function loadDeal(ref: { soId?: string; quotationId?: string; leadId?: string }): Promise<Deal | null> {

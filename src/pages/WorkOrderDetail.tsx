@@ -10,11 +10,12 @@ import { saveWoTeam } from '../lib/team'
 import { PrintDoc, PrintItems, PrintNote, PrintSignatures } from '../components/PrintDoc'
 import { angka, errMsg, rupiah, tanggal, WO_STAGES, woStageLabel } from '../lib/format'
 import { isLate, STAGE_CLS } from './WorkOrders'
+import { waitReason } from '../components/DpEditor'
 import type { Staff } from '../lib/capacity'
 import type { Contact, Item, MaterialUsage, Product, SalesOrder, WorkOrder } from '../lib/types'
 import SearchSelect from '../components/SearchSelect'
 
-interface StageLog { id: string; from_stage: string | null; to_stage: string; changed_at: string; app_users?: { full_name: string } | null }
+interface StageLog { id: string; from_stage: string | null; to_stage: string; changed_at: string; note?: string | null; app_users?: { full_name: string } | null }
 
 export default function WorkOrderDetail() {
   const { id } = useParams()
@@ -32,6 +33,7 @@ export default function WorkOrderDetail() {
   const [use, setUse] = useState({ product_id: '', qty: '' })
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [qc, setQc] = useState({ qty: false, spec: false, pack: false, note: '' })
   const editable = canProduce(user)
 
   const load = useCallback(async () => {
@@ -77,6 +79,10 @@ export default function WorkOrderDetail() {
   const revenue = Number(so.total)
   const margin = revenue - hpp
   const enteredAt = (stage: string) => logs.filter((l) => l.to_stage === stage).at(-1)
+  const waiting = waitReason(so)
+  // Produk Jadi is reached only through a passed QC; the Owner/production cannot click past QC
+  const nextBtn = next && next.key !== 'selesai' && !(waiting && wo.stage === 'persiapan') ? next : null
+  const prevBtn = prev && wo.stage !== 'selesai' ? prev : null
 
   const run = async (fn: () => PromiseLike<{ error: unknown }>) => {
     setBusy(true)
@@ -87,6 +93,11 @@ export default function WorkOrderDetail() {
     setBusy(false)
   }
 
+  const recordQc = (pass: boolean) => run(async () => {
+    const r = await supabase.rpc('record_wo_qc', { p_wo: wo.id, p_qty_ok: qc.qty, p_spec_ok: qc.spec, p_packing_done: qc.pack, p_pass: pass, p_note: qc.note || null })
+    if (!r.error) setQc({ qty: false, spec: false, pack: false, note: '' })
+    return r
+  })
   const moveStage = (stage: string) => run(() => supabase.from('work_orders').update({ stage }).eq('id', wo.id))
   const saveInfo = () => run(() => supabase.from('work_orders').update({
     target_date: form.target_date || null, notes: form.notes || null, drive_link: form.drive_link || null,
@@ -107,19 +118,55 @@ export default function WorkOrderDetail() {
         title={wo.wo_number}
         subtitle={`${contact?.organization_name || contact?.name || ''} · ${so.so_number}`}
         actions={<>
-          <Badge cls={`${STAGE_CLS[wo.stage]} self-center`}>{woStageLabel(wo.stage)}</Badge>
+          {waiting && wo.stage === 'persiapan'
+            ? <Badge cls="bg-amber-100 text-amber-900 self-center">Menunggu Izin Produksi · {waiting}</Badge>
+            : <Badge cls={`${STAGE_CLS[wo.stage]} self-center`}>{woStageLabel(wo.stage)}</Badge>}
           {isLate(wo) && <Badge cls="bg-night text-lime self-center">Terlambat</Badge>}
           <button className="btn btn-ghost" onClick={() => window.print()}><Printer size={16} />Cetak SPK</button>
-          {editable && prev && <button className="btn btn-ghost" disabled={busy} onClick={() => moveStage(prev.key)}><ArrowLeft size={16} />{prev.label}</button>}
-          {editable && next && (
-            <button className={`btn ${next.key === 'selesai' ? 'btn-lime' : 'btn-primary'}`} disabled={busy} onClick={() => moveStage(next.key)}>
-              {next.key === 'selesai' ? <><Check size={16} />Tandai Selesai</> : <>Lanjut ke {next.label}<ArrowRight size={16} /></>}
+          {editable && prevBtn && <button className="btn btn-ghost" disabled={busy} onClick={() => moveStage(prevBtn.key)}><ArrowLeft size={16} />{prevBtn.label}</button>}
+          {editable && nextBtn && (
+            <button className="btn btn-primary" disabled={busy} onClick={() => moveStage(nextBtn.key)}>
+              {wo.stage === 'persiapan' ? <>Mulai Produksi<ArrowRight size={16} /></> : <>Lanjut ke {nextBtn.label}<ArrowRight size={16} /></>}
             </button>
           )}
         </>}
       />
       <ErrorBox error={error} />
       <DocFlow soId={so.id} current={wo.id} />
+      {waiting && wo.stage === 'persiapan' && (
+        <div className="no-print mb-6 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+          <b>Menunggu Izin Produksi · {waiting}.</b>{' '}
+          {waiting === 'Menunggu DP'
+            ? 'Produksi dimulai setelah DP sesuai kesepakatan terverifikasi. Bila perlu mulai lebih dulu, Sales bisa mengajukan "Produksi tanpa menunggu DP" di halaman Sales Order untuk diputuskan Owner.'
+            : 'Permohonan produksi tanpa menunggu DP sedang menunggu keputusan Owner.'}{' '}
+          <Link className="font-semibold underline" to={`/sales-order/${so.id}`}>Buka Sales Order</Link>
+        </div>
+      )}
+      {wo.stage === 'qc' && (
+        <div className="card no-print mb-6 p-6">
+          <h2 className="mb-1 font-semibold">QC & Packing</h2>
+          <p className="mb-4 text-xs text-slate-500">Produk Jadi = jumlah sesuai, spesifikasi sesuai, QC lolos, dan packing selesai. Bila tidak lolos, WO kembali ke Produksi untuk diperbaiki lalu di-QC ulang.{wo.qc_fail_count ? ` Sudah ${wo.qc_fail_count}× tidak lolos.` : ''}</p>
+          {wo.qc_note && wo.qc_fail_count ? <p className="mb-3 rounded-lg bg-slate-50 p-3 text-sm">Temuan QC terakhir: {wo.qc_note}</p> : null}
+          {editable ? (
+            <div className="space-y-3">
+              <div className="grid gap-2 md:grid-cols-3">
+                {([['qty', 'Jumlah sesuai pesanan'], ['spec', 'Spesifikasi & desain sesuai'], ['pack', 'Packing selesai']] as const).map(([k, l]) => (
+                  <label key={k} className="flex items-center gap-2 rounded-lg border border-slate-200 p-3 text-sm">
+                    <input type="checkbox" checked={qc[k]} onChange={(e) => setQc({ ...qc, [k]: e.target.checked })} />{l}
+                  </label>
+                ))}
+              </div>
+              <Field label="Catatan QC (wajib bila tidak lolos)">
+                <textarea className="input" rows={2} value={qc.note} onChange={(e) => setQc({ ...qc, note: e.target.value })} placeholder="mis. 5 pcs warna tali tidak sesuai" />
+              </Field>
+              <div className="flex flex-wrap gap-2">
+                <button className="btn btn-lime" disabled={busy || !(qc.qty && qc.spec && qc.pack)} onClick={() => recordQc(true)}><Check size={16} />QC lolos · Produk Jadi</button>
+                <button className="btn btn-danger" disabled={busy || !qc.note.trim()} onClick={() => recordQc(false)}>QC tidak lolos · perbaiki produksi</button>
+              </div>
+            </div>
+          ) : <p className="text-sm text-slate-500">Menunggu tim produksi mengisi hasil QC.</p>}
+        </div>
+      )}
 
       {/* stepper */}
       <div className="card no-print mb-6 p-6">
@@ -241,6 +288,7 @@ export default function WorkOrderDetail() {
               {logs.map((l) => (
                 <li key={l.id}>
                   <div className="font-semibold">{l.from_stage ? `${woStageLabel(l.from_stage)} → ${woStageLabel(l.to_stage)}` : 'WO dibuat'}</div>
+                  {l.note && <div className="text-xs">{l.note}</div>}
                   <div className="text-xs text-slate-500">{new Date(l.changed_at).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })}{l.app_users?.full_name ? ` · ${l.app_users.full_name}` : ''}</div>
                 </li>
               ))}
