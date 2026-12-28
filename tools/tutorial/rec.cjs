@@ -73,12 +73,12 @@ function tts(text) {
 
 const OVERLAY = () => {
   const css = `#__cap{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);max-width:1020px;z-index:2147483646;background:rgba(10,15,29,.88);color:#fff;
-      font:600 19px/1.45 Poppins,Arial,sans-serif;padding:12px 22px;border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,.25);text-align:center;transition:opacity .25s;pointer-events:none}
+      font:600 19px/1.45 Lato,Arial,sans-serif;padding:12px 22px;border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,.25);text-align:center;transition:opacity .25s;pointer-events:none}
     #__cap b{color:#B2ED7F}
     #__cur{position:fixed;left:0;top:0;width:22px;height:22px;margin:-3px 0 0 -3px;z-index:2147483647;pointer-events:none;transition:transform .05s}
     #__rip{position:fixed;width:40px;height:40px;margin:-20px 0 0 -20px;border-radius:50%;border:3px solid #A3FF00;z-index:2147483646;pointer-events:none;opacity:0}
     #__title{position:fixed;inset:0;z-index:2147483647;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;
-      background:linear-gradient(182deg,#0B2835 0%,#206A9C 78.68%,#257AB4 100%);color:#fff;font-family:Poppins,Arial,sans-serif;text-align:center;padding:40px}
+      background:linear-gradient(182deg,#0B2835 0%,#206A9C 78.68%,#257AB4 100%);color:#fff;font-family:Lato,Arial,sans-serif;text-align:center;padding:40px}
     #__title .k{font-size:15px;letter-spacing:.2em;text-transform:uppercase;color:#B2ED7F;font-weight:600}
     #__title .h{font-size:40px;font-weight:600;max-width:900px;line-height:1.2}
     #__title .s{font-size:18px;opacity:.85;max-width:820px}`
