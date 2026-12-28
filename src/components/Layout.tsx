@@ -8,7 +8,7 @@ import { ExportDialog } from './ExportDialog'
 import { CircleHelp, EyeOff, Menu, X } from 'lucide-react'
 import { UserMenu } from './UserMenu'
 import { useCompany } from './PrintDoc'
-import { sectionForPath } from '../lib/guide'
+import { sectionForPath } from '../lib/guidePaths'
 
 
 // Desktop and tablet landscape (≥1024px): fixed sidebar. Phone and tablet portrait: top bar + slide-in menu.

@@ -2,6 +2,7 @@
 // a section or block tied to a module that the Super Admin switched off is hidden for the client.
 // {tokens} are filled with live settings when the page renders (see Guide.tsx).
 // **bold** is the only inline markup.
+import { GUIDE_PATHS } from './guidePaths'
 
 export type Role = 'owner' | 'sales' | 'production'
 
@@ -815,10 +816,9 @@ export const GUIDE: Section[] = [
 ]
 
 // The guide section that explains a page (for the contextual "?" link).
-export const sectionForPath = (path: string): string | null => {
-  if (path === '/' || path === '') return 'dashboard'
-  if (path.startsWith('/pengaturan')) return 'pengaturan'
-  const hit = GUIDE.filter((s) => s.module && (path === '/' + s.module || path.startsWith('/' + s.module + '/')))
-    .sort((a, b) => (b.module?.length ?? 0) - (a.module?.length ?? 0))[0]
-  return hit?.id ?? null
+export { sectionForPath } from './guidePaths'
+
+if (import.meta.env.DEV) {
+  const want = GUIDE.filter((s) => s.module).map((s) => `${s.module}=${s.id}`).sort().join()
+  if (want !== GUIDE_PATHS.map(([m, id]) => `${m}=${id}`).sort().join()) console.warn('guidePaths.ts is out of step with the modules in guide.ts')
 }

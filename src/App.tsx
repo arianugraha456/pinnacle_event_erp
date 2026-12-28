@@ -8,8 +8,18 @@ import Layout from './components/Layout'
 import Login from './pages/Login'
 import { AFTER_LOGIN } from './lib/afterLogin'
 const OAuthConsent = lazy(() => import('./pages/OAuthConsent'))
-// pages load on demand, so the first visit only downloads the shell and the page opened
-const page = (load: () => Promise<{ default: ComponentType }>) => lazy(load)
+// pages load on demand, so the first visit only downloads the shell and the page opened;
+// after login the other pages are fetched quietly in the background, so moving between menus is instant
+const LOADERS: (() => Promise<unknown>)[] = []
+const page = (load: () => Promise<{ default: ComponentType }>) => { LOADERS.push(load); return lazy(load) }
+let prefetched = false
+function prefetchPages() {
+  if (prefetched) return
+  prefetched = true
+  const idle = (fn: () => void) => ('requestIdleCallback' in window ? window.requestIdleCallback(fn, { timeout: 4000 }) : setTimeout(fn, 1500))
+  const next = (i: number) => { if (i < LOADERS.length) idle(() => { LOADERS[i]().catch(() => {}).finally(() => next(i + 1)) }) }
+  next(0)
+}
 const Settings = page(() => import('./pages/Settings'))
 const ROUTES: [string, LazyExoticComponent<ComponentType>][] = [
   ['', page(() => import('./pages/Dashboard'))],
@@ -52,7 +62,10 @@ const loadingView = <div className="flex h-full items-center justify-center text
 function Protected() {
   const { session, user, loading, signOut } = useAuth()
   const [stagesReady, setStagesReady] = useState(false)
-  useEffect(() => { if (user) Promise.all([loadStages(), loadModules()]).finally(() => setStagesReady(true)) }, [user])
+  // stages and modules only need the session: fetch them alongside the user profile, not after it
+  const uid = session?.user.id
+  useEffect(() => { if (uid) Promise.all([loadStages(), loadModules()]).finally(() => setStagesReady(true)) }, [uid])
+  useEffect(() => { if (user && stagesReady) prefetchPages() }, [user, stagesReady])
   if (loading || (user && !stagesReady)) return loadingView
   if (!session) return <Navigate to="/login" replace />
   if (!user)

@@ -4,10 +4,13 @@ import { AlertTriangle, Check, Route as RouteIcon } from 'lucide-react'
 import { buildSteps, flowSummary, loadDeal, type Step } from '../lib/flow'
 import { tanggalJam } from '../lib/format'
 
+// document numbers (INV/DP/2026/12/0021) may wrap only after a slash, never inside the number
+const breakable = (t: string) => t.replace(/\//g, '/\u200b')
+
 /** Horizontal lead → done tracker. */
 export function FlowSteps({ steps, current, compact }: { steps: Step[]; current?: string; compact?: boolean }) {
   return (
-    <ol className="flex min-w-max items-start">
+    <ol className={`flex items-start ${compact ? 'min-w-max' : 'w-full min-w-max lg:min-w-0'}`}>
       {steps.map((s, i) => {
         const here = !!current && s.ids.includes(current)
         const dot = s.state === 'done' ? 'bg-lime text-ink' : s.state === 'active' ? (s.late ? 'bg-night text-lime' : 'bg-brand text-white') : 'bg-slate-100 text-slate-400'
@@ -17,12 +20,12 @@ export function FlowSteps({ steps, current, compact }: { steps: Step[]; current?
               {s.state === 'done' ? <Check size={14} strokeWidth={3} /> : s.late ? <AlertTriangle size={13} /> : i + 1}
             </span>
             <span className={`mt-1.5 text-xs font-semibold ${s.state === 'pending' ? 'text-slate-400' : 'text-ink'}`}>{s.label}</span>
-            {!compact && <span className={`mt-0.5 max-w-[150px] text-[11px] leading-snug ${s.late ? 'font-semibold text-ink' : 'text-slate-500'}`}>{s.sub}{s.late ? ' · terlambat' : ''}</span>}
-            {!compact && s.at && <span className={`mt-1 whitespace-nowrap rounded-full px-1.5 py-px text-[10px] tabular-nums ${s.state === 'done' ? 'bg-lime-20 text-ink' : 'bg-slate-100 text-slate-600'}`} title={`${s.atLabel ?? ''} ${tanggalJam(s.at)}`}>{s.atLabel} {tanggalJam(s.at)}</span>}
+            {!compact && <span className={`mt-0.5 text-[11px] leading-snug break-words ${s.late ? 'font-semibold text-ink' : 'text-slate-500'}`}>{breakable(s.sub)}{s.late ? ' · terlambat' : ''}</span>}
+            {!compact && s.at && <span className={`mt-1 rounded-full px-1.5 py-px text-[10px] leading-snug tabular-nums ${s.state === 'done' ? 'bg-lime-20 text-ink' : 'bg-slate-100 text-slate-600'}`} title={`${s.atLabel ?? ''} ${tanggalJam(s.at)}`}>{s.atLabel} {tanggalJam(s.at)}</span>}
           </>
         )
         return (
-          <li key={s.key} data-now={s.state === 'active' || undefined} className={`relative flex flex-col items-center px-1 text-center ${compact ? 'w-20' : 'w-[150px]'}`}>
+          <li key={s.key} data-now={s.state === 'active' || undefined} className={`relative flex flex-col items-center px-1 text-center ${compact ? 'w-20' : 'w-[120px] flex-none lg:w-auto lg:min-w-0 lg:flex-1'}`}>
             {i > 0 && <span className={`absolute right-1/2 top-3.5 h-0.5 w-full ${steps[i - 1].state === 'done' ? 'bg-lime' : 'bg-slate-200'}`} />}
             {s.to && !here ? <Link to={s.to} className="flex flex-col items-center hover:opacity-80" title={s.sub}>{body}</Link> : <div className="flex flex-col items-center" title={s.sub}>{body}</div>}
           </li>
@@ -56,7 +59,7 @@ export function DocFlow({ soId, quotationId, leadId, current, version }: { soId?
         <h2 className="flex items-center gap-2 text-sm font-semibold"><RouteIcon size={16} />Tracking pesanan</h2>
         <span className="text-xs text-slate-500">{sum.finished ? 'Selesai' : `${sum.done}/${sum.total} tahap · sekarang: ${sum.current?.label ?? '-'}`}</span>
       </div>
-      <div ref={box} className="relative overflow-x-auto pb-1"><FlowSteps steps={steps} current={current} /></div>
+      <div ref={box} className="sidebar-scroll relative overflow-x-auto"><FlowSteps steps={steps} current={current} /></div>
     </div>
   )
 }

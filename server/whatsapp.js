@@ -149,8 +149,10 @@ class Manager {
     if (this.stopping) return
     this.holder = true
     await this.sync()
-    this.beat = setInterval(() => this.heartbeat(), 5000)
-    this.outbox = setInterval(() => this.sendQueued(), 3000)
+    // 10s heartbeat (the ERP calls a number offline after 45s), lease renewed every 20s (expires after 45s);
+    // the queue is only checked while a number is online
+    this.beat = setInterval(() => this.heartbeat(), 10_000)
+    this.outbox = setInterval(() => this.sendQueued(), 5000)
   }
 
   // pick up numbers added or removed in the ERP
@@ -170,7 +172,7 @@ class Manager {
   async heartbeat() {
     if (this.stopping) return
     try {
-      if (++this.tick % 3 === 0) {
+      if (++this.tick % 2 === 0) {
         if (!(await this.rpc('wa_claim', { p_instance: this.instance }))) { log('another server took over WhatsApp'); return this.stop(false) }
         await this.sync()
       }
@@ -180,6 +182,7 @@ class Manager {
 
   async sendQueued() {
     if (this.sending || this.stopping) return
+    if (![...this.accounts.values()].some((a) => a.status === 'online' && a.sock)) return
     this.sending = true
     try {
       for (const m of await this.rpc('wa_outbox')) {
