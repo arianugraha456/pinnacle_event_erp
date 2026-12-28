@@ -10,7 +10,7 @@ const breakable = (t: string) => t.replace(/\//g, '/\u200b')
 /** Horizontal lead → done tracker. */
 export function FlowSteps({ steps, current, compact }: { steps: Step[]; current?: string; compact?: boolean }) {
   return (
-    <ol className={`flex items-start ${compact ? 'min-w-max' : 'w-full min-w-max lg:min-w-0'}`}>
+    <ol className={`flex items-start py-1.5 ${compact ? 'min-w-max' : 'w-full min-w-max lg:min-w-0'}`}>
       {steps.map((s, i) => {
         const here = !!current && s.ids.includes(current)
         const dot = s.state === 'done' ? 'bg-lime text-ink' : s.state === 'active' ? (s.late ? 'bg-night text-lime' : 'bg-brand text-white') : 'bg-slate-100 text-slate-400'
