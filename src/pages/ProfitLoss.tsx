@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { FileSpreadsheet, Printer } from 'lucide-react'
 import { PageHeader, ErrorBox } from '../components/ui'
-import { OwnerOnly } from '../components/Owner'
+import { Need } from '../components/Owner'
 import { DocHeader } from '../components/DocHeader'
 import { downloadExcel } from '../lib/excel'
 import { balances, monthlyProfit, PERIODS, periodRange, type Balance, type MonthRow } from '../lib/finance'
@@ -69,7 +69,7 @@ export default function ProfitLoss() {
   const totalRev = sum(revenue), totalCogs = sum(cogs), gross = totalRev - totalCogs, totalOpex = sum(opex), net = gross - totalOpex
 
   return (
-    <OwnerOnly>
+    <Need perm="keuangan/laba-rugi">
       <PageHeader title="Laba Rugi" subtitle="Profit & Loss dari jurnal otomatis (invoice, HPP bahan, biaya)"
         actions={<>
           <button className="btn btn-ghost" onClick={() => {
@@ -149,6 +149,6 @@ export default function ProfitLoss() {
       </div>
       <div className="mt-6"><ChecksPanel title="Cek saldo laba rugi" sub={`Periode ${tanggal(from)} – ${tanggal(to)} · klik akun untuk buku besar`} checks={checks} onOpen={openCode} /></div>
       <LedgerModal account={ledger} from={from} to={to} onClose={() => setLedger(null)} />
-    </OwnerOnly>
+    </Need>
   )
 }

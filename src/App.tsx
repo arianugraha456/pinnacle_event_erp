@@ -1,8 +1,9 @@
 import { lazy, Suspense, useEffect, useState, type ComponentType, type LazyExoticComponent, type ReactNode } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { loadStages } from './lib/stages'
-import { AuthProvider, isSuperadmin, useAuth } from './lib/auth'
+import { AuthProvider, isSuperadmin, useAuth, can } from './lib/auth'
 import { loadModules, useModulesOff } from './lib/modules'
+import { permKeyOf } from './lib/access'
 import { moduleOfPath } from './lib/nav'
 import Layout from './components/Layout'
 import Login from './pages/Login'
@@ -87,6 +88,14 @@ function ModuleGate({ children }: { children: ReactNode }) {
       <div className="card mx-auto mt-10 max-w-md p-8 text-center text-sm">
         <div className="mb-1 text-base font-semibold">Menu ini belum aktif</div>
         <p className="text-slate-500">Fitur ini tidak termasuk dalam paket Anda saat ini. Hubungi penyedia ERP untuk mengaktifkannya.</p>
+      </div>
+    )
+  const need = permKeyOf(key)
+  if (need && !can(user, need))
+    return (
+      <div className="card mx-auto mt-10 max-w-md p-8 text-center text-sm">
+        <div className="mb-1 text-base font-semibold">Belum ada akses</div>
+        <p className="text-slate-500">Peran Anda belum mendapat hak untuk menu ini. Minta Owner menambahkannya di Pengaturan → Peran & Hak Akses.</p>
       </div>
     )
   return children

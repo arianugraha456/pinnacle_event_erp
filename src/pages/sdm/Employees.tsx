@@ -2,10 +2,10 @@ import { useEffect, useMemo, useState } from 'react'
 import { Pencil, Plus, UserCheck } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { Badge, Empty, ErrorBox, Field, ListToolbar, Modal, PageHeader, matches } from '../../components/ui'
-import { OwnerOnly } from '../../components/Owner'
+import { Need } from '../../components/Owner'
 import { errMsg, rupiah, tanggal } from '../../lib/format'
 import { downloadExcel } from '../../lib/excel'
-import { EMPLOYMENT, HR_OWNER, PTKP, loadEmployees, today, type Employee } from '../../lib/hr'
+import { EMPLOYMENT, PTKP, loadEmployees, today, type Employee } from '../../lib/hr'
 
 type Opt = { id: string; label: string }
 
@@ -169,7 +169,7 @@ export default function Employees() {
   ], shown, 'Data karyawan', { totals: false })
 
   return (
-    <OwnerOnly text={HR_OWNER}>
+    <Need perm="sdm">
       <PageHeader title="Karyawan" subtitle="Data karyawan, kontrak, gaji, BPJS dan rekening."
         actions={<button className="btn btn-primary" onClick={() => setEdit({ ...BLANK })}><Plus size={16} />Tambah karyawan</button>} />
       <ListToolbar q={q} onQ={setQ} placeholder="Cari nama, kode, jabatan, NIK…" shown={shown.length} total={rows.length} onExport={exportXls}>
@@ -213,6 +213,6 @@ export default function Employees() {
         {loaded && shown.length === 0 && <Empty>{rows.length ? 'Tidak ada yang cocok.' : 'Belum ada karyawan. Klik "Tambah karyawan".'}</Empty>}
       </div>
       <EmployeeForm value={edit} users={users} staff={staff} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); load() }} />
-    </OwnerOnly>
+    </Need>
   )
 }

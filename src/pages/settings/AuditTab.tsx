@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Bot, LogIn, LogOut, PencilLine, Plus, Trash2 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
-import { isOwner, useAuth } from '../../lib/auth'
+import { useAuth, can } from '../../lib/auth'
 import { Badge, Empty, ErrorBox, ListToolbar, matches } from '../../components/ui'
 import { PeriodFilter, Pick } from '../../components/filters'
 import { ALL_TIME, periodRange, type Period } from '../../lib/period'
@@ -77,7 +77,7 @@ const describe = (e: Entry) => {
 
 export default function AuditTab() {
   const { user } = useAuth()
-  const owner = isOwner(user)
+  const owner = can(user, 'riwayat')
   const [rows, setRows] = useState<Entry[]>([])
   const [users, setUsers] = useState<{ id: string; full_name: string }[]>([])
   const [error, setError] = useState<string | null>(null)

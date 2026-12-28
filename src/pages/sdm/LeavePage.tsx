@@ -2,9 +2,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Check, Plus, Trash2, X } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { Badge, Empty, ErrorBox, Field, PageHeader } from '../../components/ui'
-import { OwnerOnly } from '../../components/Owner'
+import { Need } from '../../components/Owner'
 import { errMsg, tanggal } from '../../lib/format'
-import { HR_OWNER, LEAVE_KIND, REQ_STATUS, loadEmployees, loadHrSettings, today, type Employee, type LeaveRequest } from '../../lib/hr'
+import { LEAVE_KIND, REQ_STATUS, loadEmployees, loadHrSettings, today, type Employee, type LeaveRequest } from '../../lib/hr'
 import { LeaveForm } from './forms'
 
 const range = (r: { date_from: string; date_to: string }) => (r.date_from === r.date_to ? tanggal(r.date_from) : `${tanggal(r.date_from)} – ${tanggal(r.date_to)}`)
@@ -85,7 +85,7 @@ export default function LeavePage() {
   }), [emps, rows, quota, year])
 
   return (
-    <OwnerOnly text={HR_OWNER}>
+    <Need perm="sdm">
       <PageHeader title="Cuti & Izin" subtitle="Pengajuan dari karyawan, saldo cuti tahunan, dan hari libur."
         actions={<button className="btn btn-primary" onClick={() => setForm(true)}><Plus size={16} />Catat cuti / izin</button>} />
       <div className="mb-4 flex gap-1.5 overflow-x-auto">
@@ -149,6 +149,6 @@ export default function LeavePage() {
       )}
       {tab === 'libur' && <Holidays />}
       <LeaveForm open={form} onClose={() => setForm(false)} onSaved={() => { setForm(false); load() }} employees={emps} />
-    </OwnerOnly>
+    </Need>
   )
 }

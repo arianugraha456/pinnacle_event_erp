@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type DragEvent, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
-import { canSell, useAuth } from '../lib/auth'
+import { useAuth, can } from '../lib/auth'
 import { Badge, Empty, ErrorBox, Field, ListToolbar, matches, Modal, PageHeader } from '../components/ui'
 import { PeriodFilter, Pick } from '../components/filters'
 import { ALL_TIME, inPeriod } from '../lib/period'
@@ -36,7 +36,7 @@ function LeadForm({ lead, contacts, users, onSaved, onClose, reloadContacts }: {
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const set = (k: string, v: string) => setF((p) => ({ ...p, [k]: v }))
-  const editable = canSell(user)
+  const editable = can(user, 'leads', 2)
 
   useEffect(() => {
     if (!lead.id) return
@@ -283,7 +283,7 @@ export default function Leads() {
     && (!fs.category || l.customer_category === fs.category) && (!fs.sales || l.sales_id === fs.sales)
     && matches(q, l.contacts?.name, l.contacts?.organization_name, l.contacts?.phone, l.product_interest,
     l.customer_category, SOURCES.find((s) => s.key === l.source)?.label, l.app_users?.full_name, stageLabel(l.stage), l.notes))
-  const canEdit = canSell(user)
+  const canEdit = can(user, 'leads', 2)
   const openLeads = leads.filter((l) => H(l).open)
   const stat = {
     open: openLeads.length,

@@ -4,7 +4,7 @@ import { ArrowLeftRight, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, C
 import { supabase } from '../lib/supabase'
 import { Empty, ErrorBox, Field, ListToolbar, matches, Modal } from '../components/ui'
 import { PeriodFilter, Pick } from '../components/filters'
-import { OwnerOnly } from '../components/Owner'
+import { Need } from '../components/Owner'
 import { ALL_TIME, inPeriod, type Period } from '../lib/period'
 import { downloadExcel } from '../lib/excel'
 import { balances } from '../lib/finance'
@@ -206,7 +206,7 @@ export default function CashCards() {
   const filtered = !!(dir || status || period.preset)
 
   return (
-    <OwnerOnly>
+    <Need perm="keuangan/mutasi">
       <div className="mb-5 flex flex-wrap items-center gap-3">
         <button className="btn btn-primary" onClick={() => setForm(blank('in', bank))}><Plus size={16} />Baru</button>
         <button className="btn btn-ghost" onClick={() => setUpload(true)}><Upload size={16} />Upload mutasi</button>
@@ -368,7 +368,7 @@ export default function CashCards() {
 
       {upload && <UploadStatement banks={banks} defaultBank={bank || banks[0]?.id || ''} existing={lines} onClose={() => setUpload(false)}
         onDone={async (bankId) => { setUpload(false); setBank(bankId); setStatus('open'); setPage(0); await load() }} />}
-    </OwnerOnly>
+    </Need>
   )
 }
 

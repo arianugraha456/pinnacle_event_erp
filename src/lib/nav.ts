@@ -1,6 +1,7 @@
 import { ArrowLeftRight, Banknote, CalendarCheck, Fingerprint, HandCoins, IdCard, Plane, Timer, UsersRound, BookOpen, Route as RouteIcon, Boxes, Gauge, ClipboardList, Factory, FileText, LayoutDashboard, Receipt, ShoppingCart, Scale, Target, TrendingUp, Users, Wallet } from 'lucide-react'
 
 // Sidebar menu. Every item except Dashboard is a module the Super Admin can switch off (key = path without '/').
+// Who sees an item follows the user's rights (lib/access.ts permKeyOf).
 export const NAV = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { section: 'CRM' },
@@ -18,20 +19,20 @@ export const NAV = [
   { to: '/purchase-order', label: 'Purchase Order', icon: ShoppingCart },
   { to: '/produk', label: 'Produk & Stok', icon: Boxes },
   { section: 'SDM' },
-  { to: '/sdm', label: 'Ringkasan SDM', icon: UsersRound, owner: true, end: true },
-  { to: '/sdm/karyawan', label: 'Karyawan', icon: IdCard, owner: true },
-  { to: '/sdm/absensi', label: 'Absensi', icon: CalendarCheck, owner: true },
-  { to: '/sdm/cuti', label: 'Cuti & Izin', icon: Plane, owner: true },
-  { to: '/sdm/lembur', label: 'Lembur', icon: Timer, owner: true },
-  { to: '/sdm/kasbon', label: 'Kasbon', icon: HandCoins, owner: true },
-  { to: '/sdm/payroll', label: 'Payroll', icon: Banknote, owner: true },
+  { to: '/sdm', label: 'Ringkasan SDM', icon: UsersRound, end: true },
+  { to: '/sdm/karyawan', label: 'Karyawan', icon: IdCard },
+  { to: '/sdm/absensi', label: 'Absensi', icon: CalendarCheck },
+  { to: '/sdm/cuti', label: 'Cuti & Izin', icon: Plane },
+  { to: '/sdm/lembur', label: 'Lembur', icon: Timer },
+  { to: '/sdm/kasbon', label: 'Kasbon', icon: HandCoins },
+  { to: '/sdm/payroll', label: 'Payroll', icon: Banknote },
   { to: '/sdm/saya', label: 'Absen & Slip Saya', icon: Fingerprint },
-  { section: 'Keuangan', owner: true },
-  { to: '/keuangan/mutasi', label: 'Mutasi Bank', icon: ArrowLeftRight, owner: true },
-  { to: '/keuangan/kas', label: 'Rekening & Kas', icon: Wallet, owner: true },
-  { to: '/keuangan/laba-rugi', label: 'Laba Rugi', icon: TrendingUp, owner: true },
-  { to: '/keuangan/neraca', label: 'Neraca', icon: Scale, owner: true },
-  { to: '/keuangan/jurnal', label: 'Jurnal & Akun', icon: BookOpen, owner: true },
+  { section: 'Keuangan' },
+  { to: '/keuangan/mutasi', label: 'Mutasi Bank', icon: ArrowLeftRight },
+  { to: '/keuangan/kas', label: 'Rekening & Kas', icon: Wallet },
+  { to: '/keuangan/laba-rugi', label: 'Laba Rugi', icon: TrendingUp },
+  { to: '/keuangan/neraca', label: 'Neraca', icon: Scale },
+  { to: '/keuangan/jurnal', label: 'Jurnal & Akun', icon: BookOpen },
 ] as const
 
 export type NavItem = Extract<(typeof NAV)[number], { to: string }>

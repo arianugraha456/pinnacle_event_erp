@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, Check, ExternalLink, Printer, Trash2 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { DocFlow } from '../components/DocFlow'
-import { canProduce, useAuth } from '../lib/auth'
+import { useAuth, can } from '../lib/auth'
 import { Badge, Empty, ErrorBox, Field, PageHeader } from '../components/ui'
 import { TeamPicker } from '../components/TeamPicker'
 import { saveWoTeam } from '../lib/team'
@@ -34,7 +34,7 @@ export default function WorkOrderDetail() {
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [qc, setQc] = useState({ qty: false, spec: false, pack: false, note: '' })
-  const editable = canProduce(user)
+  const editable = can(user, 'work-order', 2)
 
   const load = useCallback(async () => {
     // the work order with its order, customer and items, plus usage and history, in one round trip
@@ -194,8 +194,8 @@ export default function WorkOrderDetail() {
         </ol>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="space-y-6 lg:col-span-2">
+      <div className="grid gap-6 wide:grid-cols-3">
+        <div className="space-y-6 wide:col-span-2">
           <div className="card print-area p-6">
             <h2 className="mb-4 font-semibold">Yang harus diproduksi</h2>
             <table className="w-full">

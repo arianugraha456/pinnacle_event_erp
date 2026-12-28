@@ -2,7 +2,8 @@ import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
 import { AlertTriangle, EyeOff, Info, Lightbulb, PlayCircle, Printer, Search, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
-import { isSuperadmin, useAuth } from '../lib/auth'
+import { isSuperadmin, useAuth, can, roleName } from '../lib/auth'
+import { permKeyOf } from '../lib/access'
 import { useModulesOff } from '../lib/modules'
 import { STAGES, WO_STAGES, ROLE_LABEL } from '../lib/format'
 import { GUIDE, type Block, type Role, type Section } from '../lib/guide'
@@ -118,7 +119,8 @@ export default function Guide() {
 
   // sections for this reader: role, package, then the search
   const sections = useMemo(() => {
-    const mine = GUIDE.filter((s) => s.roles.includes(role) && moduleOn(s.module))
+    // a menu's section follows the reader's rights; general sections follow the role
+    const mine = GUIDE.filter((s) => { const k = permKeyOf(s.module ?? null); return (k ? can(user, k) : s.roles.includes(role)) && moduleOn(s.module) })
       .map((s) => ({ ...s, blocks: s.blocks.filter(blockOn) }))
     const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean)
     if (!words.length) return mine
@@ -127,7 +129,7 @@ export default function Guide() {
       return words.every((w) => text.includes(w))
     })
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [role, off, superadmin, q, fill])
+  }, [role, user, off, superadmin, q, fill])
 
   const groups = useMemo(() => {
     const g: { name: string; items: Section[] }[] = []
@@ -155,7 +157,7 @@ export default function Guide() {
   return (
     <div>
       <PageHeader title="Panduan Penggunaan"
-        subtitle={`Disusun untuk peran ${superadmin ? 'Super Admin' : ROLE_LABEL[role]}: hanya menu yang bisa Anda pakai yang dijelaskan.`}
+        subtitle={`Disusun untuk peran ${roleName(user)}: hanya menu yang bisa Anda pakai yang dijelaskan.`}
         actions={<button className="btn btn-ghost no-print" onClick={() => window.print()}><Printer size={16} />Cetak panduan</button>} />
 
       <div className="grid gap-6 lg:grid-cols-[240px_1fr]">

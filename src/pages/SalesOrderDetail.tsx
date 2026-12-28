@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { DocFlow } from '../components/DocFlow'
-import { canProduce, canSell, isOwner, useAuth } from '../lib/auth'
+import { useAuth, can } from '../lib/auth'
 import { CreateWorkOrder, STAGE_CLS } from './WorkOrders'
 import { Badge, ErrorBox, Field, Modal, PageHeader } from '../components/ui'
 import { ItemsEditor, saveItems } from '../components/ItemsEditor'
@@ -89,7 +89,7 @@ export default function SalesOrderDetail() {
 
   const dp = invoices.find((i) => i.invoice_type === 'dp')
   const pelunasan = invoices.find((i) => i.invoice_type === 'pelunasan')
-  const seller = canSell(user)
+  const seller = can(user, 'sales-order', 2)
   const isDraft = so.status === 'draft'
   const isConfirmed = so.status === 'confirmed'
   const editable = seller && so.status !== 'cancelled'
@@ -195,7 +195,7 @@ export default function SalesOrderDetail() {
           <button className="btn btn-ghost" onClick={() => doPrint('so')}><Printer size={16} />Cetak SO</button>
           {so.production_ready && <button className="btn btn-ghost" onClick={() => doPrint('sj')}><Truck size={16} />Surat Jalan</button>}
           {editable && <button className="btn btn-primary" disabled={busy} onClick={save}>{saved ? 'Tersimpan ✓' : 'Simpan'}</button>}
-          {isOwner(user) && isConfirmed && !so.delivered_at && paidTotal === 0 && <button className="btn btn-ghost" onClick={() => open('reopen')}>Kembalikan ke Draft</button>}
+          {can(user, 'sales-order', 3) && isConfirmed && !so.delivered_at && paidTotal === 0 && <button className="btn btn-ghost" onClick={() => open('reopen')}>Kembalikan ke Draft</button>}
           {editable && paidTotal === 0 && !so.delivered_at && <button className="btn btn-danger" onClick={cancel}>Batalkan SO</button>}
         </>}
       />
@@ -216,8 +216,8 @@ export default function SalesOrderDetail() {
         </div>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="space-y-6 lg:col-span-2">
+      <div className="grid gap-6 wide:grid-cols-3">
+        <div className="space-y-6 wide:col-span-2">
           <div className="card p-6">
             <div className="mb-6 grid gap-4 md:grid-cols-3">
               <Field label="Deadline / tanggal event">
@@ -232,7 +232,7 @@ export default function SalesOrderDetail() {
               </Field>
               {itemsEditable && driveLink && <a className="text-sm text-brand md:col-span-3" href={driveLink} target="_blank" rel="noreferrer">Buka folder desain ↗</a>}
             </div>
-            {!itemsEditable && editable && <p className="mb-3 text-xs text-slate-500">Isi pesanan, harga dan desain terkunci karena sudah disetujui pelanggan.{isOwner(user) ? ' Untuk mengubah, klik "Kembalikan ke Draft" lalu minta persetujuan ulang.' : ' Owner bisa mengembalikannya ke Draft bila pelanggan minta perubahan.'}</p>}
+            {!itemsEditable && editable && <p className="mb-3 text-xs text-slate-500">Isi pesanan, harga dan desain terkunci karena sudah disetujui pelanggan.{can(user, 'sales-order', 3) ? ' Untuk mengubah, klik "Kembalikan ke Draft" lalu minta persetujuan ulang.' : ' Owner bisa mengembalikannya ke Draft bila pelanggan minta perubahan.'}</p>}
             <ItemsEditor items={items} products={products} readOnly={!itemsEditable} onChange={setItems} />
             <div className="ml-auto mt-6 w-full space-y-2 text-sm md:w-72">
               <div className="flex justify-between"><span className="text-slate-500">Subtotal</span><span>{rupiah(subtotal)}</span></div>
@@ -328,7 +328,7 @@ export default function SalesOrderDetail() {
           <h2 className="mb-3 font-semibold">Pembayaran</h2>
           <div className="label">Uang muka (DP) sesuai kesepakatan</div>
           {dpEditable
-            ? <DpEditor type={dpType} value={dpValue} total={total} onChange={(t, v) => { setDpType(t); setDpValue(v) }} />
+            ? <div className="max-w-sm"><DpEditor type={dpType} value={dpValue} total={total} onChange={(t, v) => { setDpType(t); setDpValue(v) }} /></div>
             : <div className="flex justify-between text-sm"><span>{dpLabel(so.dp_type, so.dp_value)}</span><span className="font-semibold">{rupiah(dpAmount(so.dp_type, so.dp_value, Number(so.total)))}</span></div>}
           {editable && !dpEditable && !so.delivered_at && <p className="mt-1 text-xs text-slate-500">Sudah ada pembayaran atau tagihan pelunasan, nominal DP tidak bisa diubah lagi.</p>}
 
@@ -360,7 +360,7 @@ export default function SalesOrderDetail() {
           {isConfirmed && !so.production_ready && so.release_status !== 'requested' && seller && (
             <button className="btn btn-ghost mt-3 w-full" onClick={() => open('release')}>Ajukan produksi tanpa menunggu DP</button>
           )}
-          {isConfirmed && so.release_status === 'requested' && isOwner(user) && (
+          {isConfirmed && so.release_status === 'requested' && can(user, 'izin-produksi') && (
             <button className="btn btn-primary mt-3 w-full" onClick={() => open('decide')}>Tinjau permohonan</button>
           )}
 
@@ -392,7 +392,7 @@ export default function SalesOrderDetail() {
             </Link>
           ))}
           {wos.length === 0 && (isConfirmed
-            ? (canProduce(user) ? <button className="btn btn-primary w-full" onClick={() => setCreatingWo(true)}>Buat Work Order</button>
+            ? (can(user, 'work-order', 2) ? <button className="btn btn-primary w-full" onClick={() => setCreatingWo(true)}>Buat Work Order</button>
               : <p className="text-xs text-slate-500">{needsWo ? 'Menunggu tim produksi membuat Work Order.' : 'Tidak ada produk yang diproduksi sendiri.'}</p>)
             : <p className="text-xs text-slate-500">Work Order dibuat otomatis saat pesanan dikonfirmasi, dengan status Menunggu Izin Produksi.</p>)}
 
@@ -404,7 +404,7 @@ export default function SalesOrderDetail() {
             </Link>
           ))}
           {pos.length === 0 && <p className="mb-3 text-xs text-slate-500">Belum ada PO khusus untuk pesanan ini.</p>}
-          {isOwner(user) && so.production_ready && !so.delivered_at && <button className="btn btn-ghost w-full" onClick={() => setCreatingPo(true)}>Buat PO Proyek</button>}
+          {can(user, 'purchase-order', 3) && so.production_ready && !so.delivered_at && <button className="btn btn-ghost w-full" onClick={() => setCreatingPo(true)}>Buat PO Proyek</button>}
 
           {hpp && Number(hpp.total_hpp) > 0 && (
             <>

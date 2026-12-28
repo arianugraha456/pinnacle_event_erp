@@ -3,9 +3,9 @@ import { Link } from 'react-router-dom'
 import { AlertTriangle, Banknote, Cake, CalendarCheck, ChevronRight, Plane, Timer, UserPlus } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { Badge, PageHeader } from '../../components/ui'
-import { OwnerOnly } from '../../components/Owner'
+import { Need } from '../../components/Owner'
 import { rupiah, tanggal } from '../../lib/format'
-import { ATT_STATUS, EMPLOYMENT, HR_OWNER, jam, loadEmployees, monthLabel, monthStart, today, type Attendance, type Employee, type PayrollRun } from '../../lib/hr'
+import { ATT_STATUS, EMPLOYMENT, jam, loadEmployees, monthLabel, monthStart, today, type Attendance, type Employee, type PayrollRun } from '../../lib/hr'
 
 const days = (d: string) => Math.round((new Date(d + 'T00:00:00').getTime() - new Date(today() + 'T00:00:00').getTime()) / 864e5)
 
@@ -64,7 +64,7 @@ export default function Overview() {
   const pct = emps.length ? Math.round((present.length / emps.length) * 100) : 0
 
   return (
-    <OwnerOnly text={HR_OWNER}>
+    <Need perm="sdm">
       <PageHeader title="Ringkasan SDM" subtitle={new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
         actions={<Link to="/sdm/karyawan" className="btn btn-primary"><UserPlus size={16} />Kelola karyawan</Link>} />
 
@@ -153,6 +153,6 @@ export default function Overview() {
           )}
         </div>
       </div>
-    </OwnerOnly>
+    </Need>
   )
 }

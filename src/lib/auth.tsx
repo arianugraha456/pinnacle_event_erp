@@ -3,6 +3,7 @@ import type { Session } from '@supabase/auth-js'
 import { supabase } from './supabase'
 import type { AppUser } from './types'
 import { applyAppearance, DEFAULT_APPEARANCE, readAppearance, type Appearance } from './theme'
+import { LEGACY_PERMS, type Perms } from './access'
 
 interface AuthState {
   session: Session | null
@@ -40,15 +41,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     if (lastUid.current !== uid) setLoading(true)
     lastUid.current = uid
-    supabase
-      .from('app_users')
-      .select('*')
-      .eq('auth_user_id', uid)
-      .eq('is_active', true)
-      .maybeSingle()
+    const one = (cols: string) => supabase.from('app_users').select(cols).eq('auth_user_id', uid).eq('is_active', true).maybeSingle()
+    one('*, access_roles(name, perms)')
+      // before the access migration the embed does not exist: fall back to the fixed roles
+      .then((r) => (r.error ? one('*') : r))
       .then(({ data }) => {
         if (cancelled) return
-        const u = (data as AppUser) ?? null
+        const row = data as unknown as (AppUser & { access_roles?: { name: string; perms: Perms } | null }) | null
+        const u: AppUser | null = row ? (() => {
+          const { access_roles: ar, ...rest } = row
+          const perms = row.role === 'owner' ? {} : { ...(ar?.perms ?? LEGACY_PERMS[row.role] ?? {}), ...(row.perm_overrides ?? {}) }
+          return { ...rest, perms, role_name: row.role === 'owner' ? undefined : ar?.name }
+        })() : null
         setUser(u)
         const pref = u?.preferences?.appearance as Partial<Appearance> | undefined
         if (pref) applyAppearance({ ...DEFAULT_APPEARANCE, ...readAppearance(), ...pref })
@@ -65,8 +69,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
 export const useAuth = () => useContext(AuthContext)
 
-export const canSell = (u: AppUser | null) => u?.role === 'owner' || u?.role === 'sales'
 export const isOwner = (u: AppUser | null) => u?.role === 'owner'
-export const canProduce = (u: AppUser | null) => u?.role === 'owner' || u?.role === 'production'
+/** The user's level (0-3) on a right; the Owner has everything. */
+export const level = (u: AppUser | null, key: string): number => (!u ? 0 : u.role === 'owner' ? 3 : Number(u.perms?.[key] ?? 0))
+/** At least `min` on one of the keys (1 lihat, 2 ubah, 3 penuh). */
+export const can = (u: AppUser | null, key: string | string[], min = 1) => (Array.isArray(key) ? key : [key]).some((k) => level(u, k) >= min)
+/** Name of the user's role as shown in the app. */
+export const roleName = (u: { role: string; is_superadmin?: boolean; role_name?: string } | null) =>
+  !u ? '' : u.is_superadmin ? 'Super Admin' : u.role === 'owner' ? 'Owner' : u.role_name ?? (u.role === 'production' ? 'Produksi' : 'Sales')
 // the ERP provider: an Owner who can also switch modules on/off for the client
 export const isSuperadmin = (u: AppUser | null) => u?.role === 'owner' && !!u.is_superadmin

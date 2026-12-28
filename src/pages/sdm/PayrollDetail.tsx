@@ -3,10 +3,10 @@ import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft, CheckCircle2, Printer, RefreshCw, Undo2 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { Empty, ErrorBox, Field, Modal, PageHeader, Stat } from '../../components/ui'
-import { OwnerOnly } from '../../components/Owner'
+import { Need } from '../../components/Owner'
 import { errMsg, rupiah, tanggal } from '../../lib/format'
 import { downloadExcel } from '../../lib/excel'
-import { HR_OWNER, monthEnd, monthLabel, takeHomeDeduction, takeHomeIncome, type Employee, type PayrollLine, type PayrollRun } from '../../lib/hr'
+import { monthEnd, monthLabel, takeHomeDeduction, takeHomeIncome, type Employee, type PayrollLine, type PayrollRun } from '../../lib/hr'
 import { SlipPrint, SlipView } from './Payslip'
 
 type Emp = Pick<Employee, 'id' | 'phone' | 'bank_name' | 'bank_account' | 'bank_holder'>
@@ -129,7 +129,7 @@ export default function PayrollDetail() {
     ], lines, `Payroll ${monthLabel(run.period)}`)
 
   return (
-    <OwnerOnly text={HR_OWNER}>
+    <Need perm="sdm/payroll">
       <PageHeader title={`Payroll ${monthLabel(run.period)}`}
         subtitle={draft ? 'Draft: angka mengikuti data terbaru setiap kali dihitung ulang.' : `Diposting · dibayar ${tanggal(run.pay_date)}. Jurnal gaji sudah tercatat.`}
         actions={<>
@@ -199,6 +199,6 @@ export default function PayrollDetail() {
       </Modal>
       <LineModal line={line} run={run} emp={line ? emp(line.employee_id) : undefined} onClose={() => setSel(null)} onSaved={load} />
       {line && <SlipPrint line={line} run={run} bank={emp(line.employee_id)?.bank_account ? `${emp(line.employee_id)?.bank_name ?? ''} ${emp(line.employee_id)?.bank_account}` : null} />}
-    </OwnerOnly>
+    </Need>
   )
 }

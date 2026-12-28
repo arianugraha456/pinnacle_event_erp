@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ChevronDown, CircleHelp, LogOut, Settings } from 'lucide-react'
-import { isSuperadmin, useAuth } from '../lib/auth'
-import { ROLE_LABEL } from '../lib/format'
+import { useAuth, roleName } from '../lib/auth'
 
 // User profile in the top-right header: name, role, Panduan, Pengaturan, Keluar (moved out of the sidebar).
 export function UserMenu({ help, compact }: { help: string; compact?: boolean }) {
@@ -17,7 +16,7 @@ export function UserMenu({ help, compact }: { help: string; compact?: boolean })
     window.addEventListener('keydown', key)
     return () => { document.removeEventListener('mousedown', click); window.removeEventListener('keydown', key) }
   }, [open])
-  const role = isSuperadmin(user) ? 'Super Admin' : ROLE_LABEL[user?.role ?? '']
+  const role = roleName(user)
   const initials = (user?.full_name ?? '?').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('')
   const item = 'flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-ink hover:bg-slate-50'
   return (

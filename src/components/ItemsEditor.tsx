@@ -12,9 +12,9 @@ export function ItemsEditor({ items, onChange, products, readOnly }: {
   }
   return (
     <div>
-      <table className="w-full table-fixed">
+      <table className="w-full table-fixed !min-w-[52rem]">
         <thead className="bg-slate-50"><tr>
-          <th className="th w-44">Produk</th><th className="th">Deskripsi</th><th className="th w-24 text-right">Qty</th>
+          <th className="th w-56">Produk</th><th className="th">Deskripsi</th><th className="th w-24 text-right">Qty</th>
           <th className="th w-36 text-right">Harga Satuan</th><th className="th w-36 text-right">Jumlah</th>{!readOnly && <th className="th w-10" />}
         </tr></thead>
         <tbody className="divide-y divide-slate-100">

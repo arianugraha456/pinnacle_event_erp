@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { CalendarClock, Plus } from 'lucide-react'
 import { supabase } from '../lib/supabase'
-import { canProduce, useAuth } from '../lib/auth'
+import { useAuth, can } from '../lib/auth'
 import { Badge, Empty, ErrorBox, Field, ListToolbar, matches, Modal, PageHeader } from '../components/ui'
 import { TeamPicker } from '../components/TeamPicker'
 import { saveWoTeam } from '../lib/team'
@@ -132,7 +132,7 @@ export default function WorkOrders() {
               </button>
             ))}
           </div>
-          {canProduce(user) && <button className="btn btn-primary" onClick={() => setCreating(true)}><Plus size={16} />Work Order</button>}
+          {can(user, 'work-order', 2) && <button className="btn btn-primary" onClick={() => setCreating(true)}><Plus size={16} />Work Order</button>}
         </>}
       />
       <ErrorBox error={error} />

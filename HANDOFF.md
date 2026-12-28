@@ -352,3 +352,10 @@ Result on 16 Dec 2026: 129 leads, 144 QT, 67 SO (59 delivered), 35 WO, 38 projec
 - Login form: 5 wrong passwords in a row → 30 s wait (client side; Supabase's own auth rate limits still apply).
 - "Ingat saya di perangkat ini" (`src/lib/supabase.ts` storage adapter): ticked = session in localStorage (stays logged in, auto refresh); unticked = sessionStorage (ends when the tab closes). Choice kept in localStorage `erp-remember`.
 - `src/components/PasswordInput.tsx` (eye toggle) on Login and Pengaturan → Akun Saya.
+
+## Flexible access: roles per menu and per person (28 Dec 2026, committed, NOT deployed)
+- DB: migration `20261228170000_flexible_access` (tested on live inside rolled-back transactions, not applied). Table `access_roles` (seeds Sales/Produksi = old behaviour), `app_users.access_role_id` + `perm_overrides`; RLS and RPC checks use `private.can_any(keys, level)` (0 none, 1 view, 2 change, 3 full). Owner always has everything.
+- UI: keys and labels in `src/lib/access.ts`; `can(user, key, level)` in `src/lib/auth.tsx` (falls back to the old fixed roles while the migration is missing). New tab Pengaturan → Peran & Hak Akses (Owner), per-person "Hak khusus" in Pengaturan → Pengguna, `components/Owner.tsx` `Need` = page gate with read-only mode.
+- Edge function `admin-users` also lets users with `pengguna` ≥ 2 manage non-Owner accounts.
+- Deploy order: apply the migration, deploy `admin-users`, then push + Railway redeploy.
+- Layout (tablet fix, same commit): record pages use two columns only from the `wide` breakpoint (85rem); item tables scroll inside their card on every screen; iOS date fields may shrink; Settings tabs are a wrapping bar below `wide`.

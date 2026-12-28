@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { CheckCircle2, FileSpreadsheet, Printer } from 'lucide-react'
 import { ErrorBox, PageHeader } from '../components/ui'
-import { OwnerOnly } from '../components/Owner'
+import { Need } from '../components/Owner'
 import { DocHeader } from '../components/DocHeader'
 import { downloadExcel } from '../lib/excel'
 import { balances, iso, type Balance } from '../lib/finance'
@@ -63,7 +63,7 @@ export default function BalanceSheet() {
   const balanced = Math.abs(totalAssets - (totalLiab + totalEquity)) < 1
 
   return (
-    <OwnerOnly>
+    <Need perm="keuangan/neraca">
       <PageHeader title="Neraca" subtitle="Posisi keuangan (aset, kewajiban, ekuitas) per tanggal"
         actions={<>
           <input type="date" className="input w-44" value={asOf} onChange={(e) => setAsOf(e.target.value)} />
@@ -123,6 +123,6 @@ export default function BalanceSheet() {
       </div>
       <div className="mx-auto max-w-4xl"><ChecksPanel title="Cek saldo neraca" sub="Klik akun untuk buku besar" checks={checks} onOpen={openCode} /></div>
       <LedgerModal account={ledger} from={null} to={asOf} onClose={() => setLedger(null)} />
-    </OwnerOnly>
+    </Need>
   )
 }

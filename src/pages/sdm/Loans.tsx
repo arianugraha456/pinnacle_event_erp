@@ -2,9 +2,9 @@ import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 import { Plus } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { Badge, Empty, ErrorBox, Field, Modal, PageHeader } from '../../components/ui'
-import { OwnerOnly } from '../../components/Owner'
+import { Need } from '../../components/Owner'
 import { errMsg, rupiah, tanggal } from '../../lib/format'
-import { HR_OWNER, loadEmployees, today, type Employee, type Loan, type LoanPayment } from '../../lib/hr'
+import { loadEmployees, today, type Employee, type Loan, type LoanPayment } from '../../lib/hr'
 
 function LoanForm({ open, emps, onClose, onSaved }: { open: boolean; emps: Employee[]; onClose: () => void; onSaved: () => void }) {
   const [f, setF] = useState({ employee_id: '', loan_date: today(), amount: '', installment: '', note: '' })
@@ -77,7 +77,7 @@ export default function Loans() {
   const outstanding = rows.reduce((t, r) => t + Math.max(r.left, 0), 0)
 
   return (
-    <OwnerOnly text={HR_OWNER}>
+    <Need perm="sdm">
       <PageHeader title="Kasbon" subtitle={`Pinjaman karyawan yang dicicil lewat potong gaji. Total belum lunas ${rupiah(outstanding)}.`}
         actions={<button className="btn btn-primary" onClick={() => setForm(true)}><Plus size={16} />Kasbon baru</button>} />
       <label className="mb-3 flex items-center gap-2 text-sm text-slate-600"><input type="checkbox" checked={showPaid} onChange={(e) => setShowPaid(e.target.checked)} />Tampilkan yang sudah lunas</label>
@@ -116,6 +116,6 @@ export default function Loans() {
         {shown.length === 0 && <Empty>Tidak ada kasbon berjalan.</Empty>}
       </div>
       <LoanForm open={form} emps={emps.filter((e) => e.is_active)} onClose={() => setForm(false)} onSaved={() => { setForm(false); load() }} />
-    </OwnerOnly>
+    </Need>
   )
 }

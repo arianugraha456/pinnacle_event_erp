@@ -3,9 +3,9 @@ import { useNavigate } from 'react-router-dom'
 import { Plus, Settings2 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { Badge, Empty, ErrorBox, Field, Modal, PageHeader } from '../../components/ui'
-import { OwnerOnly } from '../../components/Owner'
+import { Need } from '../../components/Owner'
 import { errMsg, rupiah, tanggal } from '../../lib/format'
-import { HR_OWNER, HR_SETTINGS, addMonths, loadHrSettings, monthLabel, monthStart, type PayrollRun } from '../../lib/hr'
+import { HR_SETTINGS, addMonths, loadHrSettings, monthLabel, monthStart, type PayrollRun } from '../../lib/hr'
 
 type RunRow = PayrollRun & { hr_payroll_lines: { net: number; gross: number; pph21: number }[] }
 
@@ -78,7 +78,7 @@ export default function Payroll() {
   const months = Array.from({ length: 6 }, (_, i) => addMonths(monthStart(), 1 - i))
 
   return (
-    <OwnerOnly text={HR_OWNER}>
+    <Need perm="sdm/payroll">
       <PageHeader title="Payroll" subtitle="Gaji bulanan dari data karyawan, absensi, lembur dan kasbon, lengkap dengan BPJS, PPh 21, slip gaji dan jurnal."
         actions={<button className="btn btn-ghost" onClick={() => setSettings(true)}><Settings2 size={16} />Pengaturan</button>} />
       <div className="card mb-5 flex flex-wrap items-end gap-3 p-4">
@@ -114,6 +114,6 @@ export default function Payroll() {
         {loaded && runs.length === 0 && <Empty>Belum ada periode gaji. Pilih periode lalu klik "Hitung gaji periode ini".</Empty>}
       </div>
       <SettingsModal open={settings} onClose={() => setSettings(false)} />
-    </OwnerOnly>
+    </Need>
   )
 }

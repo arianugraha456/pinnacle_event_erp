@@ -4,7 +4,7 @@ import { AlertTriangle, ArrowLeftRight, CheckCircle2, Landmark, Pencil, Undo2 } 
 import { supabase } from '../lib/supabase'
 import { Empty, ErrorBox, Field, Modal, PageHeader } from '../components/ui'
 import { PeriodFilter } from '../components/filters'
-import { OwnerOnly } from '../components/Owner'
+import { Need } from '../components/Owner'
 import { periodRange, type Period } from '../lib/period'
 import { downloadExcel } from '../lib/excel'
 import { balances, iso, type Balance } from '../lib/finance'
@@ -177,7 +177,7 @@ export default function CashExpenses() {
   const payDue = (cd?.payables ?? []).filter((p) => !p.ordered).reduce((s, p) => s + p.amount, 0)
 
   return (
-    <OwnerOnly>
+    <Need perm="keuangan/kas">
       <PageHeader title="Rekening & Kas" subtitle="Saldo tiap rekening, cek dengan rekening koran, transfer antar rekening, dan ke mana uang mengalir. Transaksi dicatat di Mutasi Bank."
         actions={<>
           <button className="btn btn-ghost" onClick={() => setAddBank(true)}><Landmark size={16} />Tambah rekening</button>
@@ -419,7 +419,7 @@ export default function CashExpenses() {
           <button className="btn btn-primary" disabled={!bankForm.name} onClick={saveBank}>Simpan</button>
         </div>
       </Modal>
-    </OwnerOnly>
+    </Need>
   )
 }
 

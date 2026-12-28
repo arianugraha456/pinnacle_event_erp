@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { createDraftOrder } from '../components/CreateOrder'
 import { supabase } from '../lib/supabase'
-import { canSell, useAuth } from '../lib/auth'
+import { useAuth, can } from '../lib/auth'
 import { Empty, ErrorBox, Field, ListToolbar, matches, Modal, PageHeader } from '../components/ui'
 import { PeriodFilter } from '../components/filters'
 import { ALL_TIME, inPeriod } from '../lib/period'
@@ -61,6 +61,7 @@ export function ContactForm({ initial, onSaved, onCancel }: {
 
 export default function Contacts() {
   const { user } = useAuth()
+  const canEdit = can(user, 'kontak', 2)
   const [rows, setRows] = useState<Contact[]>([])
   const [q, setQ] = useState('')
   const [type, setType] = useState('')
@@ -84,7 +85,7 @@ export default function Contacts() {
       <PageHeader
         title="Kontak / Mitra"
         subtitle="Customer (ormawa, instansi, perusahaan) dan supplier"
-        actions={canSell(user) && <button className="btn btn-primary" onClick={() => setEditing({})}>+ Tambah Kontak</button>}
+        actions={canEdit && <button className="btn btn-primary" onClick={() => setEditing({})}>+ Tambah Kontak</button>}
       />
       <ListToolbar q={q} onQ={setQ} placeholder="Cari nama, organisasi, nomor, email, alamat…" shown={filtered.length} total={rows.length}
         onExport={() => downloadExcel('kontak', 'Kontak', [
@@ -108,17 +109,17 @@ export default function Contacts() {
       <div className="card overflow-hidden">
         <table className="w-full">
           <thead className="bg-slate-50"><tr>
-            <th className="th">Nama</th><th className="th">Organisasi</th><th className="th">Kontak</th><th className="th">Tipe</th><th className="th">Dibuat</th>{canSell(user) && <th className="th" />}
+            <th className="th">Nama</th><th className="th">Organisasi</th><th className="th">Kontak</th><th className="th">Tipe</th><th className="th">Dibuat</th>{canEdit && <th className="th" />}
           </tr></thead>
           <tbody className="divide-y divide-slate-100">
             {filtered.map((r) => (
-              <tr key={r.id} className={canSell(user) ? 'cursor-pointer hover:bg-slate-50' : ''} onClick={() => canSell(user) && setEditing(r)}>
+              <tr key={r.id} className={canEdit ? 'cursor-pointer hover:bg-slate-50' : ''} onClick={() => canEdit && setEditing(r)}>
                 <td className="td font-medium">{r.name}</td>
                 <td className="td">{r.organization_name ?? '-'}</td>
                 <td className="td text-slate-500">{[r.phone, r.email].filter(Boolean).join(' · ') || '-'}</td>
                 <td className="td">{TYPE_LABEL[r.type]}</td>
                 <td className="td text-slate-500">{tanggal(r.created_at)}</td>
-                {canSell(user) && <td className="td text-right">{r.type !== 'supplier' && <button className="btn btn-ghost py-1 text-xs" onClick={(e) => { e.stopPropagation(); order(r) }}>+ Buat Order</button>}</td>}
+                {canEdit && <td className="td text-right">{r.type !== 'supplier' && <button className="btn btn-ghost py-1 text-xs" onClick={(e) => { e.stopPropagation(); order(r) }}>+ Buat Order</button>}</td>}
               </tr>
             ))}
           </tbody>

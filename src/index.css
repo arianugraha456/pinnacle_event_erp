@@ -5,6 +5,8 @@
    - Only Electric Blue, Neon Lime, Midnight Black, White and their 80/60/40/20% shades
    - Light mode background: Platinum */
 @theme {
+  /* two-column record pages: only when the form still has room beside the side panel (iPads stay in one column) */
+  --breakpoint-wide: 85rem;
   --font-sans: "Poppins", Arial, Helvetica, sans-serif;
   --font-weight-medium: 600;
   --font-weight-bold: 600;
@@ -166,13 +168,19 @@ html[data-density="compact"] .th { padding-top: .5rem; padding-bottom: .5rem; }
   .card:has(table) { overflow-x: auto; -webkit-overflow-scrolling: touch; }
   .card table th, .card table td { white-space: nowrap; }
   .card table td.whitespace-normal, .card table td .whitespace-normal { white-space: normal; }
-  /* fixed-layout tables (item lines) keep a usable width and scroll */
-  table.table-fixed { min-width: 46rem; }
-  :has(> table.table-fixed) { overflow-x: auto; }
   /* filter pills keep their label on one line */
   button.rounded-full { white-space: nowrap; }
 }
-@media screen and (max-width: 1279px) {
-  /* let grid columns shrink to the screen instead of growing to fit charts or wide rows */
+@media screen {
+  /* fixed-layout tables (item lines) keep a usable width and scroll inside their card, on every screen */
+  table.table-fixed { min-width: 46rem; }
+  :has(> table.table-fixed) { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  /* let grid columns shrink to the screen instead of growing to fit charts, date fields or wide rows */
   .grid > * { min-width: 0; }
+  /* iPad / iPhone Safari gives date and time fields their own minimum width, which pushes into the next column */
+  input.input:is([type="date"], [type="time"], [type="month"], [type="datetime-local"]) { -webkit-appearance: none; appearance: none; min-width: 0; max-width: 100%; min-height: 2.6rem; }
+  input.input::-webkit-date-and-time-value { text-align: left; }
 }
+
+/* pages opened with the "Lihat" right only: hide the actions that change data (the database refuses them anyway) */
+.view-only .btn-primary, .view-only [data-edit] { display: none !important; }

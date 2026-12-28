@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
-import { canSell, isOwner, isSuperadmin, useAuth } from '../lib/auth'
+import { can, isSuperadmin, useAuth } from '../lib/auth'
+import { permKeyOf } from '../lib/access'
 import { NAV, moduleKey } from '../lib/nav'
 import { useModulesOff } from '../lib/modules'
 import { Logo } from './Logo'
@@ -26,8 +27,8 @@ export default function Layout() {
   const company = useCompany()
   const superadmin = isSuperadmin(user)
   // menu for this user: role filter, then modules switched off (the Super Admin still sees them, marked)
-  const items = NAV.filter((n) => (!('owner' in n) || isOwner(user)) && (!('sell' in n) || canSell(user))
-    && (!('to' in n) || superadmin || !off.has(moduleKey(n.to))))
+  const items = NAV.filter((n) => !('to' in n) || ((() => { const k = permKeyOf(n.to === '/' ? null : moduleKey(n.to)); return !k || can(user, k) })()
+    && (superadmin || !off.has(moduleKey(n.to)))))
   const menu = items.filter((n, i) => !('section' in n) || (i + 1 < items.length && !('section' in items[i + 1])))
   useEffect(() => {
     if (!open) return

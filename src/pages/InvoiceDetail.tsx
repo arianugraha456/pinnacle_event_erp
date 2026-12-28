@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
-import { isOwner, useAuth } from '../lib/auth'
+import { useAuth, can } from '../lib/auth'
 import { Badge, PageHeader } from '../components/ui'
 import { ReconcilePanel } from '../components/ReconcilePanel'
 import { DocFlow } from '../components/DocFlow'
@@ -17,7 +17,7 @@ export default function InvoiceDetail() {
   const [so, setSo] = useState<SalesOrder | null>(null)
   const [contact, setContact] = useState<Contact | null>(null)
   const [items, setItems] = useState<Item[]>([])
-  const owner = isOwner(user)
+  const owner = can(user, 'keuangan/mutasi', 2)
   const company = useCompany()
 
   const load = useCallback(async () => {
@@ -49,8 +49,8 @@ export default function InvoiceDetail() {
         </>}
       />
       <DocFlow soId={so.id} current={inv.id} version={inv} />
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="card print-area p-8 lg:col-span-2">
+      <div className="grid gap-6 wide:grid-cols-3">
+        <div className="card print-area p-8 wide:col-span-2">
           <div className="mb-6 grid grid-cols-1 gap-6 text-sm sm:grid-cols-3">
             <div><div className="label">Ditagihkan kepada</div>
               <div className="font-medium">{contact?.organization_name || contact?.name}</div>

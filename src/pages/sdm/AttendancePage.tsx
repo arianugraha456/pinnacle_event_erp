@@ -2,11 +2,11 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ChevronLeft, ChevronRight, MapPin, MapPinned } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { Badge, Empty, ErrorBox, PageHeader } from '../../components/ui'
-import { OwnerOnly } from '../../components/Owner'
+import { Need } from '../../components/Owner'
 import { errMsg } from '../../lib/format'
 import { downloadExcel } from '../../lib/excel'
 import {
-  ATT_STATUS, HR_OWNER, addMonths, atWib, daysOf, hhmm, isWorkday, lateMinutes, loadEmployees, loadHolidays, loadHrSettings,
+  ATT_STATUS, addMonths, atWib, daysOf, hhmm, isWorkday, lateMinutes, loadEmployees, loadHolidays, loadHrSettings,
   meter, monthEnd, monthLabel, monthStart, today, type Attendance, type Employee,
 } from '../../lib/hr'
 import { LocationsModal } from './Locations'
@@ -188,7 +188,7 @@ export default function AttendancePage() {
   const [locs, setLocs] = useState(false)
   useEffect(() => { Promise.all([loadEmployees(true), loadHrSettings()]).then(([e, x]) => { setEmps(e); setS(x) }) }, [])
   return (
-    <OwnerOnly text={HR_OWNER}>
+    <Need perm="sdm">
       <PageHeader title="Absensi" subtitle={`Jam masuk ${String(s.hr_work_start ?? 8).replace('.5', ':30')} · toleransi ${s.hr_late_tolerance ?? 10} menit. Karyawan dengan akun ERP bisa absen sendiri di menu "Absen & Slip Saya".`}
         actions={<div className="flex flex-wrap items-center gap-2">
           <button className="btn btn-ghost" onClick={() => setLocs(true)}><MapPinned size={16} />Lokasi absen</button>
@@ -198,6 +198,6 @@ export default function AttendancePage() {
         </div>} />
       {view === 'harian' ? <Daily emps={emps} s={s} /> : <Monthly emps={emps} s={s} />}
       <LocationsModal open={locs} onClose={() => setLocs(false)} geofenceOn={(s.hr_geofence ?? 1) === 1} />
-    </OwnerOnly>
+    </Need>
   )
 }

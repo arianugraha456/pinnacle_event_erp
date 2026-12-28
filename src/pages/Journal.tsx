@@ -6,7 +6,7 @@ import { Badge, Empty, ErrorBox, Field, ListToolbar, matches, Modal, PageHeader 
 import { PeriodFilter, Pick } from '../components/filters'
 import { ALL_TIME, inPeriod } from '../lib/period'
 import { downloadExcel } from '../lib/excel'
-import { OwnerOnly } from '../components/Owner'
+import { Need } from '../components/Owner'
 import { balances, iso, type Balance } from '../lib/finance'
 import { errMsg, rupiah, tanggal } from '../lib/format'
 import SearchSelect from '../components/SearchSelect'
@@ -107,7 +107,7 @@ export default function Journal() {
     && (!account || e.journal_lines.some((l) => l.account_id === account)) && matches(q, e.description, SOURCE[e.source_type], ...e.journal_lines.map((l) => name(l.account_id))))
 
   return (
-    <OwnerOnly>
+    <Need perm="keuangan/jurnal">
       <PageHeader title="Jurnal & Akun" subtitle="Jurnal otomatis dari transaksi + jurnal manual (setoran modal, prive, aset, dll)"
         actions={tab === 'jurnal'
           ? <button className="btn btn-primary" onClick={() => setAdding(true)}><Plus size={16} />Jurnal Manual</button>
@@ -234,6 +234,6 @@ export default function Journal() {
           <button className="btn btn-primary" disabled={!acc.code || !acc.name} onClick={saveAcc}>Simpan</button>
         </div>
       </Modal>
-    </OwnerOnly>
+    </Need>
   )
 }

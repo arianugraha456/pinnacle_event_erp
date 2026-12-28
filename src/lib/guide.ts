@@ -47,13 +47,14 @@ export const GUIDE: Section[] = [
         'Ganti password awal Anda: klik nama Anda di kanan atas → **Pengaturan → Akun Saya → Ganti password** (minimal 8 karakter).',
       ] },
       { t: 'tip', text: 'Salah password **5 kali** berturut-turut membuat tombol Masuk menunggu **30 detik** sebelum bisa dicoba lagi. Di perangkat yang diingat, tekan **Keluar** di menu profil bila ingin mengakhiri sesi.' },
-      { t: 'info', text: '**Lupa password?** Password tidak bisa direset sendiri. Hubungi Owner; Owner membuat password baru di Pengaturan → Pengguna & Akses → ikon Reset password.' },
+      { t: 'info', text: '**Lupa password?** Password tidak bisa direset sendiri. Hubungi Owner; Owner membuat password baru di Pengaturan → Penggunaes → ikon Reset password.' },
       { t: 'table', title: 'Tiga peran pengguna', head: ['Peran', 'Untuk siapa', 'Pekerjaan utama'], rows: [
         ['Owner', 'Pemilik / manajemen', 'Semua menu, termasuk Keuangan, Pengaturan, pencatatan pembayaran, dan pengguna'],
         ['Sales', 'Tim penjualan', 'Kontak, Lead, Quotation, Sales Order (konfirmasi pesanan, ajukan izin produksi, serahkan barang), melihat Invoice'],
         ['Produksi', 'Tim produksi & gudang', 'Work Order, Kapasitas & Tim, PO stok, Produk & Stok'],
+        ['Peran lain', 'Dibuat Owner', 'Mis. Admin Keuangan, Gudang, Desainer: hak per menu diatur sendiri oleh Owner'],
       ] },
-      { t: 'p', text: 'Semua peran bisa **melihat** data penjualan dan produksi supaya koordinasi mudah, tetapi hanya bisa **mengubah** bagian yang menjadi tugasnya. Aturan ini dijaga oleh sistem, bukan hanya oleh tampilan. Rincian lengkapnya ada di Pengaturan → Pengguna & Akses (khusus Owner).' },
+      { t: 'p', text: 'Peran Sales dan Produksi bawaan bisa **melihat** data penjualan dan produksi supaya koordinasi mudah, tetapi hanya bisa **mengubah** bagian yang menjadi tugasnya. Owner bisa mengubah hak ini, membuat peran baru, atau memberi hak khusus per orang. Aturan ini dijaga oleh sistem, bukan hanya oleh tampilan. Rincian lengkapnya ada di Pengaturan → Peran & Hak Akses (khusus Owner).' },
       { t: 'list', title: 'Navigasi', items: [
         '**Komputer:** menu ada di sisi kiri, dikelompokkan per bagian (CRM, Penjualan, Produksi, dan seterusnya). Satu klik langsung membuka halaman; menu halaman yang sedang dibuka berwarna hijau.',
         '**Profil di kanan atas:** klik nama Anda untuk membuka **Panduan**, **Pengaturan** dan **Keluar**. Ikon **?** di sebelahnya membuka panduan halaman yang sedang dibuka.',
@@ -369,7 +370,7 @@ export const GUIDE: Section[] = [
     blocks: [
       { t: 'table', title: 'Dua jenis PO', head: ['Jenis', 'Kapan dipakai', 'Saat barang diterima'], rows: [
         ['**PO Stok**', 'Restock bahan / barang rutin. Tidak menunggu DP. Bisa dibuat Produksi & Owner', 'Stok bertambah; harga pokok dihitung ulang (rata-rata bergerak)'],
-        ['**PO Proyek**', 'Barang maklun / pesanan khusus untuk **satu SO**. Butuh SO siap produksi. Hanya Owner', 'Biayanya langsung menjadi HPP pesanan itu; stok gudang tidak berubah'],
+        ['**PO Proyek**', 'Barang maklun / pesanan khusus untuk **satu SO**. Butuh SO siap produksi. Perlu hak Purchase Order: Penuh (Owner selalu bisa)', 'Biayanya langsung menjadi HPP pesanan itu; stok gudang tidak berubah'],
       ] },
       { t: 'steps', title: 'Membuat PO', items: [
         'Klik **PO Baru** (PO proyek juga bisa dari halaman SO → **Buat PO Proyek**).',
@@ -651,17 +652,18 @@ export const GUIDE: Section[] = [
     summary: 'Dibuka dari nama Anda di kanan atas. Profil perusahaan & logo, aturan bisnis, akun produk, tahapan, pengguna, backup, akses AI, riwayat, tampilan dan akun.',
     blocks: [
       { t: 'video', only: O, title: 'Mengganti logo sidebar', src: '/tutorial/06-ganti-logo-sidebar.mp4' },
-      { t: 'table', only: O, title: 'Tab khusus Owner', head: ['Tab', 'Isi'], rows: [
+      { t: 'table', only: O, title: 'Tab Owner (sebagian bisa dibuka peran lain bila diberi hak)', head: ['Tab', 'Isi'], rows: [
         ['Perusahaan & Dokumen', 'Kop surat, rekening pembayaran, dan syarat yang tercetak di Penawaran, Invoice, PO, SPK dan Surat Jalan; **Logo sidebar** (logo di atas menu kiri)'],
         ['Akun Produk', 'Akun default per jenis produk: pendapatan, HPP, persediaan, dan selisih stok'],
         ['Umum & Bisnis', 'Persentase DP default (saat ini {dp}%), jatuh tempo invoice DP ({dpDue} hari) & pelunasan ({pelDue} hari), batas lead tanpa update ({idle} hari), hari kerja per minggu ({workdays}), dan buka/tutup pendaftaran akun'],
         ['Tahapan CRM & WO', 'Ganti nama, warna, keterangan dan urutan tahapan; tambah tahapan baru; atur SLA (hari) tiap tahap lead dan Progres (%) tiap tahap WO'],
-        ['Pengguna & Akses', 'Buat akun, ubah peran, aktif/nonaktifkan, reset password, setujui pendaftar, dan tabel hak akses per peran'],
+        ['Pengguna', 'Buat akun, pilih peran, aktif/nonaktifkan, reset password, setujui pendaftar, dan **hak khusus** per orang'],
+        ['Peran & Hak Akses', 'Buat, ubah, duplikat dan hapus peran; atur hak tiap menu: **Tidak ada / Lihat / Ubah / Penuh**'],
         ['Backup Data', 'Unduh seluruh data ERP menjadi satu file; lakukan minimal sebulan sekali'],
         ['Akses AI', 'Sambungkan aplikasi AI (misalnya Claude) agar bisa menjawab pertanyaan dari data ERP, **lihat saja**; daftar aplikasi yang diizinkan dan tombol **Cabut akses**'],
       ] },
       { t: 'steps', only: O, title: 'Menambah pengguna baru', items: [
-        'Pengaturan → **Pengguna & Akses** → **Buat akun**.',
+        'Pengaturan → **Pengguna** → **Buat akun**.',
         'Isi **Nama lengkap**, **Email login**, **No. WhatsApp**, pilih **Peran**, dan **Password awal** (klik **Acak** untuk membuat otomatis).',
         'Klik **Buat akun**, lalu **Salin** data login dan kirimkan ke orangnya. Minta ia mengganti password setelah masuk.',
       ] },
@@ -671,6 +673,25 @@ export const GUIDE: Section[] = [
         'Bila logonya berlatar hitam, biarkan **Hilangkan latar hitam** tercentang supaya latarnya transparan. Periksa pratinjau dengan warna sidebar.',
         'Klik **Simpan logo**. Logo langsung tampil untuk semua pengguna. **Kembalikan logo bawaan** memakai logo Pinnacle Event lagi.',
       ] },
+      { t: 'table', only: O, title: 'Tingkat hak akses per menu', head: ['Tingkat', 'Artinya'], rows: [
+        ['**Tidak ada**', 'Menu tidak tampil dan datanya tidak bisa dibuka'],
+        ['**Lihat**', 'Bisa membuka dan membaca, tanpa mengubah (halaman bertanda "Mode lihat saja")'],
+        ['**Ubah**', 'Bisa menambah dan mengubah data'],
+        ['**Penuh**', 'Seperti Ubah, ditambah menghapus dan tindakan khusus (mis. kembalikan SO ke Draft, PO proyek)'],
+        ['**Hak khusus**', '**Izinkan produksi tanpa DP** dan **Lihat HPP & margin**: Ya / Tidak'],
+      ] },
+      { t: 'steps', only: O, title: 'Membuat peran baru (contoh: Admin Keuangan)', items: [
+        'Pengaturan → **Peran & Hak Akses** → **Peran baru** (atau pilih peran yang mirip lalu **Duplikat**).',
+        'Isi **Nama peran** dan **Keterangan**. Pilih **Jenis dasar** (Sales atau Produksi); ini hanya untuk isi Panduan dan daftar tim.',
+        'Atur hak tiap menu: mis. Keuangan → Mutasi Bank **Ubah**, Laba Rugi **Lihat**; Produksi → Work Order **Tidak ada**. Tombol **Kosongkan / Lihat semua / Penuh semua** mengatur satu kelompok sekaligus.',
+        'Klik **Buat peran**. Lalu di **Pengguna**, klik ikon pensil pada orangnya dan pilih peran tersebut.',
+      ] },
+      { t: 'steps', only: O, title: 'Memberi hak khusus ke satu orang', items: [
+        'Pengaturan → **Pengguna** → klik ikon **penggeser** (Hak khusus) di baris orangnya.',
+        'Biarkan **Ikuti peran** untuk hak yang sama dengan perannya; pilih tingkat lain untuk menambah atau mengurangi hak orang ini saja.',
+        'Klik **Simpan**. Orang tersebut perlu membuka ulang halaman. Di daftar pengguna muncul tanda **+ hak khusus**.',
+      ] },
+      { t: 'info', only: O, text: 'Hak akses dijaga oleh **database**, bukan hanya menyembunyikan menu: tombol yang tidak diizinkan pun akan ditolak. Peran bawaan (Sales, Produksi) tidak bisa dihapus; peran yang masih dipakai harus dikosongkan dulu. Hanya Owner yang bisa membuat Owner baru, mengubah akun Owner, dan mengatur peran.' },
       { t: 'warn', only: O, text: 'Akun **tidak dihapus** agar riwayatnya tetap utuh. Bila karyawan keluar, klik Ubah lalu hilangkan centang **Aktif (bisa login)**.' },
       { t: 'steps', only: O, title: 'Backup data bulanan', items: [
         'Pengaturan → **Backup Data** → **Unduh backup sekarang**.',

@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { supabase } from '../../lib/supabase'
-import { useAuth } from '../../lib/auth'
+import { roleName, useAuth } from '../../lib/auth'
 import { ErrorBox, Field } from '../../components/ui'
 import { PasswordInput } from '../../components/PasswordInput'
-import { errMsg, ROLE_LABEL } from '../../lib/format'
+import { errMsg } from '../../lib/format'
 
 export default function AccountTab() {
   const { user, session, refresh } = useAuth()
@@ -35,7 +35,7 @@ export default function AccountTab() {
         <h2 className="font-semibold">Profil</h2>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 text-sm">
           <div><div className="label">Email login</div>{session?.user.email}</div>
-          <div><div className="label">Peran</div>{ROLE_LABEL[user?.role ?? '']}</div>
+          <div><div className="label">Peran</div>{roleName(user)}</div>
         </div>
         <Field label="Nama lengkap"><input className="input" value={p.full_name} onChange={(e) => setP({ ...p, full_name: e.target.value })} /></Field>
         <Field label="No. WhatsApp"><input className="input" value={p.phone} onChange={(e) => setP({ ...p, phone: e.target.value })} /></Field>

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
-import { canSell, useAuth } from '../lib/auth'
+import { useAuth, can } from '../lib/auth'
 import { Badge, Empty, ErrorBox, Field, ListToolbar, matches, Modal, PageHeader } from '../components/ui'
 import { PeriodFilter, Pick } from '../components/filters'
 import { ALL_TIME, inPeriod } from '../lib/period'
@@ -60,7 +60,7 @@ export default function Quotations() {
       <PageHeader
         title="Quotation"
         subtitle="Penawaran harga ke customer. Bisa direvisi selama negosiasi."
-        actions={canSell(user) && <button className="btn btn-primary" onClick={openCreate}>+ Quotation Baru</button>}
+        actions={can(user, 'quotation', 2) && <button className="btn btn-primary" onClick={openCreate}>+ Quotation Baru</button>}
       />
       <ListToolbar q={q} onQ={setQ} placeholder="Cari no. quotation, customer…" shown={shown.length} total={rows.length}
         onExport={() => downloadExcel('quotation', 'Quotation', [

@@ -2,9 +2,9 @@ import { useCallback, useEffect, useState } from 'react'
 import { Check, ChevronLeft, ChevronRight, Plus, X } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { Badge, Empty, ErrorBox, PageHeader } from '../../components/ui'
-import { OwnerOnly } from '../../components/Owner'
+import { Need } from '../../components/Owner'
 import { angka, errMsg, rupiah, tanggal } from '../../lib/format'
-import { HR_OWNER, REQ_STATUS, addMonths, loadEmployees, monthEnd, monthLabel, monthStart, type Employee, type Overtime } from '../../lib/hr'
+import { REQ_STATUS, addMonths, loadEmployees, monthEnd, monthLabel, monthStart, type Employee, type Overtime } from '../../lib/hr'
 import { OvertimeForm } from './forms'
 
 // same rule as private.hr_overtime_pay (Kepmenakertrans 102/2004)
@@ -39,7 +39,7 @@ export default function OvertimePage() {
   const totalPay = approved.reduce((t, r) => t + (overtimePay(emp(r.employee_id), Number(r.hours), r.holiday) ?? 0), 0)
 
   return (
-    <OwnerOnly text={HR_OWNER}>
+    <Need perm="sdm">
       <PageHeader title="Lembur" subtitle="Lembur yang disetujui otomatis masuk payroll bulan itu (1/173 upah sebulan per jam)."
         actions={<button className="btn btn-primary" onClick={() => setForm(true)}><Plus size={16} />Catat lembur</button>} />
       <div className="mb-4 flex flex-wrap items-center gap-2">
@@ -78,6 +78,6 @@ export default function OvertimePage() {
         {rows.length === 0 && <Empty>Belum ada lembur di bulan ini.</Empty>}
       </div>
       <OvertimeForm open={form} onClose={() => setForm(false)} onSaved={() => { setForm(false); load() }} employees={emps.filter((e) => e.is_active)} />
-    </OwnerOnly>
+    </Need>
   )
 }

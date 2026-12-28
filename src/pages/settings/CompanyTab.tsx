@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
-import { isOwner, useAuth } from '../../lib/auth'
+import { useAuth, can } from '../../lib/auth'
 import { ErrorBox, Field } from '../../components/ui'
 import { loadCompany, type CompanyProfile } from '../../components/PrintDoc'
 import { errMsg } from '../../lib/format'
@@ -14,7 +14,7 @@ const EMPTY: Form = {
 
 export default function CompanyTab() {
   const { user } = useAuth()
-  const owner = isOwner(user)
+  const owner = can(user, 'pengaturan', 2)
   const [f, setF] = useState<Form>(EMPTY)
   const [error, setError] = useState<string | null>(null)
   const [saved, setSaved] = useState(false)
@@ -56,7 +56,7 @@ export default function CompanyTab() {
         {owner && <button className="btn btn-primary" disabled={busy} onClick={save}>{saved ? 'Tersimpan ✓' : 'Simpan'}</button>}
       </div>
       <ErrorBox error={error} />
-      {!owner && <p className="mb-4 text-sm text-slate-500">Hanya Owner yang bisa mengubah pengaturan ini.</p>}
+      {!owner && <p className="mb-4 text-sm text-slate-500">Anda hanya bisa melihat pengaturan ini.</p>}
       <div className="grid gap-6 lg:grid-cols-2">
         <div className="card space-y-4 p-6">
           <h2 className="font-semibold">Kop surat</h2>

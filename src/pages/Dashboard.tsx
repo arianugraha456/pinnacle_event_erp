@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { AlertTriangle, ArrowDownRight, ArrowUpRight, ChevronRight } from 'lucide-react'
 import { supabase } from '../lib/supabase'
-import { isOwner, useAuth } from '../lib/auth'
+import { useAuth, can } from '../lib/auth'
 import { balances, iso, monthlyProfit, type MonthRow } from '../lib/finance'
 import { loadCapacity, statusOf, summary, type CapacityData } from '../lib/capacity'
 import { NetChart } from './ProfitLoss'
@@ -51,7 +51,8 @@ const more = (to: string, label: string) => <Link to={to} className="text-sm tex
 
 export default function Dashboard() {
   const { user } = useAuth()
-  const owner = isOwner(user)
+  const seeFin = can(user, ['keuangan/laba-rugi', 'keuangan/neraca'])
+  const seeCash = can(user, ['keuangan/mutasi', 'keuangan/kas'])
   const [leads, setLeads] = useState<Lead[]>([])
   const [sos, setSos] = useState<SoFull[]>([])
   const [invoices, setInvoices] = useState<Invoice[]>([])
@@ -67,8 +68,8 @@ export default function Dashboard() {
   const [fin, setFin] = useState<{ months: MonthRow[]; cash: number; inventory: number } | null>(null)
   const [cd, setCd] = useState<CashData | null>(null)
   const [backupLate, setBackupLate] = useState(false)
-  useEffect(() => { if (owner) lastBackupAt().then((d) => setBackupLate(backupDue(d))).catch(() => {}) }, [owner])
-  useEffect(() => { if (owner) loadCashData().then(setCd).catch(() => {}) }, [owner])
+  useEffect(() => { if (can(user, 'backup')) lastBackupAt().then((d) => setBackupLate(backupDue(d))).catch(() => {}) }, [user])
+  useEffect(() => { if (seeCash) loadCashData().then(setCd).catch(() => {}) }, [seeCash])
   const cf = useMemo(() => {
     if (!cd) return null
     const n = new Date()
@@ -79,9 +80,9 @@ export default function Dashboard() {
   }, [cd])
 
   useEffect(() => {
-    if (owner) {
-      supabase.from('v_cash_transactions').select('remaining').gt('remaining', 0)
-        .then(({ data }) => setOpenCards({ n: data?.length ?? 0, amt: (data ?? []).reduce((a, r) => a + Number(r.remaining), 0) }))
+    if (can(user, 'keuangan/mutasi')) supabase.from('v_cash_transactions').select('remaining').gt('remaining', 0)
+      .then(({ data }) => setOpenCards({ n: data?.length ?? 0, amt: (data ?? []).reduce((a, r) => a + Number(r.remaining), 0) }))
+    if (seeFin) {
       Promise.all([monthlyProfit(6), balances(null, null)]).then(([m, b]) => {
         const s = (f: (c: string) => boolean) => b.filter((x) => f(x.code)).reduce((a, x) => a + x.balance, 0)
         setFin({ months: m, cash: s((c) => c.startsWith('1-11') || c.startsWith('1-12')), inventory: s((c) => c.startsWith('1-14')) })
@@ -109,7 +110,7 @@ export default function Dashboard() {
       setQuotes((q.data as OpenQuote[]) ?? [])
       setLoading(false)
     })
-  }, [owner])
+  }, [user, seeFin])
 
   const now = new Date()
   const todayStr = iso(now)
@@ -221,7 +222,7 @@ export default function Dashboard() {
     { n: leadHs.filter((h) => h.needsAction).length, label: 'Lead perlu ditindaklanjuti', sub: [leadOver && `${leadOver} lewat SLA`, leadFollow && `${leadFollow} jatuh tempo`, leadIdle && `${leadIdle} tanpa update`].filter(Boolean).join(' · '), to: '/leads?f=action' },
     { n: overdue.length, label: 'Invoice lewat jatuh tempo', sub: rupiah(overdueAmt), to: '/invoice' },
     { n: drafts.length, label: 'Draft SO menunggu persetujuan pelanggan', sub: 'cek pesanan & desain final, lalu konfirmasi', to: '/sales-order' },
-    ...(owner ? [{ n: releaseReq.length, label: 'Permohonan produksi tanpa DP', sub: 'menunggu keputusan Owner', to: '/sales-order' }] : []),
+    ...(can(user, 'izin-produksi') ? [{ n: releaseReq.length, label: 'Permohonan produksi tanpa DP', sub: 'menunggu keputusan Owner', to: '/sales-order' }] : []),
     { n: waitingDp.length, label: 'Menunggu Izin Produksi · Menunggu DP', sub: 'follow up DP ke pelanggan', to: '/sales-order' },
     { n: readyNoWo.length, label: 'SO dikonfirmasi, belum ada WO', sub: 'buat Work Order', to: '/work-order?new=1' },
     { n: inQc.length, label: 'WO di QC & Packing', sub: 'isi hasil QC', to: '/work-order' },
@@ -233,8 +234,8 @@ export default function Dashboard() {
     { n: inTransit.length, label: 'Dikirim, menunggu konfirmasi diterima', sub: 'catat penerima & bukti', to: '/sales-order' },
     { n: contentOpen.length, label: 'Partnership: konten belum tayang', sub: contentLate ? `${contentLate} lewat batas` : 'ingatkan PIC partnership', to: '/sales-order' },
     { n: lowStock.length, label: 'Stok di bawah titik pesan ulang', sub: lowStock.slice(0, 2).map((p) => p.name).join(', '), to: '/produk' },
-    ...(owner ? [{ n: unpaidPo.length, label: 'Utang supplier belum dibayar', sub: rupiah(payable), to: '/purchase-order' }] : []),
-    ...(owner ? [{ n: openCards.n, label: 'Mutasi bank belum dicocokkan', sub: rupiah(openCards.amt), to: '/keuangan/mutasi' }] : []),
+    ...(can(user, 'keuangan/mutasi') ? [{ n: unpaidPo.length, label: 'Utang supplier belum dibayar', sub: rupiah(payable), to: '/purchase-order' }] : []),
+    ...(can(user, 'keuangan/mutasi') ? [{ n: openCards.n, label: 'Mutasi bank belum dicocokkan', sub: rupiah(openCards.amt), to: '/keuangan/mutasi' }] : []),
     ...(capView && capView.unassigned ? [{ n: capView.unassigned, label: 'WO belum ada PIC', sub: 'tentukan di Kapasitas & Tim', to: '/kapasitas' }] : []),
   ].filter((a) => a.n > 0)
 

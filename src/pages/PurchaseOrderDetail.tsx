@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { PackageCheck, Send } from 'lucide-react'
 import { supabase } from '../lib/supabase'
-import { canProduce, isOwner, useAuth } from '../lib/auth'
+import { useAuth, can } from '../lib/auth'
 import { Badge, ErrorBox, PageHeader } from '../components/ui'
 import { ReconcilePanel } from '../components/ReconcilePanel'
 import { DocFlow } from '../components/DocFlow'
@@ -15,7 +15,8 @@ import SearchSelect from '../components/SearchSelect'
 export default function PurchaseOrderDetail() {
   const { id } = useParams()
   const { user } = useAuth()
-  const owner = isOwner(user)
+  const owner = can(user, 'purchase-order', 3)
+  const payer = can(user, 'keuangan/mutasi', 2)
   const company = useCompany()
   const [po, setPo] = useState<PurchaseOrder | null>(null)
   const [original, setOriginal] = useState<PoItem[]>([])
@@ -44,7 +45,7 @@ export default function PurchaseOrderDetail() {
 
   if (!po) return <div className="text-sm text-slate-400">Memuat…</div>
 
-  const canEditPo = canProduce(user) && (po.kind === 'stock' || owner)
+  const canEditPo = can(user, 'purchase-order', 2) && (po.kind === 'stock' || owner)
   const editable = canEditPo && (po.status === 'draft' || po.status === 'ordered')
   const total = items.reduce((a, i) => a + i.qty * i.unit_cost, 0)
   const product = (pid: string) => products.find((p) => p.id === pid)
@@ -116,7 +117,7 @@ export default function PurchaseOrderDetail() {
           <div><div className="label">Perkiraan datang</div><div className="text-sm">{tanggal(po.expected_date)}</div></div>
           <div><div className="label">Diterima</div><div className="text-sm">{tanggal(po.received_at)}</div></div>
         </div>
-        <table className="w-full table-fixed">
+        <table className="w-full table-fixed !min-w-[60rem]">
           <thead className="bg-slate-50"><tr>
             <th className="th">Produk</th><th className="th w-32">Tipe</th><th className="th w-28 text-right">Stok kini</th><th className="th w-28 text-right">Qty</th>
             <th className="th w-36 text-right">Harga beli</th><th className="th w-36 text-right">Jumlah</th>{editable && <th className="th w-10" />}
@@ -150,9 +151,9 @@ export default function PurchaseOrderDetail() {
         </div>
       </div>
 
-      {po.status !== 'draft' && po.status !== 'cancelled' && (owner || Number(po.amount_paid) > 0) && (
+      {po.status !== 'draft' && po.status !== 'cancelled' && (payer || Number(po.amount_paid) > 0) && (
         <div className="card no-print mt-6 max-w-xl p-6">
-          <ReconcilePanel kind="po" docId={po.id} contactId={po.supplier_id} owner={owner} onChanged={load}
+          <ReconcilePanel kind="po" docId={po.id} contactId={po.supplier_id} owner={payer} onChanged={load}
             outstanding={Number(po.total) - Number(po.amount_paid ?? 0)}
             blocked={po.status !== 'received' ? 'Pencocokan bisa dilakukan setelah barang diterima. Uang muka ke supplier tetap tercatat sebagai mutasi keluar yang belum dicocokkan sampai PO ini diterima.' : null} />
         </div>

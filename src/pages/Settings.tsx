@@ -1,6 +1,8 @@
+import type { ComponentType } from 'react'
 import { NavLink, Navigate, useParams } from 'react-router-dom'
-import { BookOpenCheck, Bot, Building2, DatabaseBackup, History, KanbanSquare, Package, Palette, SlidersHorizontal, UserCircle, Users } from 'lucide-react'
-import { isOwner, isSuperadmin, useAuth } from '../lib/auth'
+import { BookOpenCheck, Bot, Building2, DatabaseBackup, History, KanbanSquare, Package, Palette, ShieldCheck, SlidersHorizontal, UserCircle, Users } from 'lucide-react'
+import { can, isOwner, isSuperadmin, useAuth } from '../lib/auth'
+import type { AppUser } from '../lib/types'
 import { PageHeader } from '../components/ui'
 import CompanyTab from './settings/CompanyTab'
 import GeneralTab from './settings/GeneralTab'
@@ -13,36 +15,43 @@ import ModulesTab from './settings/ModulesTab'
 import BackupTab from './settings/BackupTab'
 import AiAccessTab from './settings/AiAccessTab'
 import ProductAccountsTab from './settings/ProductAccountsTab'
+import RolesTab from './settings/RolesTab'
 
-const TABS = [
-  { key: 'perusahaan', label: 'Perusahaan & Dokumen', icon: Building2, owner: true, el: CompanyTab },
-  { key: 'umum', label: 'Umum & Bisnis', icon: SlidersHorizontal, owner: true, el: GeneralTab },
-  { key: 'akun-produk', label: 'Akun Produk', icon: BookOpenCheck, owner: true, el: ProductAccountsTab },
-  { key: 'tahapan', label: 'Tahapan CRM & WO', icon: KanbanSquare, owner: true, el: StagesTab },
-  { key: 'pengguna', label: 'Pengguna & Akses', icon: Users, owner: true, el: UsersTab },
-  { key: 'backup', label: 'Backup Data', icon: DatabaseBackup, owner: true, el: BackupTab },
-  { key: 'akses-ai', label: 'Akses AI', icon: Bot, owner: true, el: AiAccessTab },
-  { key: 'modul', label: 'Modul & Paket', icon: Package, owner: true, super: true, el: ModulesTab },
-  { key: 'riwayat', label: 'Riwayat Aktivitas', icon: History, owner: false, el: AuditTab },
-  { key: 'tampilan', label: 'Tampilan', icon: Palette, owner: false, el: AppearanceTab },
-  { key: 'akun', label: 'Akun Saya', icon: UserCircle, owner: false, el: AccountTab },
-] as const
+// who sees a tab: the Owner always; others by their rights (null = everyone)
+type Who = (u: AppUser | null) => boolean
+const owner: Who = (u) => isOwner(u)
+const right = (k: string, min = 1): Who => (u) => can(u, k, min)
+const everyone: Who = () => true
+const TABS: { key: string; label: string; icon: typeof Users; who: Who; super?: boolean; el: ComponentType }[] = [
+  { key: 'perusahaan', label: 'Perusahaan & Dokumen', icon: Building2, who: right('pengaturan', 2), el: CompanyTab },
+  { key: 'umum', label: 'Umum & Bisnis', icon: SlidersHorizontal, who: right('pengaturan', 2), el: GeneralTab },
+  { key: 'akun-produk', label: 'Akun Produk', icon: BookOpenCheck, who: right('pengaturan', 2), el: ProductAccountsTab },
+  { key: 'tahapan', label: 'Tahapan CRM & WO', icon: KanbanSquare, who: right('pengaturan', 2), el: StagesTab },
+  { key: 'pengguna', label: 'Pengguna', icon: Users, who: right('pengguna'), el: UsersTab },
+  { key: 'peran', label: 'Peran & Hak Akses', icon: ShieldCheck, who: owner, el: RolesTab },
+  { key: 'backup', label: 'Backup Data', icon: DatabaseBackup, who: right('backup'), el: BackupTab },
+  { key: 'akses-ai', label: 'Akses AI', icon: Bot, who: owner, el: AiAccessTab },
+  { key: 'modul', label: 'Modul & Paket', icon: Package, who: owner, super: true, el: ModulesTab },
+  { key: 'riwayat', label: 'Riwayat Aktivitas', icon: History, who: everyone, el: AuditTab },
+  { key: 'tampilan', label: 'Tampilan', icon: Palette, who: everyone, el: AppearanceTab },
+  { key: 'akun', label: 'Akun Saya', icon: UserCircle, who: everyone, el: AccountTab },
+]
 
 export default function Settings() {
   const { user } = useAuth()
   const { tab } = useParams()
-  const tabs = TABS.filter((t) => (!t.owner || isOwner(user)) && (!('super' in t) || isSuperadmin(user)))
+  const tabs = TABS.filter((t) => t.who(user) && (!t.super || isSuperadmin(user)))
   const active = tabs.find((t) => t.key === tab)
   if (!active) return <Navigate to={`/pengaturan/${tabs[0].key}`} replace />
   const Tab = active.el
   return (
     <div>
-      <PageHeader title="Pengaturan" subtitle={isOwner(user) ? 'Profil perusahaan, aturan bisnis, tahapan, pengguna, riwayat aktivitas, dan tampilan.' : 'Tampilan, akun, dan riwayat aktivitas Anda.'} />
-      <div className="grid gap-6 lg:grid-cols-[220px_1fr]">
-        <nav className="card h-fit p-2">
+      <PageHeader title="Pengaturan" subtitle={isOwner(user) ? 'Profil perusahaan, aturan bisnis, tahapan, pengguna, peran & hak akses, riwayat aktivitas, dan tampilan.' : 'Tampilan, akun, dan riwayat aktivitas Anda.'} />
+      <div className="grid gap-6 wide:grid-cols-[220px_1fr]">
+        <nav className="card flex h-fit min-w-0 flex-wrap gap-1 p-2 wide:flex-col wide:flex-nowrap">
           {tabs.map((t) => (
             <NavLink key={t.key} to={`/pengaturan/${t.key}`}
-              className={({ isActive }) => `flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm ${isActive ? 'bg-brand text-white' : 'text-slate-600 hover:bg-slate-50'}`}>
+              className={({ isActive }) => `flex items-center gap-2.5 whitespace-nowrap rounded-xl px-3 py-2 text-sm ${isActive ? 'bg-brand text-white' : 'text-slate-600 hover:bg-slate-50'}`}>
               <t.icon size={16} />{t.label}
             </NavLink>
           ))}

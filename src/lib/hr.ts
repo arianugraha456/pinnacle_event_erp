@@ -141,7 +141,6 @@ export function slipRows(l: PayrollLine) {
 export const takeHomeIncome = (l: PayrollLine) => l.basic + l.fixed_allowance + l.daily_allowance + l.overtime_pay + l.bonus + l.other_income
 export const takeHomeDeduction = (l: PayrollLine) => l.absence_deduction + l.bpjs_kes_emp + l.jht_emp + l.jp_emp + l.pph21 + l.loan_deduction + l.other_deduction
 
-export const HR_OWNER = 'Menu SDM hanya bisa dibuka oleh Owner.'
 const pad = (n: number) => String(n).padStart(2, '0')
 /** HH:MM (WIB) of a timestamp, for <input type="time"> */
 export const hhmm = (ts: string | null) => {

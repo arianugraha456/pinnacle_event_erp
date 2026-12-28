@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Plus } from 'lucide-react'
 import { supabase } from '../lib/supabase'
-import { canProduce, isOwner, useAuth } from '../lib/auth'
+import { useAuth, can } from '../lib/auth'
 import { Badge, Empty, ErrorBox, Field, ListToolbar, matches, Modal, PageHeader, Stat } from '../components/ui'
 import { PeriodFilter, Pick } from '../components/filters'
 import { ALL_TIME, inPeriod } from '../lib/period'
@@ -19,7 +19,7 @@ export function CreatePurchaseOrder({ open, onClose, presetSo, reorder }: {
 }) {
   const nav = useNavigate()
   const { user } = useAuth()
-  const owner = isOwner(user)
+  const owner = can(user, 'purchase-order', 3)
   const [suppliers, setSuppliers] = useState<Contact[]>([])
   const [sos, setSos] = useState<SalesOrder[]>([])
   const [f, setF] = useState({ kind: presetSo ? 'project' : 'stock', supplier_id: '', sales_order_id: presetSo?.id ?? '', expected_date: '', notes: '' })
@@ -81,7 +81,7 @@ export function CreatePurchaseOrder({ open, onClose, presetSo, reorder }: {
             {owner && <option value="project">PO Proyek (untuk satu Sales Order, butuh DP lunas)</option>}
           </select>
         </Field>
-        {!owner && <p className="text-xs text-slate-500">PO proyek hanya bisa dibuat oleh Owner.</p>}
+        {!owner && <p className="text-xs text-slate-500">PO proyek butuh hak Purchase Order: Penuh.</p>}
         {f.kind === 'project' && (
           <Field label="Sales Order (DP lunas, belum dikirim)">
             <SearchSelect value={f.sales_order_id} onChange={(v) => setF({ ...f, sales_order_id: v })} placeholder="Cari no. SO atau customer…"
@@ -145,7 +145,7 @@ export default function PurchaseOrders() {
   return (
     <div>
       <PageHeader title="Purchase Order" subtitle="PO stok untuk restock rutin tanpa menunggu DP. PO proyek terikat satu Sales Order dan baru bisa dibuat setelah DP lunas."
-        actions={canProduce(user) && <button className="btn btn-primary" onClick={() => setCreating(true)}><Plus size={16} />PO Baru</button>} />
+        actions={can(user, 'purchase-order', 2) && <button className="btn btn-primary" onClick={() => setCreating(true)}><Plus size={16} />PO Baru</button>} />
       <div className="mb-6 grid gap-4 md:grid-cols-3">
         <Stat label="Menunggu barang datang" value={open.length} />
         <Stat label="Nilai PO dalam pesanan" value={rupiah(open.reduce((a, r) => a + Number(r.total), 0))} />

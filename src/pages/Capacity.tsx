@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AlertTriangle, Pencil, Plus, Settings2, UserPlus } from 'lucide-react'
 import { supabase } from '../lib/supabase'
-import { canProduce, isOwner, useAuth } from '../lib/auth'
+import { useAuth, can } from '../lib/auth'
 import { dailyLoad, loadCapacity, model, staffLoads, statusOf, summary, type CapacityData, type Job, type Staff } from '../lib/capacity'
 import { TeamPicker } from '../components/TeamPicker'
 import { saveWoTeam } from '../lib/team'
@@ -65,8 +65,8 @@ function NumCell({ value, placeholder, disabled, onSave }: { value: number | nul
 
 export default function Capacity() {
   const { user } = useAuth()
-  const editable = canProduce(user)
-  const owner = isOwner(user)
+  const editable = can(user, 'kapasitas', 2)
+  const owner = can(user, 'pengaturan', 2)
   const [data, setData] = useState<CapacityData | null>(null)
   const [editing, setEditing] = useState<Partial<Staff> | null>(null)
   const [error, setError] = useState<string | null>(null)

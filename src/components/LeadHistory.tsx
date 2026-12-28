@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { CalendarClock, Flag, Mail, MapPin, MessageCircle, Phone, StickyNote, Trash2, Users, FileText, Bot } from 'lucide-react'
 import { supabase } from '../lib/supabase'
-import { useAuth } from '../lib/auth'
+import { useAuth, can } from '../lib/auth'
 import { errMsg, tanggal } from '../lib/format'
 import { ErrorBox, Field } from './ui'
 
@@ -83,7 +83,7 @@ export function LeadHistory({ leadId, editable, nextFollowUp, onChanged }: {
       <ol className="relative space-y-4 border-l-2 border-slate-100 pl-6">
         {rows.map((a) => {
           const k = ACTIVITY_KINDS[a.kind] ?? ACTIVITY_KINDS.catatan
-          const mine = !a.is_system && (user?.role === 'owner' || a.created_by === user?.id)
+          const mine = !a.is_system && (can(user, 'leads', 3) || (a.created_by === user?.id && can(user, 'leads', 2)))
           return (
             <li key={a.id} className="relative">
               <span className={`absolute -left-[35px] top-0 flex h-6 w-6 items-center justify-center rounded-full ring-4 ring-white ${a.is_system ? 'bg-slate-100 text-slate-500' : 'bg-brand text-white'}`}>

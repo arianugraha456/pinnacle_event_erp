@@ -9,6 +9,9 @@ export interface AppUser {
   id: string; auth_user_id: string; full_name: string; role: Role; is_active: boolean
   email?: string | null; phone?: string | null; preferences?: Record<string, unknown>; last_seen_at?: string | null
   is_superadmin?: boolean
+  access_role_id?: string | null; perm_overrides?: Record<string, number>
+  /** effective rights (role + personal overrides), filled in by AuthProvider; empty for the Owner (who has all) */
+  perms?: Record<string, number>; role_name?: string
 }
 export interface Contact {
   id: string; name: string; type: 'customer' | 'supplier' | 'both'; organization_name: string | null

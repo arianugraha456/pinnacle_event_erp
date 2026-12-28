@@ -8,7 +8,7 @@ import { downloadExcel } from '../lib/excel'
 import { rupiah, tanggal } from '../lib/format'
 import type { SalesOrder } from '../lib/types'
 import { CreateOrderModal } from '../components/CreateOrder'
-import { canSell, useAuth } from '../lib/auth'
+import { useAuth, can } from '../lib/auth'
 
 export const SO_STATUS: Record<string, { label: string; cls: string }> = {
   draft: { label: 'Draft', cls: 'bg-slate-100 text-slate-600' },
@@ -47,7 +47,7 @@ export default function SalesOrders() {
   return (
     <div>
       <PageHeader title="Sales Order" subtitle="Draft SO dibuat dari lead, pelanggan atau quotation. Setelah pelanggan menyetujui pesanan & desain, invoice DP dan Work Order terbit otomatis."
-        actions={canSell(user) && <button className="btn btn-primary" onClick={() => setCreating(true)}>+ Buat Order</button>} />
+        actions={can(user, 'sales-order', 2) && <button className="btn btn-primary" onClick={() => setCreating(true)}>+ Buat Order</button>} />
       <CreateOrderModal open={creating} onClose={() => setCreating(false)} />
       <ListToolbar q={q} onQ={setQ} placeholder="Cari no. SO, customer, kontak…" shown={shown.length} total={rows.length}
         onExport={() => downloadExcel('sales-order', 'Sales Order', [

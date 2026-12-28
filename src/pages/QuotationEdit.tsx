@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { DocFlow } from '../components/DocFlow'
-import { canSell, useAuth } from '../lib/auth'
+import { useAuth, can } from '../lib/auth'
 import { Badge, ErrorBox, Field, Modal, PageHeader } from '../components/ui'
 import { ItemsEditor, saveItems } from '../components/ItemsEditor'
 import { PrintDoc, PrintItems, PrintNote, PrintSignatures, PrintSummary, useCompany } from '../components/PrintDoc'
@@ -75,8 +75,8 @@ export default function QuotationEdit() {
   if (!q) return <div className="text-sm text-slate-400">Memuat…</div>
 
   // only a draft can be edited; a quotation already sent to the customer is revised as a new version
-  const editable = canSell(user) && q.status === 'draft'
-  const decidable = canSell(user) && (q.status === 'draft' || q.status === 'sent')
+  const editable = can(user, 'quotation', 2) && q.status === 'draft'
+  const decidable = can(user, 'quotation', 2) && (q.status === 'draft' || q.status === 'sent')
   const subtotal = items.reduce((a, i) => a + i.qty * i.unit_price, 0)
   const total = Math.max(subtotal - discount, 0)
   const dp = dpAmount(dpType, dpValue, total)
@@ -157,7 +157,7 @@ export default function QuotationEdit() {
       />
       <ErrorBox error={error} />
       <DocFlow quotationId={q.id} current={q.id} version={q} />
-      {q.status === 'sent' && canSell(user) && (
+      {q.status === 'sent' && can(user, 'quotation', 2) && (
         <div className="no-print mb-4 rounded-lg bg-blue-50 px-4 py-3 text-sm text-brand">Quotation ini sudah dikirim ke customer. Untuk mengubah harga atau item, klik Buat Revisi. Versi lama tetap tersimpan sebagai histori.</div>
       )}
       {q.status === 'revised' && (

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { History, PackagePlus, Plus, SlidersHorizontal } from 'lucide-react'
 import { supabase } from '../lib/supabase'
-import { canProduce, isOwner, useAuth } from '../lib/auth'
+import { useAuth, can } from '../lib/auth'
 import { Badge, Empty, ErrorBox, Field, ListToolbar, matches, Modal, PageHeader, Stat } from '../components/ui'
 import { Pick } from '../components/filters'
 import { downloadExcel } from '../lib/excel'
@@ -54,8 +54,8 @@ export default function Products() {
   const [adj, setAdj] = useState({ qty: '', reason: 'Stok awal' })
   const [error, setError] = useState<string | null>(null)
   const [usage, setUsage] = useState<Record<string, number>>({})
-  const canEdit = canProduce(user)
-  const owner = isOwner(user)
+  const canEdit = can(user, 'produk', 2)
+  const owner = can(user, 'pengaturan', 2)
   const acc = useAccounts()
   const [params, setParams] = useSearchParams()
   const tab = params.get('tab') === 'nilai' ? 'nilai' : 'produk'
