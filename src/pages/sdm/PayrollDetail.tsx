@@ -1,12 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, CheckCircle2, MessageCircle, Printer, RefreshCw, Undo2 } from 'lucide-react'
+import { ArrowLeft, CheckCircle2, Printer, RefreshCw, Undo2 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { Empty, ErrorBox, Field, Modal, PageHeader, Stat } from '../../components/ui'
 import { OwnerOnly } from '../../components/Owner'
-import { SendWhatsApp } from '../../components/SendWhatsApp'
-import { isSuperadmin, useAuth } from '../../lib/auth'
-import { useModuleOn } from '../../lib/modules'
 import { errMsg, rupiah, tanggal } from '../../lib/format'
 import { downloadExcel } from '../../lib/excel'
 import { HR_OWNER, monthEnd, monthLabel, takeHomeDeduction, takeHomeIncome, type Employee, type PayrollLine, type PayrollRun } from '../../lib/hr'
@@ -18,9 +15,6 @@ function LineModal({ line, run, emp, onClose, onSaved }: { line: PayrollLine | n
   const [f, setF] = useState({ bonus: '0', other_income: '0', other_deduction: '0', note: '' })
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const [wa, setWa] = useState(false)
-  const { user } = useAuth()
-  const waOn = useModuleOn('whatsapp', isSuperadmin(user))
   useEffect(() => { if (line) { setF({ bonus: String(line.bonus), other_income: String(line.other_income), other_deduction: String(line.other_deduction), note: line.note ?? '' }); setError(null) } }, [line])
   if (!line) return null
   const draft = run.status === 'draft'
@@ -34,7 +28,7 @@ function LineModal({ line, run, emp, onClose, onSaved }: { line: PayrollLine | n
   }
   return (
     <>
-      <Modal title={`${line.full_name} · ${monthLabel(run.period)}`} open={!wa} onClose={onClose} wide>
+      <Modal title={`${line.full_name} · ${monthLabel(run.period)}`} open onClose={onClose} wide>
         <ErrorBox error={error} />
         <div className="mb-4 flex flex-wrap gap-x-6 gap-y-1 text-xs text-slate-500">
           <span>{line.code} · {line.position ?? '–'}</span><span>PTKP {line.ptkp}</span>
@@ -57,12 +51,8 @@ function LineModal({ line, run, emp, onClose, onSaved }: { line: PayrollLine | n
         )}
         <div className="mt-5 flex flex-wrap justify-end gap-2">
           <button className="btn btn-ghost" onClick={() => window.print()}><Printer size={16} />Cetak / PDF</button>
-          {waOn && <button className="btn btn-lime" onClick={() => setWa(true)}><MessageCircle size={16} />Kirim slip via WhatsApp</button>}
         </div>
       </Modal>
-      <SendWhatsApp open={wa} onClose={() => setWa(false)} docType="slip_gaji" phone={emp?.phone}
-        fileName={`Slip-Gaji-${line.code}-${run.period.slice(0, 7)}.pdf`} vars={{}}
-        defaultBody={`Halo ${line.full_name}, berikut slip gaji periode ${monthLabel(run.period)}. Gaji bersih ${rupiah(line.net)}. Terima kasih atas kerja kerasnya 🙏`} />
     </>
   )
 }

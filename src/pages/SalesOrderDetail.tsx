@@ -1,17 +1,15 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { SendWhatsApp } from '../components/SendWhatsApp'
+import { Link, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { DocFlow } from '../components/DocFlow'
-import { canProduce, canSell, isOwner, isSuperadmin, useAuth } from '../lib/auth'
-import { useModuleOn } from '../lib/modules'
+import { canProduce, canSell, isOwner, useAuth } from '../lib/auth'
 import { CreateWorkOrder, STAGE_CLS } from './WorkOrders'
 import { Badge, ErrorBox, Field, Modal, PageHeader } from '../components/ui'
 import { ItemsEditor, saveItems } from '../components/ItemsEditor'
 import { errMsg, INVOICE_STATUS, PO_STATUS, rupiah, tanggal, woStageLabel } from '../lib/format'
 import { SO_STATUS } from './SalesOrders'
 import { PrintDoc, PrintItems, PrintNote, PrintSignatures, PrintSummary, useCompany } from '../components/PrintDoc'
-import { Check, Circle, MessageCircle, Printer, Truck } from 'lucide-react'
+import { Check, Circle, Printer, Truck } from 'lucide-react'
 import type { ApprovalChannel, AppUser, Contact, DpType, Invoice, Item, Product, PurchaseOrder, SalesOrder, WorkOrder } from '../lib/types'
 import { APPROVAL_CHANNEL, DpEditor, dpAmount, dpLabel, readiness } from '../components/DpEditor'
 import { CreatePurchaseOrder } from './PurchaseOrders'
@@ -19,7 +17,6 @@ import { CreatePurchaseOrder } from './PurchaseOrders'
 export default function SalesOrderDetail() {
   const { id } = useParams()
   const { user } = useAuth()
-  const waOn = useModuleOn('whatsapp', isSuperadmin(user))
   const [so, setSo] = useState<SalesOrder | null>(null)
   const [contact, setContact] = useState<Contact | null>(null)
   const [invoices, setInvoices] = useState<Invoice[]>([])
@@ -47,12 +44,6 @@ export default function SalesOrderDetail() {
   const [pos, setPos] = useState<PurchaseOrder[]>([])
   const company = useCompany()
   const [printKind, setPrintKind] = useState<'so' | 'sj'>('so')
-  const [wa, setWa] = useState<'so' | 'sj' | null>(null)
-  const [params, setParams] = useSearchParams()
-  useEffect(() => {
-    const k = params.get('wa')
-    if (k === 'so' || k === 'sj') { setPrintKind(k); setWa(k); setParams({}, { replace: true }) }
-  }, [params, setParams])
   const [hpp, setHpp] = useState<{ material_cost: number; maklun_cost: number; goods_cost: number; total_hpp: number; po_open: number } | null>(null)
 
   const load = useCallback(async () => {
@@ -206,8 +197,6 @@ export default function SalesOrderDetail() {
             : isConfirmed ? <Badge cls={`${ready.ready ? 'bg-lime text-ink' : 'bg-amber-100 text-amber-900'} self-center`}>{ready.label}</Badge> : null}
           <button className="btn btn-ghost" onClick={() => doPrint('so')}><Printer size={16} />Cetak SO</button>
           {so.production_ready && <button className="btn btn-ghost" onClick={() => doPrint('sj')}><Truck size={16} />Surat Jalan</button>}
-          {seller && waOn && <button className="btn btn-ghost" onClick={() => { setPrintKind('so'); setWa('so') }}><MessageCircle size={16} />Kirim SO</button>}
-          {seller && waOn && so.production_ready && <button className="btn btn-ghost" onClick={() => { setPrintKind('sj'); setWa('sj') }}><MessageCircle size={16} />Kirim Surat Jalan</button>}
           {editable && <button className="btn btn-primary" disabled={busy} onClick={save}>{saved ? 'Tersimpan ✓' : 'Simpan'}</button>}
           {isOwner(user) && isConfirmed && !so.delivered_at && paidTotal === 0 && <button className="btn btn-ghost" onClick={() => open('reopen')}>Kembalikan ke Draft</button>}
           {editable && paidTotal === 0 && !so.delivered_at && <button className="btn btn-danger" onClick={cancel}>Batalkan SO</button>}
@@ -591,9 +580,6 @@ export default function SalesOrderDetail() {
           ]} />
         </PrintDoc>
       )}
-      <SendWhatsApp open={!!wa} onClose={() => setWa(null)} docType={wa === 'sj' ? 'surat_jalan' : 'so'}
-        fileName={`${(wa === 'sj' ? so.so_number.replace(/^SO/, 'SJ') : so.so_number).replace(/[^\w.-]+/g, '-')}.pdf`} phone={contact?.phone} leadId={so.lead_id}
-        vars={{ nama: contact?.name, nomor: wa === 'sj' ? so.so_number.replace(/^SO/, 'SJ') : so.so_number, total: rupiah(so.total), tanggal_acara: tanggal(so.event_date) }} />
       <CreateWorkOrder open={creatingWo} onClose={() => setCreatingWo(false)} presetSo={so} />
       <CreatePurchaseOrder open={creatingPo} onClose={() => setCreatingPo(false)} presetSo={so} />
     </div>

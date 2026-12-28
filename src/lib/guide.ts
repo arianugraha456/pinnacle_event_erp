@@ -191,41 +191,8 @@ export const GUIDE: Section[] = [
         'Butuh penawaran resmi? Klik **+ Quotation (bila perlu)**. Setelah diterima, quotation menjadi Draft SO.',
       ] },
       { t: 'tip', text: 'Setiap kali menghubungi customer, catat di riwayat dan isi tanggal tindak lanjut berikutnya. Dengan begitu lead tidak pernah "hilang" dan Owner bisa melihat perkembangannya.' },
-      { t: 'tip', needs: 'whatsapp', text: 'Lead yang jadwal tindak lanjutnya jatuh tempo juga muncul di **WhatsApp → Follow-up lead**, sehingga pesan bisa langsung dikirim dari ERP.' },
     ],
   },
-  {
-    id: 'whatsapp', group: 'CRM', title: 'WhatsApp', module: 'whatsapp', roles: ['owner', 'sales'],
-    summary: 'Chat customer dari ERP: beberapa nomor, balasan otomatis, follow-up lead, dan kirim dokumen.',
-    access: { owner: 'Kelola (nomor, aturan, template)', sales: 'Chat, follow-up lead, kirim dokumen' },
-    blocks: [
-      { t: 'steps', only: O, title: 'Menghubungkan nomor WhatsApp (Owner)', items: [
-        'Buka **WhatsApp → tab Nomor**, tambah nomor: isi **Nama** (mis. CS, Sales Andi) dan **Warna penanda**, lalu **Simpan**.',
-        'Klik **Hubungkan**. Kode QR muncul.',
-        'Di HP nomor itu, buka WhatsApp → **Setelan → Perangkat tertaut → Tautkan perangkat**, lalu arahkan kamera ke kode QR. Kode berganti tiap ±20 detik.',
-        'Status berubah menjadi tersambung. Maksimal 3 nomor.',
-      ] },
-      { t: 'warn', only: O, text: '**Putuskan** atau **Hapus** nomor akan menghapus semua chat dan pesan nomor itu dari ERP. Gunakan WhatsApp untuk chat normal, bukan kirim massal, agar nomor tidak diblokir WhatsApp.' },
-      { t: 'list', title: 'Tab Percakapan', items: [
-        'Semua chat dari semua nomor ada di satu kotak masuk. Cari chat di kolom **Cari chat…**.',
-        'Tulis pesan lalu tekan **Enter** untuk kirim (**Shift+Enter** untuk baris baru). Tombol ⚡ memasukkan balasan cepat dari template.',
-        'Panel **Info kontak** menampilkan lead dan Sales Order customer, tombol **Simpan sebagai kontak**, serta tombol **Kirim dokumen** (SO, Surat Jalan, invoice).',
-        '**Chat baru:** pilih nomor pengirim, isi nomor tujuan dan pesan.',
-      ] },
-      { t: 'list', title: 'Tab Follow-up lead', items: [
-        'Berisi lead terbuka yang punya nomor kontak dan jadwal tindak lanjutnya hari ini/terlewat, atau sudah lama tanpa update.',
-        'Klik **Kirim**: pilih **Kirim dari**, **Template**, periksa **Pesan**, dan atur **Jadwal follow-up berikutnya**. Pesan dicatat di riwayat lead.',
-      ] },
-      { t: 'list', only: O, title: 'Tab Balasan otomatis & Template (Owner)', items: [
-        '**Salam pembuka** untuk chat baru atau chat yang sudah lama sepi, **Kata kunci** (mis. harga, pricelist), dan **Di luar jam kerja**. Atur **Jam kerja mulai/selesai**.',
-        'Template: **Follow-up lead** (per tahap), **Kirim dokumen** (per jenis dokumen), dan **Balasan cepat**.',
-        'Isian otomatis seperti **{nama}**, {produk}, {tanggal_acara}, {nomor}, {total}, {sisa}, {jatuh_tempo} terisi sendiri saat dikirim.',
-      ] },
-      { t: 'p', text: 'Tombol **Kirim WA** di Invoice, serta **Kirim SO** / **Kirim Surat Jalan** di Sales Order, mengirim dokumen sebagai PDF lewat nomor yang dipilih.' },
-    ],
-  },
-
-  // ───────────────────────── Penjualan
   {
     id: 'quotation', group: 'Penjualan', title: 'Quotation (penawaran)', module: 'quotation', roles: ALL,
     summary: 'Penawaran harga ke customer, kirim, revisi selama negosiasi, lalu terima atau tolak.',
@@ -294,7 +261,6 @@ export const GUIDE: Section[] = [
         '**Uang muka (DP)** (persen / nominal / tanpa DP) bisa diubah selama belum ada pembayaran.',
         '**HPP & Margin proyek:** bahan baku (WO), PO maklun proyek, barang dari stok, total HPP dan margin kotor. **Cetak SO** dan **Surat Jalan** (berisi kurir & resi) untuk dokumen fisik.',
       ] },
-      { t: 'p', needs: 'whatsapp', text: '**Kirim SO** dan **Kirim Surat Jalan** mengirim dokumen sebagai PDF lewat WhatsApp.' },
       { t: 'warn', text: 'Tombol **Serahkan Barang** abu-abu? Lihat checklist di panel Penyerahan barang: biasanya invoice belum lunas terverifikasi atau WO belum lolos QC.' },
     ],
   },
@@ -309,7 +275,6 @@ export const GUIDE: Section[] = [
         'Filter **Termin** (DP / Pelunasan) dan **Jatuh tempo** (lewat jatuh tempo / 7 hari ke depan) membantu penagihan.',
         'Di halaman invoice: **Cetak / PDF** dan **Lihat SO**. Rekening tujuan pembayaran diambil dari Pengaturan → Perusahaan & Dokumen.',
       ] },
-      { t: 'p', needs: 'whatsapp', text: 'Tombol **Kirim WA** mengirim invoice sebagai PDF beserta pesan dari template.' },
       { t: 'steps', only: O, title: 'Mencatat pembayaran (Owner)', items: [
         'Pembayaran tidak diketik di invoice. Catat atau upload uang masuk di **Mutasi Bank**.',
         'Di panel **Pembayaran** invoice, klik **Cocokkan** lalu pilih mutasi uang masuk yang belum dicocokkan, atau **Catat mutasi baru**.',

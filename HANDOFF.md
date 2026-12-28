@@ -24,7 +24,7 @@ src/
   pages/        Dashboard, Leads, Contacts, Quotations, QuotationEdit, SalesOrders, SalesOrderDetail,
                 Invoices, InvoiceDetail, WorkOrders, WorkOrderDetail, PurchaseOrders, PurchaseOrderDetail,
                 Products, ProfitLoss, BalanceSheet, CashExpenses, Journal
-server/         production server (index.js: static dist/ + WhatsApp connector in whatsapp.js)
+server/         production server (index.js: static dist/, precompressed .br/.gz, cache headers)
 supabase/
   migrations/   one baseline (20261217170000_baseline.sql) = the whole live schema + setup data; older step migrations are in git history
   seed/demo_seed.sql   demo data generator (Jul to Dec 2026)
@@ -221,7 +221,8 @@ Users who are not in `app_users` see nothing.
     - `public.gpt_report(report, from, to)` returns JSON reports: ringkasan, penjualan, piutang, utang, produksi, lead, kas, laba_rugi, produk. It is STABLE (cannot write) and only `service_role` may execute it. No contact phone, e-mail or address is returned.
     - Edge function `gpt-report` is deployed with `verify_jwt = false` (redeploy it that way) and accepts only `GET` with header `X-API-Key` equal to the secret `GPT_REPORT_KEY` (min. 32 chars, constant-time compare). Without the secret every call gets 401.
     - Client setup (Custom GPT + Action schema + instructions) is in `docs/gpt/README.md`. Revoke by changing `GPT_REPORT_KEY`.
-27. **WhatsApp in the ERP** (menu WhatsApp for Owner + Sales; migrations `20261217190000_whatsapp`, `20261217200000_whatsapp_server`, `20261217220000_whatsapp_v2`; code `server/whatsapp.js`, `src/pages/whatsapp/`, `src/lib/wa.ts`, `src/components/SendWhatsApp.tsx`):
+27. **REMOVED 28 Dec 2026 at the user's request** ("hapuskan aja dulu"): menu, page, Kirim WA / Kirim SO / Kirim Surat Jalan / Kirim slip buttons, guide section, server connector (`server/whatsapp.js`) and the `baileys` + `qrcode` packages are gone from the code. To bring it back, restore those files from git history (commit before the removal). The database objects (`wa_*` tables, `private.wa_*`, RPCs) were left in place unless noted below. What follows is the old description.
+    27. **WhatsApp in the ERP** (menu WhatsApp for Owner + Sales; migrations `20261217190000_whatsapp`, `20261217200000_whatsapp_server`, `20261217220000_whatsapp_v2`; code `server/whatsapp.js`, `src/pages/whatsapp/`, `src/lib/wa.ts`, `src/components/SendWhatsApp.tsx`):
     - Linked-device WhatsApp (scan QR, like WhatsApp Web) through the open-source `baileys` library. This is NOT the official WhatsApp Business API: the user accepted that. Keep it to normal chatting (no bulk sending): follow-ups are prepared messages sent one click at a time on purpose.
     - The connector runs inside the ERP web server (`npm start` = `node server/index.js`: serves `dist/` as a single-page app and starts the connector). Nothing runs on a PC (the first PC version, `wa-connector/`, is in git history only).
     - **Several numbers** (v2): table `wa_accounts` (label, colour, status, QR, phone, command), max 3 (`wa_account_save`, Owner). Tab **Nomor**: Hubungkan (`command='connect'`, QR appears, scan with Perangkat tertaut), Putuskan (`logout`), Hapus (`remove`). After the scan the server reconnects by itself, also after a redeploy. v2 moved the old single session into an account named "WhatsApp Utama" with its chats and login (no re-scan).
@@ -293,13 +294,13 @@ Users who are not in `app_users` see nothing.
 
 ## Railway
 - Project "pinnacle-event-erp", service `erp-web` (id 428ac78a-91a8-41c0-a0b6-ee06aca7af90), env production. It deploys from branch `claude/project-thread-64h63v`.
-- Variables: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` (used at build for the page and at run time by the WhatsApp connector; a change needs a rebuild), `WA_CONNECTOR_TOKEN` (secret, see item 27).
+- Variables: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` (used at build; a change needs a rebuild). `WA_CONNECTOR_TOKEN` is no longer read (WhatsApp removed, item 27) and can be deleted from Railway.
 - **Note:** a push did not always auto-deploy. Reconnecting the service source to the same branch (Railway MCP `connect-service-source`), or a manual redeploy in the dashboard, triggers the build.
 
 ## Render (free plan, prepared — not live yet)
 - `render.yaml` (Blueprint) and `.node-version` (22) describe the same program as on Railway: build `npm ci && npm run build`, start `npm start`, plan free, region singapore, branch `claude/project-thread-64h63v`, autoDeploy off (deploy only on the user's command).
-- Variables to copy from Railway: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `WA_CONNECTOR_TOKEN`.
-- The free service sleeps after 15 minutes without visitors and takes about a minute to wake when the ERP is opened. The WhatsApp connector stops while asleep and reconnects on wake (the login is in the database). Outbound polling does not keep it awake.
+- Variables to copy from Railway: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`.
+- The free service sleeps after 15 minutes without visitors and takes about a minute to wake when the ERP is opened.
 - Plan: run Render next to Railway, check the new address, then stop Railway.
 
 ## Demo data

@@ -1,4 +1,4 @@
-import { ArrowLeftRight, Banknote, CalendarCheck, Fingerprint, HandCoins, IdCard, Plane, Timer, UsersRound, BookOpen, Route as RouteIcon, Boxes, Gauge, ClipboardList, Factory, FileText, LayoutDashboard, MessageCircle, Receipt, ShoppingCart, Scale, Target, TrendingUp, Users, Wallet } from 'lucide-react'
+import { ArrowLeftRight, Banknote, CalendarCheck, Fingerprint, HandCoins, IdCard, Plane, Timer, UsersRound, BookOpen, Route as RouteIcon, Boxes, Gauge, ClipboardList, Factory, FileText, LayoutDashboard, Receipt, ShoppingCart, Scale, Target, TrendingUp, Users, Wallet } from 'lucide-react'
 
 // Sidebar menu. Every item except Dashboard is a module the Super Admin can switch off (key = path without '/').
 export const NAV = [
@@ -6,7 +6,6 @@ export const NAV = [
   { section: 'CRM' },
   { to: '/kontak', label: 'Kontak / Mitra', icon: Users },
   { to: '/leads', label: 'Lead', icon: Target },
-  { to: '/whatsapp', label: 'WhatsApp', icon: MessageCircle, sell: true },
   { section: 'Penjualan' },
   { to: '/quotation', label: 'Quotation', icon: FileText },
   { to: '/sales-order', label: 'Sales Order', icon: ClipboardList },

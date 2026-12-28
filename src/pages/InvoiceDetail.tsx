@@ -1,10 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { MessageCircle } from 'lucide-react'
-import { SendWhatsApp } from '../components/SendWhatsApp'
+import { Link, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
-import { canSell, isOwner, isSuperadmin, useAuth } from '../lib/auth'
-import { useModuleOn } from '../lib/modules'
+import { isOwner, useAuth } from '../lib/auth'
 import { Badge, PageHeader } from '../components/ui'
 import { ReconcilePanel } from '../components/ReconcilePanel'
 import { DocFlow } from '../components/DocFlow'
@@ -16,16 +13,12 @@ import type { Contact, Invoice, Item, SalesOrder } from '../lib/types'
 export default function InvoiceDetail() {
   const { id } = useParams()
   const { user } = useAuth()
-  const waOn = useModuleOn('whatsapp', isSuperadmin(user))
   const [inv, setInv] = useState<Invoice | null>(null)
   const [so, setSo] = useState<SalesOrder | null>(null)
   const [contact, setContact] = useState<Contact | null>(null)
   const [items, setItems] = useState<Item[]>([])
   const owner = isOwner(user)
   const company = useCompany()
-  const [params, setParams] = useSearchParams()
-  const [wa, setWa] = useState(false)
-  useEffect(() => { if (params.get('wa')) { setWa(true); setParams({}, { replace: true }) } }, [params, setParams])
 
   const load = useCallback(async () => {
     const { data } = await supabase.from('invoices').select('*').eq('id', id!).single()
@@ -56,7 +49,6 @@ export default function InvoiceDetail() {
           <Badge cls={`${INVOICE_STATUS[inv.status].cls} self-center`}>{INVOICE_STATUS[inv.status].label}</Badge>
           <Link className="btn btn-ghost" to={`/sales-order/${so.id}`}>Lihat SO</Link>
           <button className="btn btn-ghost" onClick={() => window.print()}>Cetak / PDF</button>
-          {canSell(user) && waOn && <button className="btn btn-primary" onClick={() => setWa(true)}><MessageCircle size={16} />Kirim WA</button>}
         </>}
       />
       <DocFlow soId={so.id} current={inv.id} version={inv} />
@@ -123,9 +115,6 @@ export default function InvoiceDetail() {
         <PrintSignatures blocks={[{ label: 'Hormat kami,', name: company?.signer_name, title: company?.signer_title ? `${company.signer_title} · ${company.name}` : company?.name }]} />
       </PrintDoc>
 
-      <SendWhatsApp open={wa} onClose={() => setWa(false)} docType={inv.invoice_type === 'dp' ? 'invoice_dp' : 'invoice_pelunasan'}
-        fileName={`${inv.invoice_number.replace(/[^\w.-]+/g, '-')}.pdf`} phone={contact?.phone} leadId={so.lead_id}
-        vars={{ nama: contact?.name, nomor: inv.invoice_number, total: rupiah(inv.amount), sisa: rupiah(outstanding), jatuh_tempo: tanggal(inv.due_date) }} />
     </div>
   )
 }

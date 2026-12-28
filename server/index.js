@@ -1,9 +1,8 @@
-// Production server: the built ERP (dist/, single-page app) plus the WhatsApp connector.
+// Production server: the built ERP (dist/, single-page app).
 import http from 'node:http'
 import { createReadStream, statSync } from 'node:fs'
 import { extname, join, normalize } from 'node:path'
 import handler from 'serve-handler'
-import { startWhatsApp } from './whatsapp.js'
 
 const port = Number(process.env.PORT ?? 3000)
 const DIST = 'dist'
@@ -53,13 +52,7 @@ const server = http.createServer((req, res) => {
 })
 server.listen(port, () => console.log(`ERP on port ${port}`))
 
-const wa = startWhatsApp()
-
-let closing = false
-async function shutdown() {
-  if (closing) return
-  closing = true
-  await wa.stop().catch((e) => console.error('[wa] stop:', e?.message ?? e))
+function shutdown() {
   server.close(() => process.exit(0))
   setTimeout(() => process.exit(0), 5000).unref()
 }

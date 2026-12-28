@@ -1,6 +1,6 @@
-# Render Blueprint: the ERP page and the WhatsApp connector as one free web service.
+# Render Blueprint: the ERP page as one free web service.
 # On the free plan the service sleeps after 15 minutes without visitors and wakes (about a minute)
-# when someone opens the ERP; the WhatsApp login stays in the database, so no new scan is needed.
+# when someone opens the ERP.
 services:
   - type: web
     name: pinnacle-erp
@@ -15,6 +15,4 @@ services:
       - key: VITE_SUPABASE_URL
         sync: false
       - key: VITE_SUPABASE_PUBLISHABLE_KEY
-        sync: false
-      - key: WA_CONNECTOR_TOKEN
         sync: false
