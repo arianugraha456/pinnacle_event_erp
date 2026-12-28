@@ -12,12 +12,28 @@ if (!url || !key) {
 }
 
 const base = url.replace(/\/$/, '')
+
+// "Ingat saya": the login stays in this browser (localStorage, kept after closing it and refreshed automatically)
+// or only until the tab is closed (sessionStorage). Remembered unless the user unticks it.
+const REMEMBER = 'erp-remember'
+const remembered = () => { try { return localStorage.getItem(REMEMBER) !== '0' } catch { return true } }
+export const setRemember = (on: boolean) => { try { localStorage.setItem(REMEMBER, on ? '1' : '0') } catch { /* private mode */ } }
+export const isRemembered = remembered
+const storage = {
+  getItem: (k: string) => localStorage.getItem(k) ?? sessionStorage.getItem(k),
+  setItem: (k: string, v: string) => {
+    if (remembered()) { localStorage.setItem(k, v); sessionStorage.removeItem(k) } else { sessionStorage.setItem(k, v); localStorage.removeItem(k) }
+  },
+  removeItem: (k: string) => { localStorage.removeItem(k); sessionStorage.removeItem(k) },
+}
+
 const auth = new AuthClient({
   url: `${base}/auth/v1`,
   headers: { Authorization: `Bearer ${key}`, apikey: key },
   storageKey: `sb-${new URL(base).hostname.split('.')[0]}-auth-token`,
   autoRefreshToken: true,
   persistSession: true,
+  storage,
   detectSessionInUrl: true,
   flowType: 'implicit',
 })

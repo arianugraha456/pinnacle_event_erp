@@ -40,10 +40,13 @@ export const GUIDE: Section[] = [
       { t: 'video', title: 'Mengenal tampilan ERP', src: '/tutorial/00-mengenal-tampilan.mp4', text: 'Menu di kiri, profil di kanan atas, dan panduan di setiap halaman.' },
       { t: 'steps', title: 'Masuk ke ERP', items: [
         'Buka alamat ERP **pinnacle-erp.up.railway.app** di browser (Chrome, Edge, Safari atau Firefox), di komputer maupun HP.',
-        'Isi **Email** dan **Password** yang diberikan Owner, lalu masuk.',
+        'Isi **Email** dan **Password** yang diberikan Owner. Klik ikon **mata** di kolom password untuk melihat apa yang Anda ketik.',
+        'Jawab **Verifikasi** (soal penjumlahan kecil) untuk membuktikan Anda bukan robot, lalu klik **Masuk**.',
+        'Biarkan **Ingat saya di perangkat ini** tercentang agar tidak perlu login lagi setiap membuka ERP. Hapus centangnya di komputer bersama/umum: Anda akan keluar otomatis saat tab browser ditutup.',
         'Setelah masuk, Anda langsung berada di **Dashboard**.',
         'Ganti password awal Anda: klik nama Anda di kanan atas → **Pengaturan → Akun Saya → Ganti password** (minimal 8 karakter).',
       ] },
+      { t: 'tip', text: 'Salah password **5 kali** berturut-turut membuat tombol Masuk menunggu **30 detik** sebelum bisa dicoba lagi. Di perangkat yang diingat, tekan **Keluar** di menu profil bila ingin mengakhiri sesi.' },
       { t: 'info', text: '**Lupa password?** Password tidak bisa direset sendiri. Hubungi Owner; Owner membuat password baru di Pengaturan → Pengguna & Akses → ikon Reset password.' },
       { t: 'table', title: 'Tiga peran pengguna', head: ['Peran', 'Untuk siapa', 'Pekerjaan utama'], rows: [
         ['Owner', 'Pemilik / manajemen', 'Semua menu, termasuk Keuangan, Pengaturan, pencatatan pembayaran, dan pengguna'],

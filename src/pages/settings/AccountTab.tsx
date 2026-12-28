@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../lib/auth'
 import { ErrorBox, Field } from '../../components/ui'
+import { PasswordInput } from '../../components/PasswordInput'
 import { errMsg, ROLE_LABEL } from '../../lib/format'
 
 export default function AccountTab() {
@@ -44,8 +45,8 @@ export default function AccountTab() {
       </div>
       <div className="card space-y-4 p-6">
         <h2 className="font-semibold">Ganti password</h2>
-        <Field label="Password baru (min. 8 karakter)"><input className="input" type="password" autoComplete="new-password" value={pw.a} onChange={(e) => setPw({ ...pw, a: e.target.value })} /></Field>
-        <Field label="Ulangi password baru"><input className="input" type="password" autoComplete="new-password" value={pw.b} onChange={(e) => setPw({ ...pw, b: e.target.value })} /></Field>
+        <Field label="Password baru (min. 8 karakter)"><PasswordInput autoComplete="new-password" value={pw.a} onChange={(e) => setPw({ ...pw, a: e.target.value })} /></Field>
+        <Field label="Ulangi password baru"><PasswordInput autoComplete="new-password" value={pw.b} onChange={(e) => setPw({ ...pw, b: e.target.value })} /></Field>
         <div className="flex items-center justify-between"><span className="text-xs text-slate-500">{msg.pw}</span>
           <button className="btn btn-primary" disabled={!pw.a || !pw.b} onClick={savePw}>Ganti password</button></div>
       </div>
