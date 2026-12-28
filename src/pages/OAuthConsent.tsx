@@ -75,7 +75,7 @@ export default function OAuthConsent() {
             </div>
             <ul className="space-y-2 rounded-lg bg-slate-50 p-3">
               <li className="flex gap-2"><Eye size={16} className="mt-0.5 shrink-0 text-brand" /><span><b>Lihat saja.</b> Aplikasi bisa membaca data CRM, penjualan, produksi, pembelian, stok dan keuangan. Tidak bisa menambah, mengubah atau menghapus apa pun.</span></li>
-              <li className="flex gap-2"><ShieldCheck size={16} className="mt-0.5 shrink-0 text-brand" /><span>Data SDM/gaji, WhatsApp dan password tidak termasuk. Setiap pemakaian tercatat di Pengaturan → Riwayat Aktivitas.</span></li>
+              <li className="flex gap-2"><ShieldCheck size={16} className="mt-0.5 shrink-0 text-brand" /><span>Data SDM/gaji dan password tidak termasuk. Setiap pemakaian tercatat di Pengaturan → Riwayat Aktivitas.</span></li>
             </ul>
             <p className="text-xs text-slate-500">Hasil akan dikirim ke <b>{host}</b>. Izinkan hanya bila Anda sendiri yang baru saja menyambungkan aplikasi ini.</p>
             <div className="flex flex-wrap justify-end gap-2">

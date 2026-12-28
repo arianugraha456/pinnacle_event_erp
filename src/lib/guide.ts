@@ -39,7 +39,7 @@ export const GUIDE: Section[] = [
     blocks: [
       { t: 'video', title: 'Mengenal tampilan ERP', src: '/tutorial/00-mengenal-tampilan.mp4', text: 'Menu di kiri, profil di kanan atas, dan panduan di setiap halaman.' },
       { t: 'steps', title: 'Masuk ke ERP', items: [
-        'Buka alamat ERP di browser (Chrome, Edge, Safari atau Firefox), di komputer maupun HP.',
+        'Buka alamat ERP **pinnacle-erp.up.railway.app** di browser (Chrome, Edge, Safari atau Firefox), di komputer maupun HP.',
         'Isi **Email** dan **Password** yang diberikan Owner, lalu masuk.',
         'Setelah masuk, Anda langsung berada di **Dashboard**.',
         'Ganti password awal Anda: klik nama Anda di kanan atas → **Pengaturan → Akun Saya → Ganti password** (minimal 8 karakter).',
@@ -680,7 +680,7 @@ export const GUIDE: Section[] = [
         'Masuk dengan akun **Owner**, periksa nama aplikasinya, lalu klik **Izinkan lihat saja**.',
         'Tanyakan misalnya "piutang mana yang lewat jatuh tempo?". Setiap pemakaian tercatat di **Riwayat Aktivitas** dengan aksi **Dibaca AI**.',
       ] },
-      { t: 'info', only: O, text: 'AI hanya bisa **membaca**; database menolak setiap perubahan. Data SDM/gaji, WhatsApp dan password tidak ikut. Untuk memutus, buka **Akses AI** → **Cabut akses**.' },
+      { t: 'info', only: O, text: 'AI hanya bisa **membaca**; database menolak setiap perubahan. Data SDM/gaji dan password tidak ikut. Untuk memutus, buka **Akses AI** → **Cabut akses**.' },
       { t: 'table', title: 'Tab untuk semua pengguna', head: ['Tab', 'Isi'], rows: [
         ['Riwayat Aktivitas', 'Siapa mengubah apa dan kapan. Owner melihat semua pengguna; pengguna lain melihat aktivitasnya sendiri. Filter waktu, pengguna, modul, aksi; bisa Excel'],
         ['Tampilan', 'Tema Terang / Gelap / Ikuti perangkat, ukuran teks, kerapatan tabel'],

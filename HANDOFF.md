@@ -8,7 +8,7 @@ ERP for Pinnacle Event (event merchandise). Lanyards are made in-house. Wristban
 maklun: bought from suppliers and resold with a markup. There are three roles: Owner, Sales, Produksi.
 Revenue is about Rp75 to 100 juta per month, with roughly 100 leads/SO/WO/invoices per month.
 
-- **Live app:** https://erp-web-production-d07584ef.up.railway.app
+- **Live app:** https://pinnacle-erp.up.railway.app (renamed 28 Dec 2026 from erp-web-production-d07584ef.up.railway.app; Supabase Authentication → URL Configuration → Site URL must point here for Akses AI)
 - **Repo:** arianugraha456/pinnacle_event_erp. The branch `claude/project-thread-64h63v` is the default branch. There is no `main` yet.
 
 ## Stack

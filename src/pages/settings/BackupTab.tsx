@@ -115,7 +115,7 @@ export default function BackupTab() {
         <ul className="list-disc space-y-1 pl-5">
           <li>File backup berisi data penting perusahaan. Simpan di tempat aman dan jangan dibagikan sembarangan.</li>
           <li>File unggahan (lampiran dokumen, gambar) tidak ikut di file ini.</li>
-          <li>Login WhatsApp dan kunci rahasia sistem sengaja tidak ikut.</li>
+          <li>Password dan kunci rahasia sistem sengaja tidak ikut.</li>
           <li>Untuk mengembalikan data dari backup, hubungi developer dan kirimkan filenya.</li>
         </ul>
       </div>

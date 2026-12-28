@@ -44,7 +44,7 @@ export default function AiAccessTab() {
         </p>
         <ul className="mb-4 space-y-2 text-sm">
           <li className="flex gap-2"><Eye size={16} className="mt-0.5 shrink-0 text-brand" /><span><b>Lihat saja.</b> AI hanya bisa membaca. Database menolak setiap perintah tambah, ubah atau hapus.</span></li>
-          <li className="flex gap-2"><ShieldCheck size={16} className="mt-0.5 shrink-0 text-brand" /><span>Hanya akun Owner yang bisa menyambungkan. Data SDM/gaji, WhatsApp dan password tidak ikut. Setiap pemakaian tercatat di <Link className="font-semibold text-brand" to="/pengaturan/riwayat">Riwayat Aktivitas</Link> (aksi “Dibaca AI”).</span></li>
+          <li className="flex gap-2"><ShieldCheck size={16} className="mt-0.5 shrink-0 text-brand" /><span>Hanya akun Owner yang bisa menyambungkan. Data SDM/gaji dan password tidak ikut. Setiap pemakaian tercatat di <Link className="font-semibold text-brand" to="/pengaturan/riwayat">Riwayat Aktivitas</Link> (aksi “Dibaca AI”).</span></li>
         </ul>
         <div className="mb-1 text-xs font-semibold text-slate-500">Alamat konektor (URL MCP)</div>
         <div className="flex flex-wrap items-center gap-2">
