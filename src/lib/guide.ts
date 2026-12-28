@@ -13,6 +13,7 @@ export type Block = Common & (
   | { t: 'tip' | 'warn' | 'info'; text: string }
   | { t: 'table'; title?: string; head: string[]; rows: string[][] }
   | { t: 'faq'; items: [string, string][] }
+  | { t: 'video'; title: string; src: string; text?: string }
 )
 
 export interface Section {
@@ -35,11 +36,12 @@ export const GUIDE: Section[] = [
     id: 'mulai', group: 'Dasar', title: 'Mulai di sini', roles: ALL,
     summary: 'Cara masuk, peran pengguna, navigasi menu, dan fitur yang sama di semua halaman.',
     blocks: [
+      { t: 'video', title: 'Mengenal tampilan ERP', src: '/tutorial/00-mengenal-tampilan.mp4', text: 'Menu di kiri, profil di kanan atas, dan panduan di setiap halaman.' },
       { t: 'steps', title: 'Masuk ke ERP', items: [
         'Buka alamat ERP di browser (Chrome, Edge, Safari atau Firefox), di komputer maupun HP.',
         'Isi **Email** dan **Password** yang diberikan Owner, lalu masuk.',
         'Setelah masuk, Anda langsung berada di **Dashboard**.',
-        'Ganti password awal Anda di **Pengaturan → Akun Saya → Ganti password** (minimal 8 karakter).',
+        'Ganti password awal Anda: klik nama Anda di kanan atas → **Pengaturan → Akun Saya → Ganti password** (minimal 8 karakter).',
       ] },
       { t: 'info', text: '**Lupa password?** Password tidak bisa direset sendiri. Hubungi Owner; Owner membuat password baru di Pengaturan → Pengguna & Akses → ikon Reset password.' },
       { t: 'table', title: 'Tiga peran pengguna', head: ['Peran', 'Untuk siapa', 'Pekerjaan utama'], rows: [
@@ -49,8 +51,9 @@ export const GUIDE: Section[] = [
       ] },
       { t: 'p', text: 'Semua peran bisa **melihat** data penjualan dan produksi supaya koordinasi mudah, tetapi hanya bisa **mengubah** bagian yang menjadi tugasnya. Aturan ini dijaga oleh sistem, bukan hanya oleh tampilan. Rincian lengkapnya ada di Pengaturan → Pengguna & Akses (khusus Owner).' },
       { t: 'list', title: 'Navigasi', items: [
-        '**Komputer:** menu ada di sisi kiri. Nama, peran, **Panduan**, **Pengaturan** dan **Keluar** ada di bagian bawah menu.',
-        '**HP / tablet:** ketuk ikon **☰** di kiri atas untuk membuka menu. Ketuk ikon **?** di kanan atas untuk membuka panduan halaman yang sedang dibuka.',
+        '**Komputer:** menu ada di sisi kiri, dikelompokkan per bagian (CRM, Penjualan, Produksi, dan seterusnya). Satu klik langsung membuka halaman; menu halaman yang sedang dibuka berwarna hijau.',
+        '**Profil di kanan atas:** klik nama Anda untuk membuka **Panduan**, **Pengaturan** dan **Keluar**. Ikon **?** di sebelahnya membuka panduan halaman yang sedang dibuka.',
+        '**HP / tablet:** ketuk ikon **☰** di kiri atas untuk membuka menu. Di kanan atas ada ikon **?** (panduan halaman ini) dan lingkaran inisial nama Anda (Panduan, Pengaturan, Keluar).',
         'Menu yang tampil menyesuaikan peran Anda dan paket ERP perusahaan. Menu yang tidak termasuk paket tidak tampil.',
       ] },
       { t: 'list', title: 'Fitur yang sama di setiap daftar', items: [
@@ -94,6 +97,20 @@ export const GUIDE: Section[] = [
         'Stok tidak boleh minus; stok bertambah dari PO yang diterima dan berkurang saat dipakai produksi atau diserahkan.',
       ] },
       { t: 'tip', text: 'Menu **Tracking Pesanan** menampilkan posisi setiap pesanan di alur ini, lengkap dengan tanggal tiap tahap dan tanda bila terlambat.' },
+    ],
+  },
+  {
+    id: 'video', group: 'Dasar', title: 'Video tutorial', roles: ALL,
+    summary: 'Video bersuara langkah demi langkah: dari lead sampai order selesai.',
+    blocks: [
+      { t: 'p', text: 'Tonton berurutan untuk memahami satu pesanan dari awal sampai selesai. Data di video adalah contoh.' },
+      { t: 'video', title: 'Mengenal tampilan ERP', src: '/tutorial/00-mengenal-tampilan.mp4', text: 'Menu di kiri, profil di kanan atas, dan panduan di setiap halaman.' },
+      { t: 'video', title: 'Mencatat lead baru dan membuat order', src: '/tutorial/01-lead-dan-buat-order.mp4', text: 'Lead baru, isi kebutuhan pelanggan, lalu **+ Buat Order** menjadi Draft Sales Order.' },
+      { t: 'video', title: 'Melengkapi Draft dan konfirmasi pesanan', src: '/tutorial/02-draft-dan-konfirmasi-pesanan.mp4', text: 'Isi item, desain final dan DP, lalu **Konfirmasi Pesanan & Persetujuan Desain**.' },
+      { t: 'video', title: 'Izin produksi tanpa menunggu DP', src: '/tutorial/03-izin-produksi.mp4', text: 'Sales mengajukan, Owner menyetujui atau menolak.' },
+      { t: 'video', title: 'Work Order sampai Produk Jadi', src: '/tutorial/04-work-order-dan-qc.mp4', text: 'Mulai produksi, QC & packing, Produk Jadi.' },
+      { t: 'video', title: 'Pelunasan dan serah terima barang', src: '/tutorial/05-serah-terima-barang.mp4', text: 'Serahkan barang (diambil / dikirim) dan konfirmasi diterima.' },
+      { t: 'video', only: O, title: 'Mengganti logo sidebar', src: '/tutorial/06-ganti-logo-sidebar.mp4' },
     ],
   },
   {
@@ -141,6 +158,7 @@ export const GUIDE: Section[] = [
     summary: 'Semua peluang penjualan, tahapnya, umur & SLA, dan riwayat tindak lanjut.',
     access: { owner: 'Kelola', sales: 'Tambah, ubah, pindah tahap, isi riwayat', production: 'Lihat' },
     blocks: [
+      { t: 'video', title: 'Mencatat lead baru dan membuat order', src: '/tutorial/01-lead-dan-buat-order.mp4', text: 'Lead baru, isi kebutuhan pelanggan, lalu **+ Buat Order** menjadi Draft Sales Order.' },
       { t: 'steps', title: 'Mencatat lead baru', items: [
         'Klik **+ Lead Baru**.',
         'Pilih **Kontak / Customer** (atau **+ Baru** bila belum ada).',
@@ -242,6 +260,9 @@ export const GUIDE: Section[] = [
     summary: 'Pesanan dari Draft sampai Order Selesai: persetujuan desain, izin produksi, tagihan, penyerahan dan partnership.',
     access: { owner: 'Kelola, izin produksi, kembalikan ke Draft', sales: 'Buat, konfirmasi, ajukan izin, serahkan', production: 'Lihat' },
     blocks: [
+      { t: 'video', title: 'Melengkapi Draft dan konfirmasi pesanan', src: '/tutorial/02-draft-dan-konfirmasi-pesanan.mp4', text: 'Isi item, desain final dan DP, lalu **Konfirmasi Pesanan & Persetujuan Desain**.' },
+      { t: 'video', title: 'Izin produksi tanpa menunggu DP', src: '/tutorial/03-izin-produksi.mp4', text: 'Sales mengajukan, Owner menyetujui atau menolak.' },
+      { t: 'video', title: 'Pelunasan dan serah terima barang', src: '/tutorial/05-serah-terima-barang.mp4', text: 'Serahkan barang (diambil / dikirim) dan konfirmasi diterima.' },
       { t: 'p', text: 'SO dibuat dengan **+ Buat Order** (dari menu Sales Order, Lead atau Kontak) atau dari quotation yang diterima, dan selalu dimulai sebagai **Draft**. Kolom **Tahap** di daftar: Draft, Menunggu DP / Menunggu Persetujuan Owner, Produksi / siap diserahkan, Dikirim, Order Selesai.' },
       { t: 'steps', title: 'Draft → konfirmasi pesanan', items: [
         'Isi item (produk, spesifikasi di deskripsi, jumlah, harga), **Deadline**, **File desain final** dan **Versi desain final**, lalu **Simpan**. Checklist di atas halaman menunjukkan apa yang belum lengkap.',
@@ -318,6 +339,7 @@ export const GUIDE: Section[] = [
     summary: 'Perintah produksi untuk SO yang siap produksi: tahap, tim, bahan, SPK dan HPP.',
     access: { owner: 'Kelola', sales: 'Lihat', production: 'Kelola' },
     blocks: [
+      { t: 'video', title: 'Work Order sampai Produk Jadi', src: '/tutorial/04-work-order-dan-qc.mp4', text: 'Mulai produksi, QC & packing, Produk Jadi.' },
       { t: 'steps', title: 'Membuat WO', items: [
         'Klik **+ Work Order** (atau **Buat Work Order** di halaman SO).',
         'Biasanya tidak perlu: WO **dibuat otomatis** saat pesanan dikonfirmasi pelanggan. Tombol ini untuk WO tambahan.',
@@ -657,10 +679,11 @@ export const GUIDE: Section[] = [
   // ───────────────────────── Sistem
   {
     id: 'pengaturan', group: 'Sistem', title: 'Pengaturan', roles: ALL,
-    summary: 'Profil perusahaan, aturan bisnis, akun produk, tahapan, pengguna, backup, akses AI, riwayat, tampilan dan akun.',
+    summary: 'Dibuka dari nama Anda di kanan atas. Profil perusahaan & logo, aturan bisnis, akun produk, tahapan, pengguna, backup, akses AI, riwayat, tampilan dan akun.',
     blocks: [
+      { t: 'video', only: O, title: 'Mengganti logo sidebar', src: '/tutorial/06-ganti-logo-sidebar.mp4' },
       { t: 'table', only: O, title: 'Tab khusus Owner', head: ['Tab', 'Isi'], rows: [
-        ['Perusahaan & Dokumen', 'Kop surat, rekening pembayaran, dan syarat yang tercetak di Penawaran, Invoice, PO, SPK dan Surat Jalan'],
+        ['Perusahaan & Dokumen', 'Kop surat, rekening pembayaran, dan syarat yang tercetak di Penawaran, Invoice, PO, SPK dan Surat Jalan; **Logo sidebar** (logo di atas menu kiri)'],
         ['Akun Produk', 'Akun default per jenis produk: pendapatan, HPP, persediaan, dan selisih stok'],
         ['Umum & Bisnis', 'Persentase DP default (saat ini {dp}%), jatuh tempo invoice DP ({dpDue} hari) & pelunasan ({pelDue} hari), batas lead tanpa update ({idle} hari), hari kerja per minggu ({workdays}), dan buka/tutup pendaftaran akun'],
         ['Tahapan CRM & WO', 'Ganti nama, warna, keterangan dan urutan tahapan; tambah tahapan baru; atur SLA (hari) tiap tahap lead dan Progres (%) tiap tahap WO'],
@@ -672,6 +695,12 @@ export const GUIDE: Section[] = [
         'Pengaturan → **Pengguna & Akses** → **Buat akun**.',
         'Isi **Nama lengkap**, **Email login**, **No. WhatsApp**, pilih **Peran**, dan **Password awal** (klik **Acak** untuk membuat otomatis).',
         'Klik **Buat akun**, lalu **Salin** data login dan kirimkan ke orangnya. Minta ia mengganti password setelah masuk.',
+      ] },
+      { t: 'steps', only: O, title: 'Mengganti logo sidebar', items: [
+        'Pengaturan → **Perusahaan & Dokumen** → bagian **Logo sidebar** (paling bawah).',
+        'Pilih file logo horizontal berwarna putih (PNG, JPG, SVG atau WEBP). Ukurannya dikecilkan otomatis.',
+        'Bila logonya berlatar hitam, biarkan **Hilangkan latar hitam** tercentang supaya latarnya transparan. Periksa pratinjau dengan warna sidebar.',
+        'Klik **Simpan logo**. Logo langsung tampil untuk semua pengguna. **Kembalikan logo bawaan** memakai logo Pinnacle Event lagi.',
       ] },
       { t: 'warn', only: O, text: 'Akun **tidak dihapus** agar riwayatnya tetap utuh. Bila karyawan keluar, klik Ubah lalu hilangkan centang **Aktif (bisa login)**.' },
       { t: 'steps', only: O, title: 'Backup data bulanan', items: [
@@ -747,6 +776,7 @@ export const GUIDE: Section[] = [
         ['Jurnal tidak bisa dihapus.', 'Jurnal otomatis dari PO, WO, pengiriman dan penyesuaian stok dikunci. Perbaiki dari dokumen asalnya (mis. hapus pemakaian bahan di WO, atau batalkan pencocokan mutasi).'],
         ['Menu tertentu tidak tampil atau muncul "Menu ini belum aktif".', 'Menu menyesuaikan peran Anda dan paket ERP perusahaan. Hubungi Owner; untuk menambah fitur paket, Owner menghubungi penyedia ERP.'],
         ['Lupa password.', 'Hubungi Owner untuk reset password. Setelah masuk, segera ganti di Pengaturan → Akun Saya.'],
+        ['Di mana tombol Keluar dan Pengaturan?', 'Klik nama Anda di **kanan atas** layar (di HP: lingkaran inisial di kanan atas). Di situ ada Panduan, Pengaturan dan Keluar.'],
         ['Data yang saya cari tidak tampil di daftar.', 'Cek kolom cari dan filter periode/status yang aktif. Klik "Reset filter" untuk menampilkan semua data.'],
       ] },
     ],

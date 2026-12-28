@@ -123,7 +123,7 @@ export default function WorkOrders() {
     <div>
       <PageHeader
         title="Work Order"
-        subtitle="Alur produksi: Persiapan → Produksi → Finishing → Selesai. WO untuk SO yang sudah siap produksi (DP lunas, tanpa DP, atau diizinkan Owner)."
+        subtitle="Alur produksi: Menunggu Izin Produksi → Siap Produksi → Produksi → QC & Packing → Produk Jadi. WO dibuat otomatis saat pesanan dikonfirmasi pelanggan."
         actions={<>
           <div className="flex rounded-full border border-slate-200 bg-white p-1 text-sm">
             {(['kanban', 'table'] as const).map((v) => (
