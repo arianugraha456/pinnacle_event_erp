@@ -3,16 +3,16 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { canSell, isOwner, isSuperadmin, useAuth } from '../lib/auth'
 import { NAV, moduleKey } from '../lib/nav'
 import { useModulesOff } from '../lib/modules'
-import { ROLE_LABEL } from '../lib/format'
 import { Logo } from './Logo'
 import { ExportDialog } from './ExportDialog'
-import { CircleHelp, EyeOff, LogOut, Menu, Settings, X } from 'lucide-react'
+import { CircleHelp, EyeOff, Menu, X } from 'lucide-react'
+import { UserMenu } from './UserMenu'
 import { sectionForPath } from '../lib/guide'
 
 
 // Desktop and tablet landscape (≥1024px): fixed sidebar. Phone and tablet portrait: top bar + slide-in menu.
 export default function Layout() {
-  const { user, signOut } = useAuth()
+  const { user } = useAuth()
   const [open, setOpen] = useState(false)
   const { pathname } = useLocation()
   const current = NAV.filter((n) => 'to' in n && (n.to === '/' ? pathname === '/' : pathname === n.to || pathname.startsWith(n.to + '/')))
@@ -41,52 +41,33 @@ export default function Layout() {
         <Logo variant="mark" className="h-7 w-7" />
         <span className="truncate text-sm font-medium">{title}</span>
         <Link to={help} className="ml-auto rounded-full p-2 hover:bg-white/15" aria-label="Panduan halaman ini" title="Panduan halaman ini"><CircleHelp size={21} /></Link>
+        <UserMenu help={help} compact />
       </header>
       {open && <div className="no-print fixed inset-0 z-40 bg-night/50 lg:hidden" onClick={close} aria-hidden />}
-      <aside className={`sidebar-gradient no-print fixed inset-y-0 left-0 z-50 flex w-64 flex-col text-white transition-transform duration-200 lg:w-60 lg:translate-x-0 ${open ? 'translate-x-0 shadow-2xl' : '-translate-x-full'}`}>
-        <button className="absolute right-3 top-3 rounded-full p-2 text-white/80 hover:bg-white/15 lg:hidden" onClick={close} aria-label="Tutup menu"><X size={20} /></button>
-        <div className="flex items-end gap-2 px-6 pb-2 pt-4 lg:pb-3 lg:pt-5">
-          <Logo className="h-[76px] w-[90px] lg:h-[108px] lg:w-[128px]" />
-          <span className="mb-1 rounded-full bg-white/20 px-2 py-0.5 text-[10px] font-semibold text-white">ERP</span>
-        </div>
-        <nav className="sidebar-scroll flex-1 space-y-0.5 overflow-y-auto px-3">
+      <aside className={`sidebar sidebar-gradient no-print fixed inset-y-0 left-0 z-50 flex w-[200px] flex-col text-[#F1F6F9] transition-transform duration-200 lg:translate-x-0 ${open ? 'translate-x-0 shadow-2xl' : '-translate-x-full'}`}>
+        <button className="absolute right-2 top-2 p-2 text-white/80 hover:text-white lg:hidden" onClick={close} aria-label="Tutup menu"><X size={20} /></button>
+        <Link to="/" onClick={close} className="flex h-[88px] flex-none items-center justify-center px-5">
+          <Logo variant="horizontal" className="h-[44px] text-white" />
+        </Link>
+        <nav className="sidebar-scroll flex-1 overflow-y-auto pb-6">
           {menu.map((n, i) =>
             'section' in n ? (
-              <div key={i} className="px-3 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wider text-white/60">{n.section}</div>
+              <div key={i} className="px-5 pb-1 pt-4 text-[11px] font-semibold uppercase tracking-wider text-white/60">{n.section}</div>
             ) : (
-              <NavLink
-                key={n.to}
-                to={n.to}
-                end={'end' in n ? n.end : false}
-                onClick={close}
-                className={({ isActive }) =>
-                  `flex items-center gap-3 rounded-full px-4 py-2.5 text-sm transition lg:py-2 ${
-                    isActive ? 'bg-white font-medium text-brand shadow-sm' : 'text-white/85 hover:bg-white/15 hover:text-white'
-                  }`
-                }
-              >
-                <n.icon size={17} strokeWidth={1.8} />
-                {n.label}
-                {off.has(moduleKey(n.to)) && <EyeOff size={13} className="ml-auto opacity-70" aria-label="Disembunyikan dari client" />}
+              <NavLink key={n.to} to={n.to} end={'end' in n ? n.end : false} onClick={close} className="side-link">
+                <n.icon strokeWidth={1.6} />
+                <span className="truncate">{n.label}</span>
+                {off.has(moduleKey(n.to)) && <EyeOff size={13} className="ml-auto !h-[13px] !w-[13px] opacity-70" aria-label="Disembunyikan dari client" />}
               </NavLink>
             ),
           )}
         </nav>
-        <div className="m-3 rounded-2xl bg-white/15 p-4 backdrop-blur">
-          <div className="text-sm font-medium">{user?.full_name}</div>
-          <div className="mb-3 text-xs text-white/75">{superadmin ? 'Super Admin' : ROLE_LABEL[user?.role ?? '']}</div>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <NavLink to={help} onClick={close} title="Panduan untuk halaman yang sedang dibuka" className={() => `text-xs hover:text-white ${pathname.startsWith('/panduan') ? 'font-semibold text-white' : 'text-white/80'}`}>
-              <CircleHelp size={13} className="mr-1 inline" />Panduan
-            </NavLink>
-            <NavLink to="/pengaturan" onClick={close} className={({ isActive }) => `text-xs hover:text-white ${isActive ? 'font-semibold text-white' : 'text-white/80'}`}>
-              <Settings size={13} className="mr-1 inline" />Pengaturan
-            </NavLink>
-            <button onClick={signOut} className="text-xs text-white/80 hover:text-white"><LogOut size={13} className="mr-1 inline" />Keluar</button>
-          </div>
-        </div>
       </aside>
-      <main className="min-w-0 flex-1 px-4 pb-8 pt-[4.5rem] sm:px-6 lg:ml-60 lg:p-8 print:ml-0 print:p-0">
+      <main className="min-w-0 flex-1 px-4 pb-8 pt-[4.5rem] sm:px-6 lg:ml-[200px] lg:px-8 lg:pb-8 lg:pt-3 print:ml-0 print:p-0">
+        <div className="no-print mb-3 hidden items-center justify-end gap-1 lg:flex">
+          <Link to={help} className="rounded-full p-2 text-slate-500 hover:bg-white hover:text-brand" aria-label="Panduan halaman ini" title="Panduan halaman ini"><CircleHelp size={20} /></Link>
+          <UserMenu help={help} />
+        </div>
         <Outlet />
       </main>
       <ExportDialog />
