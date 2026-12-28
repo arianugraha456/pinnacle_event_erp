@@ -337,7 +337,7 @@ Result on 16 Dec 2026: 129 leads, 144 QT, 67 SO (59 delivered), 35 WO, 38 projec
 
 ## Open items
 
-- Sidebar redesign (Paper.id style, Enrico's brief): Layout.tsx + UserMenu.tsx (profile moved to the top-right header), `.side-link` styles in index.css. Sidebar logo is set by the Owner in Pengaturan > Perusahaan (`company_profile.sidebar_logo`, a PNG data URL, black background removed in the browser); empty = built-in logo. Migration `20261228090000_sidebar_logo` and commits 1630313+ are **not yet live** (waiting for aria's deploy command).
+- Sidebar redesign (Paper.id style, Enrico's brief): Layout.tsx + UserMenu.tsx (profile moved to the top-right header), `.side-link` styles in index.css. Sidebar logo is set by the Owner in Pengaturan > Perusahaan (`company_profile.sidebar_logo`, a PNG data URL, black background removed in the browser); empty = built-in logo. Migration `20261228090000_sidebar_logo` are live since 28 Dec 2026 (Railway a69b5ed); checked with a mocked browser harness, not yet with a real login on the live site.
 - HRIS: check the PPh 21 TER table and BPJS rates against the latest rules with the client's accountant; fill in employees and link their ERP accounts before turning the module on.
 - DP percentage default is not confirmed by the client (50% placeholder). DP can now be set per quotation/SO, so this is only the starting value.
 - Flexible DP + per-product accounts (`20261222090000_flex_dp_accounts`) is live since 22 Dec 2026 (Railway f516aa5). Checked with SQL and a mocked browser harness, not yet with a real login on the live site.
