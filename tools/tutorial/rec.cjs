@@ -1,4 +1,4 @@
-// Records one tutorial: browser video + Indonesian narration (espeak-ng with the MBROLA id1 voice) + on-screen captions.
+// Records one tutorial: browser video + Indonesian narration (Google TTS with TUT_VOICE=google, else espeak-ng MBROLA id1) + on-screen captions.
 const { execFileSync } = require('child_process')
 const fs = require('fs')
 const path = require('path')
@@ -21,9 +21,28 @@ const SAY = [
 ]
 const spoken = (t) => SAY.reduce((s, [re, to]) => s.replace(re, to), t).replace(/\*\*/g, '')
 let clipNo = 0
+// Google voices read English product words well; they only need symbols and amounts spelled out.
+const GSAY = [
+  [/Rp\s?([\d.]+)/g, (_, n) => `${n.replace(/\./g, '')} rupiah`], [/%/g, ' persen'], [/·/g, ','], [/&/g, ' dan '],
+  [/\bQC\b/g, 'Q C'], [/\bDP\b/g, 'D P'], [/\bSO\b/g, 'S O'], [/\bWO\b/g, 'W O'], [/\bERP\b/g, 'E R P'],
+]
+const gspoken = (t) => GSAY.reduce((s, [re, to]) => s.replace(re, to), t).replace(/\*\*/g, '')
+// TUT_VOICE=google uses Google Cloud Text-to-Speech; the key is added by the network proxy (X-Goog-Api-Key), never stored here.
+function googleTts(text, f) {
+  const body = JSON.stringify({
+    input: { text: gspoken(text) },
+    voice: { languageCode: 'id-ID', name: process.env.TUT_GVOICE || 'id-ID-Chirp3-HD-Achernar' },
+    audioConfig: { audioEncoding: 'LINEAR16', sampleRateHertz: 24000, speakingRate: Number(process.env.TUT_RATE || 1) },
+  })
+  const res = JSON.parse(execFileSync('curl', ['-s', '-X', 'POST', 'https://texttospeech.googleapis.com/v1/text:synthesize',
+    '-H', 'Content-Type: application/json', '-H', 'X-Goog-Api-Key: placeholder', '--data-binary', '@-'], { input: body }).toString())
+  if (!res.audioContent) throw new Error('Google TTS: ' + JSON.stringify(res.error || res).slice(0, 300))
+  fs.writeFileSync(f, Buffer.from(res.audioContent, 'base64'))
+}
 function tts(text) {
   const f = `${OUT}/audio/c${String(++clipNo).padStart(3, '0')}.wav`
-  execFileSync('espeak-ng', ['-v', 'mb-id1', '-s', '138', '-p', '45', '-g', '4', '-w', f, spoken(text)])
+  if (process.env.TUT_VOICE === 'google') googleTts(text, f)
+  else execFileSync('espeak-ng', ['-v', 'mb-id1', '-s', '138', '-p', '45', '-g', '4', '-w', f, spoken(text)])
   const d = Number(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f]).toString())
   return { f, ms: Math.round(d * 1000) }
 }
