@@ -4,8 +4,9 @@ import { isOwner, useAuth } from '../../lib/auth'
 import { ErrorBox, Field } from '../../components/ui'
 import { loadCompany, type CompanyProfile } from '../../components/PrintDoc'
 import { errMsg } from '../../lib/format'
+import { SidebarLogoCard } from './SidebarLogoCard'
 
-type Form = Record<keyof CompanyProfile, string>
+type Form = Record<Exclude<keyof CompanyProfile, 'sidebar_logo'>, string>
 const EMPTY: Form = {
   name: '', tagline: '', address: '', phone: '', email: '', website: '', npwp: '', bank_info: '',
   quotation_terms: '', invoice_notes: '', po_terms: '', signer_name: '', signer_title: '',
@@ -22,7 +23,7 @@ export default function CompanyTab() {
   useEffect(() => {
     loadCompany(true).then((c) => {
       if (!c) return
-      setF(Object.fromEntries(Object.keys(EMPTY).map((k) => [k, (c[k as keyof CompanyProfile] as string | null) ?? ''])) as Form)
+      setF(Object.fromEntries(Object.keys(EMPTY).map((k) => [k, (c[k as keyof Form] as string | null) ?? ''])) as Form)
     })
   }, [])
 
@@ -83,6 +84,7 @@ export default function CompanyTab() {
           {area('po_terms', 'Ketentuan (Purchase Order)', 'Satu poin per baris.', 3)}
         </div>
       </div>
+      <SidebarLogoCard owner={owner} />
     </div>
   )
 }

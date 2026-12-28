@@ -10,6 +10,7 @@ export interface CompanyProfile {
   website: string | null; npwp: string | null; bank_info: string | null
   quotation_terms: string | null; invoice_notes: string | null; po_terms: string | null
   signer_name: string | null; signer_title: string | null
+  sidebar_logo?: string | null
 }
 
 let cache: Promise<CompanyProfile | null> | null = null
