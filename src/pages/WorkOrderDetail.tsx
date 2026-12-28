@@ -37,21 +37,20 @@ export default function WorkOrderDetail() {
   const editable = canProduce(user)
 
   const load = useCallback(async () => {
-    const { data } = await supabase.from('work_orders').select('*, app_users(full_name), work_order_staff(staff_id)').eq('id', id!).single()
-    if (!data) return
-    const w = data as WorkOrder
-    const { data: s } = await supabase.from('sales_orders').select('*').eq('id', w.sales_order_id).single()
-    const [{ data: c }, { data: its }, { data: u }, { data: l }, { data: h }] = await Promise.all([
-      supabase.from('contacts').select('*').eq('id', (s as SalesOrder).contact_id).single(),
-      supabase.from('sales_order_items').select('*').eq('sales_order_id', w.sales_order_id).order('id'),
-      supabase.from('wo_material_usage').select('*, products(name, sku, uom)').eq('work_order_id', w.id).order('recorded_at'),
-      supabase.from('wo_stage_logs').select('*, app_users(full_name)').eq('work_order_id', w.id).order('changed_at'),
-      supabase.from('v_sales_order_hpp').select('material_cost, maklun_cost, goods_cost, total_hpp').eq('sales_order_id', w.sales_order_id).maybeSingle(),
+    // the work order with its order, customer and items, plus usage and history, in one round trip
+    const [{ data }, { data: u }, { data: l }] = await Promise.all([
+      supabase.from('work_orders').select('*, app_users!assigned_to(full_name), work_order_staff(staff_id), sales_orders(*, contacts(*), sales_order_items(*))').eq('id', id!).single(),
+      supabase.from('wo_material_usage').select('*, products(name, sku, uom)').eq('work_order_id', id!).order('recorded_at'),
+      supabase.from('wo_stage_logs').select('*, app_users(full_name)').eq('work_order_id', id!).order('changed_at'),
     ])
-    setHppView(h as typeof hppView)
+    if (!data) return
+    const { sales_orders: so, ...w } = data as WorkOrder & { sales_orders: SalesOrder & { contacts: Contact; sales_order_items: Item[] } }
+    const { contacts: c, sales_order_items: its, ...s } = so
+    supabase.from('v_sales_order_hpp').select('material_cost, maklun_cost, goods_cost, total_hpp').eq('sales_order_id', s.id).maybeSingle()
+      .then(({ data: h }) => setHppView(h as typeof hppView))
     setSo(s as SalesOrder)
-    setContact(c as Contact)
-    setItems((its as Item[]) ?? [])
+    setContact(c)
+    setItems([...(its ?? [])].sort((a, b) => (String(a.id) < String(b.id) ? -1 : 1))) // same order as .order('id')
     setUsage((u as MaterialUsage[]) ?? [])
     setLogs((l as StageLog[]) ?? [])
     setForm({ target_date: w.target_date ?? '', notes: w.notes ?? '', drive_link: w.drive_link ?? '' })

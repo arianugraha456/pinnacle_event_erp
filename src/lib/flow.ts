@@ -106,8 +106,14 @@ export function flowSummary(steps: Step[]) {
 const Q_COLS = 'id, quotation_number, status, revision, parent_id, lead_id, contact_id, total, created_at, updated_at'
 export const SO_COLS = 'id, so_number, status, quotation_id, lead_id, contact_id, total, event_date, delivered_at, created_at, approved_at, production_ready, release_status, released_at, received_at, handover_method, is_partnership, content_required, content_done_at'
 
-/** Load the deal around any one of its documents. */
+/** Load the deal around any one of its documents: one database call (deal_flow), or step by step where that function is missing. */
 export async function loadDeal(ref: { soId?: string; quotationId?: string; leadId?: string }): Promise<Deal | null> {
+  const { data, error } = await supabase.rpc('deal_flow', { p_so: ref.soId ?? null, p_quotation: ref.quotationId ?? null, p_lead: ref.leadId ?? null })
+  if (!error) return (data as Deal | null) ?? null
+  return loadDealStepwise(ref)
+}
+
+async function loadDealStepwise(ref: { soId?: string; quotationId?: string; leadId?: string }): Promise<Deal | null> {
   let so: FlowSo | null = null
   let quotes: FlowQuote[] = []
   const quotesAround = async (qid: string) => {

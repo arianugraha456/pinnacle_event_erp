@@ -46,9 +46,12 @@ function parseSelect(s) {
     return { key: alias || table, table, hint, sub: parseSelect(inner) }
   })
 }
+// tables with several foreign keys to the same table: the real API answers 300 (ambiguous) unless the select names one
+const AMBIGUOUS = { work_orders: ['app_users'], sales_orders: ['app_users'], products: ['chart_of_accounts'], product_type_accounts: ['chart_of_accounts'] }
 function embed(db, parentTable, row, spec) {
   const out = { ...row }
   for (const e of spec) {
+    if (!e.hint && AMBIGUOUS[parentTable]?.includes(e.table)) throw Object.assign(new Error(`ambiguous embed ${parentTable} -> ${e.table}: name the foreign key (${e.table}!column)`), { status: 300 })
     const rows = db[e.table] ?? []
     let fk = e.hint && e.hint in row ? e.hint : null
     if (!fk) { const c = singular(e.table) + '_id'; if (c in row) fk = c }
@@ -160,7 +163,12 @@ function afterWrite(db, table, rows, me, before) {
 }
 
 function attach(page, db, getMe) {
-  return page.route(/supabase\.co\//, async (route) => {
+  return page.route(/supabase\.co\//, (route) => handle(route).catch((e) => {
+    if (!e.status) throw e
+    console.error('[emu]', e.message)
+    return route.fulfill({ status: e.status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ code: 'PGRST201', message: e.message }) })
+  }))
+  async function handle(route) {
     const req = route.request(); const u = new URL(req.url()); const path = u.pathname; const method = req.method()
     const accept = req.headers()['accept'] || ''; const prefer = req.headers()['prefer'] || ''
     const single = accept.includes('vnd.pgrst.object')
@@ -172,6 +180,8 @@ function attach(page, db, getMe) {
     if (path.startsWith('/rest/v1/rpc/')) {
       const name = path.split('/').pop(); let args = {}
       try { args = JSON.parse(req.postData() || '{}') } catch {}
+      // not emulated: the app falls back to loading the deal step by step
+      if (name === 'deal_flow') return reply({ code: 'PGRST202', message: 'deal_flow is not emulated' }, 404)
       return reply(rpc(db, name, args, me))
     }
     const table = path.split('/').pop(); if (!db[table]) db[table] = []
@@ -216,7 +226,7 @@ function attach(page, db, getMe) {
       return reply(single ? rows[0] ?? null : rows)
     }
     return reply([])
-  })
+  }
 }
 
 module.exports = { seed, attach, refreshReady }

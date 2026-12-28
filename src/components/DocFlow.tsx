@@ -40,7 +40,13 @@ export function FlowSteps({ steps, current, compact }: { steps: Step[]; current?
 export function DocFlow({ soId, quotationId, leadId, current, version }: { soId?: string; quotationId?: string; leadId?: string; current?: string; version?: unknown }) {
   const [steps, setSteps] = useState<Step[] | null>(null)
   const box = useRef<HTMLDivElement>(null)
+  // the tracker loads at once, next to the page; it reloads when the page reloads its document after a change
+  // (not on the page's first load, which ran at the same time)
+  const seen = useRef<unknown>(undefined)
   useEffect(() => {
+    const first = seen.current === undefined && version !== undefined
+    seen.current = version
+    if (first && steps) return
     let off = false
     loadDeal({ soId, quotationId, leadId }).then((d) => { if (!off) setSteps(d ? buildSteps(d) : null) }).catch(() => {})
     return () => { off = true }

@@ -47,9 +47,17 @@ export default function SalesOrderDetail() {
   const [hpp, setHpp] = useState<{ material_cost: number; maklun_cost: number; goods_cost: number; total_hpp: number; po_open: number } | null>(null)
 
   const load = useCallback(async () => {
-    const { data } = await supabase.from('sales_orders').select('*').eq('id', id!).single()
+    // everything keyed by the order id, in one round trip
+    const [{ data }, { data: w }, { data: p }, { data: h }, { data: its }, { data: inv }] = await Promise.all([
+      supabase.from('sales_orders').select('*, contacts(*), quotations(quotation_number)').eq('id', id!).single(),
+      supabase.from('work_orders').select('*').eq('sales_order_id', id!),
+      supabase.from('purchase_orders').select('*').eq('sales_order_id', id!).order('created_at'),
+      supabase.from('v_sales_order_hpp').select('material_cost, maklun_cost, goods_cost, total_hpp, po_open').eq('sales_order_id', id!).maybeSingle(),
+      supabase.from('sales_order_items').select('*').eq('sales_order_id', id!).order('id'),
+      supabase.from('invoices').select('*').eq('sales_order_id', id!).order('created_at'),
+    ])
     if (!data) return
-    const s = data as SalesOrder
+    const { contacts: c, quotations: qt, ...s } = data as SalesOrder & { contacts: Contact | null; quotations: { quotation_number: string } | null }
     setDriveLink(s.drive_link ?? '')
     setEventDate(s.event_date ?? '')
     setDiscount(Number(s.discount))
@@ -59,26 +67,15 @@ export default function SalesOrderDetail() {
     setNotes(s.notes ?? '')
     setPartner({ is_partnership: !!s.is_partnership, partner_pic: s.partner_pic ?? '', follow_required: s.follow_required ?? true, content_required: s.content_required ?? true,
       content_due: s.content_due ?? '', follow_note: s.follow_note ?? '', content_link: s.content_link ?? '', content_note: s.content_note ?? '' })
-    const { data: w } = await supabase.from('work_orders').select('*').eq('sales_order_id', id!)
     setWos((w as WorkOrder[]) ?? [])
-    const [{ data: p }, { data: h }] = await Promise.all([
-      supabase.from('purchase_orders').select('*').eq('sales_order_id', id!).order('created_at'),
-      supabase.from('v_sales_order_hpp').select('material_cost, maklun_cost, goods_cost, total_hpp, po_open').eq('sales_order_id', id!).maybeSingle(),
-    ])
     setPos((p as PurchaseOrder[]) ?? [])
     setHpp(h as typeof hpp)
-    const [{ data: its }, { data: c }, { data: inv }, { data: qt }] = await Promise.all([
-      supabase.from('sales_order_items').select('*').eq('sales_order_id', id!).order('id'),
-      supabase.from('contacts').select('*').eq('id', s.contact_id).single(),
-      supabase.from('invoices').select('*').eq('sales_order_id', id!).order('created_at'),
-      s.quotation_id ? supabase.from('quotations').select('quotation_number').eq('id', s.quotation_id).single() : Promise.resolve({ data: null }),
-    ])
     const mapped = ((its as Item[]) ?? []).map((i) => ({ ...i, qty: Number(i.qty), unit_price: Number(i.unit_price) }))
     setOriginal(mapped)
     setItems(mapped)
-    setContact(c as Contact)
+    setContact(c)
     setInvoices((inv as Invoice[]) ?? [])
-    setQuotationNo((qt as { quotation_number: string } | null)?.quotation_number ?? null)
+    setQuotationNo(qt?.quotation_number ?? null)
     setSo(s)
   }, [id])
 

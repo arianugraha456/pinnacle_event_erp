@@ -21,18 +21,15 @@ export default function InvoiceDetail() {
   const company = useCompany()
 
   const load = useCallback(async () => {
-    const { data } = await supabase.from('invoices').select('*').eq('id', id!).single()
+    // the invoice with its order, customer and items in one round trip
+    const { data } = await supabase.from('invoices').select('*, sales_orders(*, contacts(*), sales_order_items(*))').eq('id', id!).single()
     if (!data) return
-    const i = data as Invoice
-    const { data: s } = await supabase.from('sales_orders').select('*').eq('id', i.sales_order_id).single()
+    const { sales_orders: so, ...i } = data as Invoice & { sales_orders: SalesOrder & { contacts: Contact; sales_order_items: Item[] } }
+    const { contacts: c, sales_order_items: its, ...s } = so
     setSo(s as SalesOrder)
-    const [{ data: c }, { data: its }] = await Promise.all([
-      supabase.from('contacts').select('*').eq('id', (s as SalesOrder).contact_id).single(),
-      supabase.from('sales_order_items').select('*').eq('sales_order_id', i.sales_order_id).order('id'),
-    ])
-    setContact(c as Contact)
-    setItems((its as Item[]) ?? [])
-    setInv(i)
+    setContact(c)
+    setItems([...(its ?? [])].sort((a, b) => (String(a.id) < String(b.id) ? -1 : 1))) // same order as .order('id')
+    setInv(i as Invoice)
   }, [id])
 
   useEffect(() => { load() }, [load])
