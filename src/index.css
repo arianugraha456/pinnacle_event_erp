@@ -53,12 +53,15 @@ h1, h2 { letter-spacing: -0.03em; }
 /* sidebar (Paper.id style, brief revisi UI) */
 .sidebar-gradient { background: linear-gradient(182deg, #0B2835 0%, #206A9C 78.68%, #257AB4 100%); }
 .sidebar { font-family: "Lato", sans-serif; }
-.side-link { display: flex; align-items: center; gap: 4px; height: 44px; padding: 0 20px; border-radius: 0;
+.side-link { display: flex; align-items: center; gap: 4px; height: 44px; padding: 0 24px; border-radius: 0;
   font-size: 14px; line-height: 20px; font-weight: 600; color: #F1F6F9; background: transparent;
   transition: color .5s, background-color .5s; }
 .side-link:hover { color: #B2ED7F; background: rgba(11, 40, 53, 0.255); }
 .side-link.active { color: #B2ED7F; }
-.side-link svg { flex: none; width: 24px; height: 24px; }
+.side-link { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+/* 24px icon box; the glyph sits at 20px inside it so the icon looks as light as Paper.id's */
+.side-icon { display: grid; place-items: center; flex: none; width: 24px; height: 24px; }
+.side-icon svg { width: 20px; height: 20px; }
 .sidebar-scroll { scrollbar-width: none; -ms-overflow-style: none; }
 .sidebar-scroll::-webkit-scrollbar { display: none; }
 .brand-gradient { background: linear-gradient(160deg, #0A1D4F 0%, #0B2A72 50%, #0F3C99 100%); }

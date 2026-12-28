@@ -13,7 +13,7 @@ export function Logo({ variant = 'full', className }: { variant?: 'full' | 'mark
     return (
       <span role="img" aria-label="Pinnacle Event" className={`inline-flex items-center gap-[9%] ${className ?? ''}`}>
         <span className="block h-full [&>svg]:h-full [&>svg]:w-auto" dangerouslySetInnerHTML={{ __html: hMark }} />
-        <span className="block h-[62%] [&>svg]:h-full [&>svg]:w-auto" dangerouslySetInnerHTML={{ __html: hWord }} />
+        <span className="block h-[64%] [&>svg]:h-full [&>svg]:w-auto" dangerouslySetInnerHTML={{ __html: hWord }} />
       </span>
     )
   return (
