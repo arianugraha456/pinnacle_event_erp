@@ -156,7 +156,7 @@ export default function QuotationEdit() {
         </>}
       />
       <ErrorBox error={error} />
-      <DocFlow quotationId={q.id} current={q.id} />
+      <DocFlow quotationId={q.id} current={q.id} version={q} />
       {q.status === 'sent' && canSell(user) && (
         <div className="no-print mb-4 rounded-lg bg-blue-50 px-4 py-3 text-sm text-brand">Quotation ini sudah dikirim ke customer. Untuk mengubah harga atau item, klik Buat Revisi. Versi lama tetap tersimpan sebagai histori.</div>
       )}

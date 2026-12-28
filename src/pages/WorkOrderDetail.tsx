@@ -78,7 +78,9 @@ export default function WorkOrderDetail() {
   const hpp = material + maklun
   const revenue = Number(so.total)
   const margin = revenue - hpp
+  // Siap Produksi starts when the WO is made; older WOs may have no log row for it
   const enteredAt = (stage: string) => logs.filter((l) => l.to_stage === stage).at(-1)
+    ?? (stage === 'persiapan' ? { id: 'created', from_stage: null, to_stage: stage, changed_at: wo.created_at, app_users: (wo as { app_users?: { full_name: string } | null }).app_users ?? null } : undefined)
   const waiting = waitReason(so)
   // Produk Jadi is reached only through a passed QC; the Owner/production cannot click past QC
   const nextBtn = next && next.key !== 'selesai' && !(waiting && wo.stage === 'persiapan') ? next : null
@@ -132,7 +134,7 @@ export default function WorkOrderDetail() {
         </>}
       />
       <ErrorBox error={error} />
-      <DocFlow soId={so.id} current={wo.id} />
+      <DocFlow soId={so.id} current={wo.id} version={wo} />
       {waiting && wo.stage === 'persiapan' && (
         <div className="no-print mb-6 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
           <b>Menunggu Izin Produksi · {waiting}.</b>{' '}

@@ -59,7 +59,7 @@ export default function InvoiceDetail() {
           {canSell(user) && waOn && <button className="btn btn-primary" onClick={() => setWa(true)}><MessageCircle size={16} />Kirim WA</button>}
         </>}
       />
-      <DocFlow soId={so.id} current={inv.id} />
+      <DocFlow soId={so.id} current={inv.id} version={inv} />
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="card print-area p-8 lg:col-span-2">
           <div className="mb-6 grid grid-cols-1 gap-6 text-sm sm:grid-cols-3">

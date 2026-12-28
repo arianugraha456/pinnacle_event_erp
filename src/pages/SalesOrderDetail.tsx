@@ -214,7 +214,7 @@ export default function SalesOrderDetail() {
         </>}
       />
       <ErrorBox error={dialog ? null : error} />
-      <DocFlow soId={so.id} current={so.id} />
+      <DocFlow soId={so.id} current={so.id} version={so} />
 
       {isDraft && (
         <div className="card mb-6 border-brand/30 p-6">

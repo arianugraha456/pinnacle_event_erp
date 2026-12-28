@@ -96,7 +96,8 @@ export function buildSteps(d: Deal): Step[] {
 
 export function flowSummary(steps: Step[]) {
   const done = steps.filter((s) => s.state === 'done').length
-  const current = steps.find((s) => s.state === 'active') ?? steps.find((s) => s.state === 'pending')
+  // the furthest step in progress: an unpaid DP stays open, but once the Owner lets production start, "now" is production
+  const current = [...steps].reverse().find((s) => s.state === 'active') ?? steps.find((s) => s.state === 'pending')
   const main = steps.filter((s) => s.key !== 'partnership')
   const finished = main[main.length - 1]?.state === 'done'
   return { done, total: steps.length, pct: Math.round((done / steps.length) * 100), current, finished, late: steps.some((s) => s.late) }

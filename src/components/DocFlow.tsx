@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AlertTriangle, Check, Route as RouteIcon } from 'lucide-react'
 import { buildSteps, flowSummary, loadDeal, type Step } from '../lib/flow'
@@ -22,7 +22,7 @@ export function FlowSteps({ steps, current, compact }: { steps: Step[]; current?
           </>
         )
         return (
-          <li key={s.key} className={`relative flex flex-col items-center px-1 text-center ${compact ? 'w-20' : 'w-[150px]'}`}>
+          <li key={s.key} data-now={s.state === 'active' || undefined} className={`relative flex flex-col items-center px-1 text-center ${compact ? 'w-20' : 'w-[150px]'}`}>
             {i > 0 && <span className={`absolute right-1/2 top-3.5 h-0.5 w-full ${steps[i - 1].state === 'done' ? 'bg-lime' : 'bg-slate-200'}`} />}
             {s.to && !here ? <Link to={s.to} className="flex flex-col items-center hover:opacity-80" title={s.sub}>{body}</Link> : <div className="flex flex-col items-center" title={s.sub}>{body}</div>}
           </li>
@@ -32,14 +32,22 @@ export function FlowSteps({ steps, current, compact }: { steps: Step[]; current?
   )
 }
 
-/** Tracker card for a document page: finds the whole deal around the given document. */
-export function DocFlow({ soId, quotationId, leadId, current }: { soId?: string; quotationId?: string; leadId?: string; current?: string }) {
+/** Tracker card for a document page: finds the whole deal around the given document.
+ *  `version` is the page's freshly loaded document: each reload (stage change, payment, QC) refreshes the tracker. */
+export function DocFlow({ soId, quotationId, leadId, current, version }: { soId?: string; quotationId?: string; leadId?: string; current?: string; version?: unknown }) {
   const [steps, setSteps] = useState<Step[] | null>(null)
+  const box = useRef<HTMLDivElement>(null)
   useEffect(() => {
     let off = false
     loadDeal({ soId, quotationId, leadId }).then((d) => { if (!off) setSteps(d ? buildSteps(d) : null) }).catch(() => {})
     return () => { off = true }
-  }, [soId, quotationId, leadId])
+  }, [soId, quotationId, leadId, version])
+  // on a narrow screen the tracker scrolls: bring the step in progress into view
+  useEffect(() => {
+    const el = box.current
+    const now = el && [...el.querySelectorAll<HTMLElement>('li[data-now]')].pop()
+    if (el && now && el.scrollWidth > el.clientWidth) el.scrollLeft = Math.max(0, now.offsetLeft + now.offsetWidth / 2 - el.clientWidth / 2)
+  }, [steps])
   if (!steps) return null
   const sum = flowSummary(steps)
   return (
@@ -48,7 +56,7 @@ export function DocFlow({ soId, quotationId, leadId, current }: { soId?: string;
         <h2 className="flex items-center gap-2 text-sm font-semibold"><RouteIcon size={16} />Tracking pesanan</h2>
         <span className="text-xs text-slate-500">{sum.finished ? 'Selesai' : `${sum.done}/${sum.total} tahap · sekarang: ${sum.current?.label ?? '-'}`}</span>
       </div>
-      <div className="overflow-x-auto pb-1"><FlowSteps steps={steps} current={current} /></div>
+      <div ref={box} className="relative overflow-x-auto pb-1"><FlowSteps steps={steps} current={current} /></div>
     </div>
   )
 }

@@ -66,7 +66,7 @@ export function SidebarLogoCard({ owner }: { owner: boolean }) {
       </div>
       <ErrorBox error={error} />
       <div className="flex flex-wrap items-center gap-6">
-        <div className="sidebar-gradient flex h-[88px] w-[200px] flex-none items-center justify-center px-5">
+        <div className="sidebar-gradient flex h-[88px] w-[224px] flex-none items-center justify-center px-5">
           {shown ? <img src={shown} alt="Pratinjau logo" className="max-h-[52px] max-w-full object-contain" /> : <Logo variant="horizontal" className="h-[44px] text-white" />}
         </div>
         <div className="space-y-2 text-sm">

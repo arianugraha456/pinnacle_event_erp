@@ -66,10 +66,10 @@ export function CreateWorkOrder({ open, onClose, presetSo }: { open: boolean; on
     <Modal title="Buat Work Order" open={open} onClose={onClose}>
       <ErrorBox error={error} />
       {sos.length === 0 && !presetSo ? (
-        <p className="text-sm text-slate-500">Belum ada Sales Order yang siap produksi. WO bisa dibuat setelah syarat DP terpenuhi, atau bila Owner mengizinkan mulai tanpa menunggu DP di halaman Sales Order.</p>
+        <p className="text-sm text-slate-500">Tidak ada Sales Order yang perlu dibuatkan WO. WO dibuat otomatis saat pesanan dikonfirmasi pelanggan, jadi semua pesanan yang sudah dikonfirmasi sudah punya Work Order.</p>
       ) : (
         <div className="space-y-4">
-          <Field label="Sales Order (siap produksi)">
+          <Field label="Sales Order (sudah dikonfirmasi, belum ada WO)">
             <SearchSelect value={f.sales_order_id} placeholder="Cari no. SO atau customer…" onChange={(v) => {
               const s = sos.find((x) => x.id === v)
               setF({ ...f, sales_order_id: v, target_date: s?.event_date ?? f.target_date })
@@ -215,7 +215,7 @@ export default function WorkOrders() {
               ))}
             </tbody>
           </table>
-          {rows.length === 0 && <Empty>Belum ada Work Order.</Empty>}
+          {shown.length === 0 && <Empty>{rows.length ? 'Tidak ada Work Order yang cocok dengan filter.' : 'Belum ada Work Order.'}</Empty>}
         </div>
       )}
       <CreateWorkOrder open={creating} onClose={() => setCreating(false)} />
