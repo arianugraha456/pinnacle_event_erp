@@ -1,4 +1,4 @@
-// Records one tutorial: browser video + Indonesian narration (Google TTS with TUT_VOICE=google, else espeak-ng MBROLA id1) + on-screen captions.
+// Records one tutorial: browser video + Indonesian narration (TUT_VOICE=supertonic: Supertonic 3 local voice; google: Google Cloud TTS; else espeak-ng MBROLA id1) + on-screen captions.
 const { execFileSync } = require('child_process')
 const fs = require('fs')
 const path = require('path')
@@ -22,9 +22,23 @@ const SAY = [
 const spoken = (t) => SAY.reduce((s, [re, to]) => s.replace(re, to), t).replace(/\*\*/g, '')
 let clipNo = 0
 // Google voices read English product words well; they only need symbols and amounts spelled out.
+// Indonesian number words, so amounts are read out exactly ("dua juta lima ratus ribu").
+const SAT = ['', 'satu', 'dua', 'tiga', 'empat', 'lima', 'enam', 'tujuh', 'delapan', 'sembilan', 'sepuluh', 'sebelas']
+function terbilang(n) {
+  if (n < 12) return SAT[n]
+  if (n < 20) return terbilang(n - 10) + ' belas'
+  if (n < 100) return (terbilang(Math.floor(n / 10)) + ' puluh ' + terbilang(n % 10)).trim()
+  if (n < 200) return ('seratus ' + terbilang(n - 100)).trim()
+  if (n < 1000) return (terbilang(Math.floor(n / 100)) + ' ratus ' + terbilang(n % 100)).trim()
+  if (n < 2000) return ('seribu ' + terbilang(n - 1000)).trim()
+  if (n < 1e6) return (terbilang(Math.floor(n / 1000)) + ' ribu ' + terbilang(n % 1000)).trim()
+  if (n < 1e9) return (terbilang(Math.floor(n / 1e6)) + ' juta ' + terbilang(n % 1e6)).trim()
+  return String(n)
+}
 const GSAY = [
-  [/Rp\s?([\d.]+)/g, (_, n) => `${n.replace(/\./g, '')} rupiah`], [/%/g, ' persen'], [/·/g, ','], [/&/g, ' dan '],
-  [/\bQC\b/g, 'Q C'], [/\bDP\b/g, 'D P'], [/\bSO\b/g, 'S O'], [/\bWO\b/g, 'W O'], [/\bERP\b/g, 'E R P'],
+  [/Rp\s?([\d.]+)/g, (_, n) => `${terbilang(Number(n.replace(/\./g, '')))} rupiah`], [/(\d+)\s?%/g, (_, n) => `${terbilang(Number(n))} persen`],
+  [/%/g, ' persen'], [/·/g, ','], [/&/g, ' dan '], [/\bv2\b/g, 'versi dua'],
+  [/\+\s?/g, ''], [/\bsidebar\b/g, 'said bar'], [/pratinjau/g, 'tampilan'], [/\bQC\b/g, 'Q C'], [/\bDP\b/g, 'D.P.'], [/\bSO\b/g, 'S O'], [/\bWO\b/g, 'W O'], [/\bERP\b/g, 'E R P'],
 ]
 const gspoken = (t) => GSAY.reduce((s, [re, to]) => s.replace(re, to), t).replace(/\*\*/g, '')
 // TUT_VOICE=google uses Google Cloud Text-to-Speech; the key is added by the network proxy (X-Goog-Api-Key), never stored here.
@@ -41,8 +55,18 @@ function googleTts(text, f) {
 }
 function tts(text) {
   const f = `${OUT}/audio/c${String(++clipNo).padStart(3, '0')}.wav`
+  fs.writeFileSync(f.replace(/wav$/, 'txt'), gspoken(text))
+  // finished takes are kept per voice and sentence, so a re-recording has no pauses while speech is made
+  const voice = process.env.TUT_VOICE === 'supertonic' ? 'st-' + (process.env.TUT_SPEAKER || 'F4') : process.env.TUT_VOICE || 'espeak'
+  const cached = path.join(OUT, '..', 'voice-cache', voice + '-' + require('crypto').createHash('sha1').update(gspoken(text)).digest('hex').slice(0, 16) + '.wav')
+  if (fs.existsSync(cached)) fs.copyFileSync(cached, f)
+  else {
   if (process.env.TUT_VOICE === 'google') googleTts(text, f)
+  else if (process.env.TUT_VOICE === 'supertonic') execFileSync(process.env.TUT_PY || 'python3', ['-I', path.join(__dirname, 'say_supertonic.py'),
+    process.env.TUT_MODEL, process.env.TUT_SPEAKER || 'F4', f, gspoken(text), process.env.TUT_ASR || ''], { stdio: ['ignore', 'ignore', 'inherit'] })
   else execFileSync('espeak-ng', ['-v', 'mb-id1', '-s', '138', '-p', '45', '-g', '4', '-w', f, spoken(text)])
+  fs.mkdirSync(path.dirname(cached), { recursive: true }); fs.copyFileSync(f, cached)
+  }
   const d = Number(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f]).toString())
   return { f, ms: Math.round(d * 1000) }
 }

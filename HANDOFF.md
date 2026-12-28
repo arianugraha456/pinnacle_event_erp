@@ -337,7 +337,7 @@ Result on 16 Dec 2026: 129 leads, 144 QT, 67 SO (59 delivered), 35 WO, 38 projec
 
 ## Open items
 
-- Panduan has narrated tutorial videos (`public/tutorial/*.mp4`, section `video` plus per-module blocks). Made with `tools/tutorial/` (see its README): offline Indonesian voice (espeak-ng + MBROLA id1), so the voice is understandable but synthetic. Regenerate after UI changes to the order flow. Not yet live (waiting for aria's deploy command).
+- Panduan has narrated tutorial videos (`public/tutorial/*.mp4`, section `video` plus per-module blocks). Made with `tools/tutorial/` (see its README): Indonesian voice Supertonic 3 (F4, local model, checked sentence by sentence with a speech recogniser). Regenerate after UI changes to the order flow. First version (robotic voice) live 28 Dec 2026; Supertonic version waiting for deploy command.
 
 - Sidebar redesign (Paper.id style, Enrico's brief): Layout.tsx + UserMenu.tsx (profile moved to the top-right header), `.side-link` styles in index.css. Sidebar logo is set by the Owner in Pengaturan > Perusahaan (`company_profile.sidebar_logo`, a PNG data URL, black background removed in the browser); empty = built-in logo. Migration `20261228090000_sidebar_logo` are live since 28 Dec 2026 (Railway a69b5ed); checked with a mocked browser harness, not yet with a real login on the live site.
 - HRIS: check the PPh 21 TER table and BPJS rates against the latest rules with the client's accountant; fill in employees and link their ERP accounts before turning the module on.
