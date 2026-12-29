@@ -45,7 +45,7 @@ export const GUIDE: Section[] = [
         'Ganti password awal Anda: klik nama Anda di kanan atas → **Pengaturan → Akun Saya → Ganti password** (minimal 8 karakter).',
       ] },
       { t: 'tip', text: 'Salah password **5 kali** berturut-turut membuat tombol Masuk menunggu **30 detik** sebelum bisa dicoba lagi. Di perangkat yang diingat, tekan **Keluar** di menu profil bila ingin mengakhiri sesi.' },
-      { t: 'info', text: '**Lupa password?** Password tidak bisa direset sendiri. Hubungi Owner; Owner membuat password baru di Pengaturan → Penggunaes → ikon Reset password.' },
+      { t: 'info', text: '**Lupa password?** Password tidak bisa direset sendiri. Hubungi Owner; Owner membuat password baru di Pengaturan → Pengguna → ikon Reset password.' },
       { t: 'table', title: 'Tiga peran pengguna', head: ['Peran', 'Untuk siapa', 'Pekerjaan utama'], rows: [
         ['Owner', 'Pemilik / manajemen', 'Semua menu, termasuk Keuangan, Pengaturan, pencatatan pembayaran, dan pengguna'],
         ['Sales', 'Tim penjualan', 'Opportunities, Outbound, Customers, Quotation, Sales Order (konfirmasi pesanan, ajukan izin produksi, serahkan barang), melihat Invoice'],
