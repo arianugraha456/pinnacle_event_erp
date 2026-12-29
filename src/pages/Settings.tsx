@@ -1,11 +1,12 @@
 import type { ComponentType } from 'react'
 import { NavLink, Navigate, useParams } from 'react-router-dom'
-import { BookOpenCheck, Bot, Building2, DatabaseBackup, History, KanbanSquare, Package, Palette, ShieldCheck, SlidersHorizontal, UserCircle, Users } from 'lucide-react'
+import { BookOpenCheck, Bot, Building2, DatabaseBackup, History, KanbanSquare, Package, Palette, ShieldCheck, SlidersHorizontal, UserCircle, Users, Target } from 'lucide-react'
 import { can, isOwner, isSuperadmin, useAuth } from '../lib/auth'
 import type { AppUser } from '../lib/types'
 import { PageHeader } from '../components/ui'
 import CompanyTab from './settings/CompanyTab'
 import GeneralTab from './settings/GeneralTab'
+import CrmTab from './settings/CrmTab'
 import StagesTab from './settings/StagesTab'
 import UsersTab from './settings/UsersTab'
 import AuditTab from './settings/AuditTab'
@@ -26,6 +27,7 @@ const TABS: { key: string; label: string; icon: typeof Users; who: Who; super?: 
   { key: 'perusahaan', label: 'Perusahaan & Dokumen', icon: Building2, who: right('pengaturan', 2), el: CompanyTab },
   { key: 'umum', label: 'Umum & Bisnis', icon: SlidersHorizontal, who: right('pengaturan', 2), el: GeneralTab },
   { key: 'akun-produk', label: 'Akun Produk', icon: BookOpenCheck, who: right('pengaturan', 2), el: ProductAccountsTab },
+  { key: 'crm', label: 'CRM', icon: Target, who: right('pengaturan', 2), el: CrmTab },
   { key: 'tahapan', label: 'Tahapan CRM & WO', icon: KanbanSquare, who: right('pengaturan', 2), el: StagesTab },
   { key: 'pengguna', label: 'Pengguna', icon: Users, who: right('pengguna'), el: UsersTab },
   { key: 'peran', label: 'Peran & Hak Akses', icon: ShieldCheck, who: owner, el: RolesTab },

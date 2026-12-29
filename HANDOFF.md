@@ -359,3 +359,12 @@ Result on 16 Dec 2026: 129 leads, 144 QT, 67 SO (59 delivered), 35 WO, 38 projec
 - Edge function `admin-users` also lets users with `pengguna` ≥ 2 manage non-Owner accounts.
 - Deploy order: apply the migration, deploy `admin-users`, then push + Railway redeploy.
 - Layout (tablet fix, same commit): record pages use two columns only from the `wide` breakpoint (85rem); item tables scroll inside their card on every screen; iOS date fields may shrink; Settings tabs are a wrapping bar below `wide`.
+
+## CRM revision (29 Dec 2026, committed, NOT deployed)
+Source: "INSTRUKSI REVISI ERP PINNACLE EVENT" (PDF from the client).
+- DB: migration `20261229090000_crm_revision` (tested on a local Postgres with all migrations and an old-data copy; not applied to live). New tables `crm_master`, `crm_accounts`, `contact_persons`, `crm_outbound`, `tasks`; lead stages are now fixed (`new`=Prospect, `follow_up`=Inquiry, `negotiation`, `order_confirmation`, `won`, `lost`). SO and payment triggers move Opportunities and create Customer/Account; derived facts (customer_since, opp_type, retention) cannot be typed in by the app. No cron, no extra service: reminder state is derived from dates, metrics are one RPC (`crm_metrics`).
+- UI: My Tasks, Opportunities, Outbound, Customers/Accounts, CRM metrics on the Dashboard (employees see their own), Pengaturan → CRM. Suppliers moved to Purchase Order → Supplier.
+- Deploy order: apply the migration, then push + Railway redeploy. `admin-users` is unchanged by this.
+- After deploy: contacts without a phone number need a WhatsApp contact before a Draft SO; Accounts with a completed order get a "Tentukan Retention" task.
+- Not decided by the client (left open/configurable): daily outbound target, follow-up interval and maximum, revenue attribution/bonus, SO cancellation, detailed "Order Completed" rules, final Penjualan menu.
+- Tutorial videos and `tools/tutorial/emu.cjs` still show the old CRM.

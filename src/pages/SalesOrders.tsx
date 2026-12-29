@@ -46,7 +46,7 @@ export default function SalesOrders() {
 
   return (
     <div>
-      <PageHeader title="Sales Order" subtitle="Draft SO dibuat dari lead, pelanggan atau quotation. Setelah pelanggan menyetujui pesanan & desain, invoice DP dan Work Order terbit otomatis."
+      <PageHeader title="Sales Order" subtitle="Draft SO dibuat dari Opportunity, Customer atau quotation. Setelah pelanggan menyetujui pesanan & desain, invoice DP dan Work Order terbit otomatis."
         actions={can(user, 'sales-order', 2) && <button className="btn btn-primary" onClick={() => setCreating(true)}>+ Buat Order</button>} />
       <CreateOrderModal open={creating} onClose={() => setCreating(false)} />
       <ListToolbar q={q} onQ={setQ} placeholder="Cari no. SO, customer, kontak…" shown={shown.length} total={rows.length}

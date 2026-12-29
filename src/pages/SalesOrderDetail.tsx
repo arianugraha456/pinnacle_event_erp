@@ -5,6 +5,7 @@ import { DocFlow } from '../components/DocFlow'
 import { useAuth, can } from '../lib/auth'
 import { CreateWorkOrder, STAGE_CLS } from './WorkOrders'
 import { Badge, ErrorBox, Field, Modal, PageHeader } from '../components/ui'
+import { AccountChoice } from '../components/AccountChoice'
 import { ItemsEditor, saveItems } from '../components/ItemsEditor'
 import { errMsg, INVOICE_STATUS, PO_STATUS, rupiah, tanggal, woStageLabel } from '../lib/format'
 import { SO_STATUS } from './SalesOrders'
@@ -423,6 +424,7 @@ export default function SalesOrderDetail() {
       </div>
 
       <Modal title="Konfirmasi Pesanan & Persetujuan Desain" open={dialog === 'confirm'} onClose={() => setDialog(null)} wide>
+        {contact && !contact.customer_since && <AccountChoice key={contact.id} contact={contact} onSaved={load} />}
         <ErrorBox error={error} />
         <p className="mb-3 text-sm text-slate-600">Pastikan pelanggan sudah menyetujui seluruh isi pesanan di bawah. Bila pelanggan minta perubahan, tutup dialog ini, perbaiki pesanan atau desain, lalu kirim ulang untuk disetujui.</p>
         <div className="mb-4 rounded-xl bg-slate-50 p-4 text-sm">
@@ -449,7 +451,7 @@ export default function SalesOrderDetail() {
             <input className="input" value={f.note ?? ''} onChange={(e) => setF({ ...f, note: e.target.value })} />
           </Field>
         </div>
-        <p className="mt-3 text-xs text-slate-500">Setelah dikonfirmasi: lead menjadi Won, invoice DP terbit, Work Order dibuat dengan status Menunggu Izin Produksi, dan isi pesanan terkunci.</p>
+        <p className="mt-3 text-xs text-slate-500">Setelah dikonfirmasi: Opportunity menjadi Won, invoice DP terbit, Work Order dibuat dengan status Menunggu Izin Produksi, dan isi pesanan terkunci.</p>
         <div className="mt-4 flex justify-end gap-2">
           <button className="btn btn-ghost" onClick={() => setDialog(null)}>Batal</button>
           <button className="btn btn-lime" disabled={busy || !(f.proof ?? '').trim()} onClick={() => rpc('confirm_sales_order', { p_so: so.id, p_channel: (f.channel ?? 'whatsapp') as ApprovalChannel, p_proof: f.proof, p_note: f.note || null }, true)}>Pelanggan sudah setuju · Konfirmasi SO</button>

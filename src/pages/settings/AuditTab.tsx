@@ -14,7 +14,12 @@ interface Entry {
   table_name: string | null; record_id: string | null; label: string | null; changes: Record<string, unknown> | null
 }
 const MODULES: Record<string, { label: string; link?: (id: string) => string }> = {
-  leads: { label: 'Lead', link: () => '/leads' },
+  leads: { label: 'Opportunity', link: () => '/leads' },
+  crm_accounts: { label: 'Account', link: () => '/kontak?tab=accounts' },
+  contact_persons: { label: 'Kontak', link: () => '/kontak' },
+  crm_outbound: { label: 'Outbound', link: () => '/outbound' },
+  crm_master: { label: 'Master CRM', link: () => '/pengaturan/crm' },
+  tasks: { label: 'Tugas', link: () => '/tasks' },
   contacts: { label: 'Kontak', link: () => '/kontak' },
   quotations: { label: 'Quotation', link: (id) => `/quotation/${id}` },
   sales_orders: { label: 'Sales Order', link: (id) => `/sales-order/${id}` },

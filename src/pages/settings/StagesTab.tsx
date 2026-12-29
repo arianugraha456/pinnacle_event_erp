@@ -76,7 +76,7 @@ function StageList({ kind, title, desc }: { kind: 'lead' | 'wo'; title: string; 
     return r
   })
   const remove = (r: Row) => {
-    if (usage[r.key]) return setError(`Tahap "${r.label}" masih dipakai ${usage[r.key]} ${kind === 'lead' ? 'lead' : 'WO'}. Pindahkan dulu ke tahap lain.`)
+    if (usage[r.key]) return setError(`Tahap "${r.label}" masih dipakai ${usage[r.key]} ${kind === 'lead' ? 'Opportunity' : 'WO'}. Pindahkan dulu ke tahap lain.`)
     if (confirm(`Hapus tahap "${r.label}"?`)) run(() => supabase.from('workflow_stages').delete().eq('kind', kind).eq('key', r.key))
   }
 
@@ -133,13 +133,15 @@ function StageList({ kind, title, desc }: { kind: 'lead' | 'wo'; title: string; 
           })}
         </tbody>
       </table>
+      {kind === 'wo' && <>
       <div className="flex flex-wrap items-end gap-3 border-t border-slate-100 bg-slate-50 p-4">
-        <div className="min-w-56 flex-1"><label className="label">Tahapan baru</label><input className="input" placeholder={kind === 'lead' ? 'mis. Kirim mockup' : 'mis. Quality control'} value={nw.label} onChange={(e) => setNw({ ...nw, label: e.target.value })} /></div>
+        <div className="min-w-56 flex-1"><label className="label">Tahapan baru</label><input className="input" placeholder="mis. Quality control" value={nw.label} onChange={(e) => setNw({ ...nw, label: e.target.value })} /></div>
         <div><label className="label">Warna</label><select className="input" value={nw.color} onChange={(e) => setNw({ ...nw, color: e.target.value })}><ColorOptions /></select></div>
-        <div className="w-32"><label className="label">{kind === 'lead' ? 'SLA (hari)' : 'Progres (%)'}</label><input className="input" type="number" min="0" value={nw.n} onChange={(e) => setNw({ ...nw, n: e.target.value })} /></div>
+        <div className="w-32"><label className="label">Progres (%)</label><input className="input" type="number" min="0" value={nw.n} onChange={(e) => setNw({ ...nw, n: e.target.value })} /></div>
         <button className="btn btn-primary" disabled={busy || !nw.label.trim()} onClick={add}><Plus size={16} />Tambah</button>
       </div>
-      <p className="px-6 pb-4 pt-2 text-xs text-slate-500">Tahapan tambahan ditempatkan sebelum tahap akhir ({kind === 'lead' ? 'Won / Lost' : 'Selesai'}). Perubahan langsung tersimpan.</p>
+      <p className="px-6 pb-4 pt-2 text-xs text-slate-500">Tahapan tambahan ditempatkan sebelum tahap akhir (Selesai). Perubahan langsung tersimpan.</p>
+      </>}
     </section>
   )
 }
@@ -147,8 +149,8 @@ function StageList({ kind, title, desc }: { kind: 'lead' | 'wo'; title: string; 
 export default function StagesTab() {
   return (
     <div>
-      <StageList kind="lead" title="Tahapan Lead (CRM)"
-        desc="Kolom papan Lead. SLA = berapa hari maksimal lead boleh berada di tahap ini sebelum ditandai Lewat SLA (kosong = tanpa batas). Lead Baru, Won dan Lost adalah tahap sistem: Won otomatis saat quotation diterima." />
+      <StageList kind="lead" title="Tahapan Opportunity (CRM)"
+        desc="Kolom papan Opportunities sudah tetap: Prospect, Inquiry, Negotiation, Order Confirmation, Won, Lost. Nama, warna dan SLA (batas hari di satu tahap) bisa diubah." />
       <StageList kind="wo" title="Tahapan Work Order"
         desc="Kolom papan Work Order. Progres = perkiraan persen pekerjaan yang sudah selesai saat WO di tahap ini; dipakai menghitung sisa beban di Kapasitas. Siap Produksi, Produksi, QC & Packing dan Produk Jadi adalah tahap sistem (alur Enrico): WO keluar dari Siap Produksi hanya bila Sales Order sudah diizinkan produksi, dan Produk Jadi hanya lewat QC yang lolos. Tahap tambahan bisa disisipkan di antara Produksi dan QC." />
     </div>

@@ -25,7 +25,9 @@ const Settings = page(() => import('./pages/Settings'))
 const ROUTES: [string, LazyExoticComponent<ComponentType>][] = [
   ['', page(() => import('./pages/Dashboard'))],
   ['leads', page(() => import('./pages/Leads'))],
-  ['kontak', page(() => import('./pages/Contacts'))],
+  ['outbound', page(() => import('./pages/Outbound'))],
+  ['tasks', page(() => import('./pages/Tasks'))],
+  ['kontak', page(() => import('./pages/Customers'))],
   ['quotation', page(() => import('./pages/Quotations'))],
   ['quotation/:id', page(() => import('./pages/QuotationEdit'))],
   ['sales-order', page(() => import('./pages/SalesOrders'))],

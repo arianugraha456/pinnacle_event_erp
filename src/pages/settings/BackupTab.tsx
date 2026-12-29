@@ -80,7 +80,7 @@ export default function BackupTab() {
       <div className="card p-5 text-sm">
         <div className="mb-1 flex items-center gap-2 text-base font-semibold"><DatabaseBackup size={18} /> Backup Data</div>
         <p className="text-slate-600">
-          Unduh seluruh data ERP (kontak, lead, quotation, invoice, jurnal, kas, stok, pengguna, dan lainnya) menjadi satu file.
+          Unduh seluruh data ERP (kontak, Opportunity, quotation, invoice, jurnal, kas, stok, pengguna, dan lainnya) menjadi satu file.
           Lakukan <b>minimal sebulan sekali</b> dan simpan filenya di Google Drive atau laptop. Paket database gratis tidak menyimpan backup yang bisa diunduh,
           jadi file inilah cadangan Anda bila terjadi masalah.
         </p>

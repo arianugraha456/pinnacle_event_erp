@@ -44,8 +44,9 @@ export const STAGE_COLORS: Record<string, { label: string; cls: string; bar: str
 const st = (key: string, label: string, color: string, sort_order: number, extra: Partial<Stage> = {}): Stage =>
   ({ key, label, color, sort_order, hint: null, sla_days: null, progress: null, is_system: false, ...extra })
 export const STAGES: Stage[] = [
-  st('new', 'Lead Baru', 'abu', 10, { sla_days: 1, is_system: true }), st('follow_up', 'Follow Up', 'biru-muda', 20, { sla_days: 3 }),
-  st('negotiation', 'Negosiasi', 'biru', 30, { sla_days: 7 }), st('won', 'Won', 'lime', 90, { is_system: true }), st('lost', 'Lost', 'hitam', 99, { is_system: true }),
+  st('new', 'Prospect', 'abu', 10, { sla_days: 1, is_system: true }), st('follow_up', 'Inquiry', 'biru-muda', 20, { sla_days: 3, is_system: true }),
+  st('negotiation', 'Negotiation', 'biru', 30, { sla_days: 7, is_system: true }), st('order_confirmation', 'Order Confirmation', 'biru', 40, { sla_days: 3, is_system: true }),
+  st('won', 'Won', 'lime', 90, { is_system: true }), st('lost', 'Lost', 'hitam', 99, { is_system: true }),
 ]
 export const WO_STAGES: Stage[] = [
   st('persiapan', 'Siap Produksi', 'abu', 10, { progress: 0, is_system: true, hint: 'Desain final & bahan siap; menunggu dikerjakan' }),

@@ -40,6 +40,8 @@ export default function Quotations() {
     // attach to the contact's latest open lead, if any
     const { data: lead } = await supabase.from('leads').select('id').eq('contact_id', contactId)
       .not('stage', 'in', '(won,lost)').order('created_at', { ascending: false }).limit(1).maybeSingle()
+    // a quotation means the need is known: a Prospect becomes an Inquiry
+    if (lead) await supabase.from('leads').update({ stage: 'follow_up' }).eq('id', lead.id).eq('stage', 'new')
     const { data, error } = await supabase.from('quotations')
       .insert({ contact_id: contactId, lead_id: lead?.id ?? null, quotation_number: '', status: 'draft' }).select().single()
     if (error) return setError(errMsg(error))
@@ -109,7 +111,7 @@ export default function Quotations() {
           </tbody>
         </table>
         {rows.length > 0 && shown.length === 0 && <Empty>Tidak ada quotation yang cocok.</Empty>}
-        {rows.length === 0 && <Empty>Belum ada quotation. Buat dari halaman Lead atau tombol di atas.</Empty>}
+        {rows.length === 0 && <Empty>Belum ada quotation. Buat dari halaman Opportunities atau tombol di atas.</Empty>}
       </div>
       <Modal title="Quotation Baru" open={creating} onClose={() => setCreating(false)}>
         <ErrorBox error={error} />
@@ -117,7 +119,7 @@ export default function Quotations() {
           <SearchSelect value={contactId} onChange={setContactId} placeholder="Cari customer…"
             options={contacts.map((c) => ({ value: c.id, label: c.organization_name ? `${c.organization_name} (${c.name})` : c.name, hint: c.phone ?? undefined }))} />
         </Field>
-        <p className="mt-2 text-xs text-slate-500">Quotation otomatis ditautkan ke lead aktif milik customer ini, jika ada.</p>
+        <p className="mt-2 text-xs text-slate-500">Quotation otomatis ditautkan ke Opportunity aktif milik customer ini, jika ada.</p>
         <div className="mt-4 flex justify-end gap-2">
           <button className="btn btn-ghost" onClick={() => setCreating(false)}>Batal</button>
           <button className="btn btn-primary" disabled={!contactId} onClick={create}>Buat</button>

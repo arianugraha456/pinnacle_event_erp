@@ -50,7 +50,7 @@ export const GUIDE: Section[] = [
       { t: 'info', text: '**Lupa password?** Password tidak bisa direset sendiri. Hubungi Owner; Owner membuat password baru di Pengaturan → Penggunaes → ikon Reset password.' },
       { t: 'table', title: 'Tiga peran pengguna', head: ['Peran', 'Untuk siapa', 'Pekerjaan utama'], rows: [
         ['Owner', 'Pemilik / manajemen', 'Semua menu, termasuk Keuangan, Pengaturan, pencatatan pembayaran, dan pengguna'],
-        ['Sales', 'Tim penjualan', 'Kontak, Lead, Quotation, Sales Order (konfirmasi pesanan, ajukan izin produksi, serahkan barang), melihat Invoice'],
+        ['Sales', 'Tim penjualan', 'Opportunities, Outbound, Customers, Quotation, Sales Order (konfirmasi pesanan, ajukan izin produksi, serahkan barang), melihat Invoice'],
         ['Produksi', 'Tim produksi & gudang', 'Work Order, Kapasitas & Tim, PO stok, Produk & Stok'],
         ['Peran lain', 'Dibuat Owner', 'Mis. Admin Keuangan, Gudang, Desainer: hak per menu diatur sendiri oleh Owner'],
       ] },
@@ -73,16 +73,16 @@ export const GUIDE: Section[] = [
     ],
   },
   {
-    id: 'alur', group: 'Dasar', title: 'Alur kerja: dari lead sampai order selesai', roles: ALL,
+    id: 'alur', group: 'Dasar', title: 'Alur kerja: dari Prospect sampai order selesai', roles: ALL,
     summary: 'Gambaran besar satu pesanan, siapa mengerjakan apa, dan aturan yang dijaga sistem.',
     blocks: [
       { t: 'table', head: ['#', 'Langkah', 'Siapa', 'Di menu'], rows: [
-        ['1', '**Lead baru**: catat customer, sumber lead, dan PIC Sales', 'Sales', 'Kontak, Lead'],
-        ['2', 'Gali kebutuhan: produk, jumlah, spesifikasi, deadline. Penawaran cukup lewat WhatsApp; buat **Quotation** hanya bila diperlukan', 'Sales', 'Lead (Quotation bila perlu)'],
-        ['3', 'Negosiasi: setiap follow-up punya PIC dan tanggal tindak lanjut berikutnya. Hasilnya **Lost** (isi alasan) atau **Deal**', 'Sales', 'Lead'],
-        ['4', 'Deal → klik **Buat Order** langsung dari lead atau pelanggan (atau **Diterima → Buat Draft SO** dari quotation). Terbentuk **Draft Sales Order**', 'Sales', 'Lead, Kontak, Sales Order'],
+        ['1', '**Prospect / Opportunity**: catat kontak, Channel, dan Sales PIC', 'Sales', 'Opportunities'],
+        ['2', 'Gali kebutuhan: produk, jumlah, spesifikasi, deadline. Penawaran cukup lewat WhatsApp; buat **Quotation** hanya bila diperlukan', 'Sales', 'Opportunities (Quotation bila perlu)'],
+        ['3', 'Negosiasi: setiap follow-up punya PIC dan tanggal tindak lanjut berikutnya. Hasilnya **Lost** (isi alasan) atau **Deal**', 'Sales', 'Opportunities'],
+        ['4', 'Deal → klik **Buat Order** langsung dari Opportunity atau Customer (atau **Diterima → Buat Draft SO** dari quotation). Terbentuk **Draft Sales Order**', 'Sales', 'Opportunities, Customers, Sales Order'],
         ['5', 'Di Draft SO: terima desain dari pelanggan, cek kelengkapan pesanan & kesiapan file. Bila belum lengkap, perbaiki lalu cek ulang. Siapkan salinan desain final dan isi **versi desain**', 'Sales', 'Sales Order'],
-        ['6', '**Konfirmasi Pesanan & Persetujuan Desain**: pelanggan menyetujui produk, spesifikasi, jumlah, harga, deadline dan versi desain final. Bila pelanggan minta perubahan, kembali ke langkah 5. Setelah setuju, simpan **bukti persetujuan** → SO terkonfirmasi, **lead Won**', 'Sales', 'Sales Order'],
+        ['6', '**Konfirmasi Pesanan & Persetujuan Desain**: pelanggan menyetujui produk, spesifikasi, jumlah, harga, deadline dan versi desain final. Bila pelanggan minta perubahan, kembali ke langkah 5. Setelah setuju, simpan **bukti persetujuan** → SO terkonfirmasi, **Opportunity Won**', 'Sales', 'Sales Order'],
         ['7', 'Otomatis: **invoice DP** terbit dan **Work Order** dibuat dengan status **Menunggu Izin Produksi** (data dari SO, tanpa input ulang)', 'Sistem', 'Invoice, Work Order'],
         ['8', 'Normal: DP sesuai kesepakatan terverifikasi (cocokkan mutasi) → WO **Siap Produksi**. Pengecualian: DP belum/kurang → Sales klik **Ajukan produksi tanpa menunggu DP** → Owner **setujui** atau **tolak** (produksi ditahan, follow up DP)', 'Owner / Sales', 'Mutasi Bank, Sales Order'],
         ['9', 'Produksi → **QC & Packing**. QC tidak lolos → kembali ke Produksi untuk diperbaiki lalu QC ulang. QC lolos (jumlah & spesifikasi sesuai, packing selesai) → **Produk Jadi**', 'Produksi', 'Work Order'],
@@ -106,9 +106,10 @@ export const GUIDE: Section[] = [
   },
   {
     id: 'video', group: 'Dasar', title: 'Video tutorial', roles: ALL,
-    summary: 'Video bersuara langkah demi langkah: dari lead sampai order selesai.',
+    summary: 'Video bersuara langkah demi langkah: dari Opportunity sampai order selesai.',
     blocks: [
       { t: 'p', text: 'Tonton berurutan untuk memahami satu pesanan dari awal sampai selesai. Data di video adalah contoh.' },
+      { t: 'info', text: 'Video direkam sebelum menu CRM diperbarui: menu "Lead" sekarang **Opportunities** dan "Kontak / Mitra" menjadi **Customers**.' },
       { t: 'video', title: 'Mengenal tampilan ERP', src: '/tutorial/00-mengenal-tampilan.mp4', text: 'Menu di kiri, profil di kanan atas, dan panduan di setiap halaman.' },
       { t: 'video', title: 'Mencatat lead baru dan membuat order', src: '/tutorial/01-lead-dan-buat-order.mp4', text: 'Lead baru, isi kebutuhan pelanggan, lalu **+ Buat Order** menjadi Draft Sales Order.' },
       { t: 'video', title: 'Melengkapi Draft dan konfirmasi pesanan', src: '/tutorial/02-draft-dan-konfirmasi-pesanan.mp4', text: 'Isi item, desain final dan DP, lalu **Konfirmasi Pesanan & Persetujuan Desain**.' },
@@ -123,9 +124,10 @@ export const GUIDE: Section[] = [
     summary: 'Ringkasan bisnis dan daftar pekerjaan yang perlu ditindaklanjuti hari ini.',
     blocks: [
       { t: 'list', title: 'Isi Dashboard', items: [
+        '**CRM:** Acquisition, Retention, Opportunity dan Sales Activity dihitung otomatis. Owner melihat seluruh bisnis atau per karyawan; karyawan melihat kinerjanya sendiri.',
         '**Angka utama:** Penjualan bulan ini, Penawaran terbuka, Tagihan belum dibayar, dan Beban produksi 10 hari ke depan.',
-        '**Perlu tindakan:** daftar pekerjaan tertunda (lead perlu ditindaklanjuti, invoice lewat jatuh tempo, Draft SO menunggu persetujuan pelanggan, permohonan produksi tanpa DP untuk Owner, Menunggu DP, WO di QC, WO terlambat, PO maklun belum diterima, produk jadi belum lunas, follow partnership belum dicek, pesanan siap diserahkan, kiriman menunggu diterima, konten partnership belum tayang, stok di bawah titik pesan ulang, WO belum ada PIC). Klik baris untuk langsung membuka daftarnya.',
-        '**Penjualan 6 bulan** (lanyard vs maklun), **Profitabilitas proyek** (proyek dengan margin di bawah 40% ditandai), **Customer terbesar**, **Status produksi**, **Funnel lead**, **Sumber lead**, dan **Tagihan yang harus ditagih**.',
+        '**Perlu tindakan:** daftar pekerjaan tertunda (Opportunity perlu ditindaklanjuti, invoice lewat jatuh tempo, Draft SO menunggu persetujuan pelanggan, permohonan produksi tanpa DP untuk Owner, Menunggu DP, WO di QC, WO terlambat, PO maklun belum diterima, produk jadi belum lunas, follow partnership belum dicek, pesanan siap diserahkan, kiriman menunggu diterima, konten partnership belum tayang, stok di bawah titik pesan ulang, WO belum ada PIC). Klik baris untuk langsung membuka daftarnya.',
+        '**Penjualan 6 bulan** (lanyard vs maklun), **Profitabilitas proyek** (proyek dengan margin di bawah 40% ditandai), **Customer terbesar**, **Status produksi**, **Funnel Opportunities**, dan **Tagihan yang harus ditagih**.',
       ] },
       { t: 'list', only: O, title: 'Khusus Owner', items: [
         '**Keuangan bulan ini:** pendapatan (pesanan diserahkan), HPP, margin kotor, beban operasional, laba bersih, serta saldo kas & bank, piutang, utang supplier dan persediaan.',
@@ -139,71 +141,87 @@ export const GUIDE: Section[] = [
 
   // ───────────────────────── CRM
   {
-    id: 'kontak', group: 'CRM', title: 'Kontak / Mitra', module: 'kontak', roles: ALL,
-    summary: 'Data customer (ormawa, instansi, perusahaan) dan supplier.',
-    access: { owner: 'Kelola', sales: 'Tambah & ubah', production: 'Lihat' },
+    id: 'tasks', group: 'CRM', title: 'My Tasks', module: 'tasks', roles: ALL,
+    summary: 'Pekerjaan Anda dari semua modul: Overdue, Due Today, dan Upcoming sampai Sabtu minggu ini.',
     blocks: [
-      { t: 'steps', title: 'Menambah kontak', items: [
-        'Klik **+ Tambah Kontak**.',
-        'Isi **Nama PIC** (wajib), **Organisasi / Instansi**, **No. WhatsApp**, **Email**, **Alamat** dan **Catatan**.',
-        'Pilih **Tipe**: **Customer** (pembeli) atau **Supplier** (pemasok untuk PO).',
-        'Klik **Simpan**.',
-      ] },
       { t: 'list', items: [
-        'Klik baris kontak untuk mengubah datanya.',
-        'Gunakan filter **tipe** dan **Tgl ditambahkan** untuk menyaring daftar.',
-        'Kontak juga bisa dibuat langsung dari form Lead (tombol **+ Baru**).',
+        '**Tugas otomatis** muncul dari jadwal follow-up, Outbound, Reminder Retention, keputusan Retention, dan Work Order yang ada PIC-nya. Tugas itu **selesai sendiri** saat tindakannya dicatat di modul asal (mis. Skip Reminder menutup tugas tanpa menambah KPI).',
+        '**Tugas manual:** klik **+ Tugas**, isi nama, deskripsi, PIC, deadline, prioritas, dan lampiran (link). Centang kotaknya bila selesai.',
+        'Memberi tugas ke orang lain hanya untuk Owner atau peran yang diberi hak **Beri tugas ke orang lain**. Owner bisa melihat tugas semua orang lewat pilihan **Lihat tugas**.',
       ] },
-      { t: 'tip', text: 'Isi No. WhatsApp dengan benar (mis. 0812…) dan nama organisasi lengkap. Nama ini tercetak di penawaran, invoice dan surat jalan.' },
-      { t: 'warn', text: 'Supplier wajib dibuat sebagai kontak bertipe **Supplier** sebelum bisa dipilih di Purchase Order.' },
     ],
   },
   {
-    id: 'leads', group: 'CRM', title: 'Lead', module: 'leads', roles: ALL,
-    summary: 'Semua peluang penjualan, tahapnya, umur & SLA, dan riwayat tindak lanjut.',
+    id: 'leads', group: 'CRM', title: 'Opportunities', module: 'leads', roles: ALL,
+    summary: 'Peluang transaksi dari Prospect sampai Won / Lost, dalam tampilan Kanban atau List.',
     access: { owner: 'Kelola', sales: 'Tambah, ubah, pindah tahap, isi riwayat', production: 'Lihat' },
     blocks: [
-      { t: 'video', title: 'Mencatat lead baru dan membuat order', src: '/tutorial/01-lead-dan-buat-order.mp4', text: 'Lead baru, isi kebutuhan pelanggan, lalu **+ Buat Order** menjadi Draft Sales Order.' },
-      { t: 'steps', title: 'Mencatat lead baru', items: [
-        'Klik **+ Lead Baru**.',
-        'Pilih **Kontak / Customer** (atau **+ Baru** bila belum ada).',
-        'Isi **Sumber**, **Kategori customer**, **Prioritas**, lalu gali kebutuhan: **Produk yang diminati**, **Perkiraan jumlah**, **Spesifikasi yang diminta**, **Deadline / tanggal event**, **Estimasi nilai**, dan **Sales PIC**.',
-        'Klik **Simpan**. Lead masuk ke tahap pertama.',
+      { t: 'table', title: 'Istilah', head: ['Istilah', 'Arti'], rows: [
+        ['Prospect', 'Kontak masuk yang kebutuhannya belum diketahui. Belum dihitung sebagai Opportunity'],
+        ['Opportunity', 'Peluang transaksi yang kebutuhannya sudah jelas'],
+        ['Customer', 'Sudah melakukan pembayaran pertama yang diverifikasi'],
+        ['Account', 'Hubungan bisnis jangka panjang yang menyatukan Customer dan transaksi lintas periode'],
       ] },
-      { t: 'p', text: 'Tahapan lead saat ini: **{leadStages}**. Nama, urutan dan batas SLA tiap tahap diatur Owner di Pengaturan → Tahapan CRM & WO.' },
-      { t: 'list', title: 'Mengelola lead', items: [
-        'Tampilan **Kanban**: geser (drag) kartu ke kolom tahap berikutnya. Tampilan **Tabel**: daftar lengkap dengan filter.',
-        'Klik kartu/baris untuk membuka detail lead.',
-        'Lead yang batal: klik **Tandai Lost** dan isi **Alasan lost** (wajib), mis. harga, pilih vendor lain, event batal.',
-        'Lead otomatis menjadi **Won** saat pesanannya dikonfirmasi pelanggan (Konfirmasi Pesanan & Persetujuan Desain di SO). Tahap Won tidak dipilih manual.',
+      { t: 'steps', title: 'Mencatat Prospect atau Opportunity', items: [
+        'Klik **+ Prospect / Opportunity**, pilih **Customer / kontak** (atau **+ Baru**).',
+        'Kebutuhan belum jelas: biarkan tahap **Prospect**. Sudah jelas: pilih **Inquiry**, lalu isi produk, estimasi nilai, Channel, Contact Method.',
+        'Klik **Simpan**. Sales PIC terisi otomatis.',
       ] },
-      { t: 'list', title: 'Kartu ringkasan (klik untuk menyaring)', items: [
-        '**Lead terbuka** beserta rata-rata umurnya.',
-        '**Lewat SLA:** lead yang terlalu lama di satu tahap melebihi batas SLA tahap itu.',
-        '**Tanpa update:** lebih dari {idle} hari tidak ada riwayat.',
-        '**Tindak lanjut jatuh tempo:** jadwal tindak lanjut hari ini atau sudah terlewat.',
-        '**Perlu tindakan:** gabungan semua kondisi di atas. Kerjakan ini setiap hari.',
+      { t: 'list', title: 'Aturan perpindahan', items: [
+        'Prospect → Inquiry dipindah manual. Inquiry ↔ Negotiation manual.',
+        'Menjadi **Order Confirmation** otomatis saat Draft SO dibuat, dan **Won** otomatis saat SO dikonfirmasi. Keduanya tidak bisa digeser manual.',
+        '**Lost** wajib diisi alasan dan tidak bisa selama masih ada Sales Order aktif. Prospect tidak bisa Lost: **arsipkan** (bisa diaktifkan lagi).',
+        'Tahap saat ini: **{leadStages}**.',
       ] },
-      { t: 'steps', title: 'Mencatat riwayat & jadwal tindak lanjut', items: [
-        'Buka lead → tab **Riwayat & tindak lanjut**.',
-        'Di **Tambah update**, pilih **Jenis** (Catatan, Telepon, WhatsApp, Email, Meeting, Kunjungan, Quotation).',
-        'Isi **Apa yang terjadi?**, lalu **Rencana tindak lanjut** dan **Tanggal tindak lanjut**.',
-        'Klik **Simpan update**. Perubahan tahap tercatat otomatis di riwayat.',
+      { t: 'list', title: 'Follow-up', items: [
+        'Buka kartu → **Riwayat & follow-up** → isi update dan tanggal tindak lanjut. Tanggal itu muncul di My Tasks.',
+        '**Perlu tindakan:** lewat SLA, follow-up terlambat, atau lebih dari {idle} hari tanpa update.',
       ] },
-      { t: 'steps', title: 'Deal: buat order dari lead', items: [
-        'Penawaran cukup lewat WhatsApp? Buka lead → klik **+ Buat Order**. Draft Sales Order terbuka, tertaut ke lead dan customer, berisi catatan kebutuhan dari lead.',
-        'Butuh penawaran resmi? Klik **+ Quotation (bila perlu)**. Setelah diterima, quotation menjadi Draft SO.',
-      ] },
-      { t: 'tip', text: 'Setiap kali menghubungi customer, catat di riwayat dan isi tanggal tindak lanjut berikutnya. Dengan begitu lead tidak pernah "hilang" dan Owner bisa melihat perkembangannya.' },
+      { t: 'info', text: '**Active Pipeline Value** hanya menjumlah Inquiry, Negotiation dan Order Confirmation.' },
     ],
   },
+  {
+    id: 'outbound', group: 'CRM', title: 'Outbound', module: 'outbound', roles: ALL,
+    summary: 'Pendekatan proaktif: Acquisition (calon baru) dan Retention (Account yang pernah membeli).',
+    access: { owner: 'Kelola', sales: 'Catat pendekatan', production: 'Lihat' },
+    blocks: [
+      { t: 'steps', title: 'Satu siklus pendekatan', items: [
+        'Buat target (**+ Target Acquisition**) atau tunggu reminder Retention.',
+        'Buka barisnya → **Catat pendekatan pertama**. Inilah yang dihitung 1 KPI Outbound.',
+        'Lanjutkan dengan **Catat Follow-up** atau **Direspons** (tidak menambah KPI).',
+        'Bila kebutuhan sudah jelas, klik **Jadi Opportunity**: data tidak perlu diketik ulang. Bila tidak, klik **Tutup**.',
+      ] },
+      { t: 'list', title: 'Retention', items: [
+        'Saat order pertama suatu Account **selesai** (lunas, diserahkan, kewajiban partnership beres), muncul tugas **Tentukan Retention**: aktifkan atau pilih tidak perlu.',
+        'Pola: **Recurring** (siklus berulang), **Interval** (dihitung dari order selesai terakhir), **Custom** (tanggal tertentu). Satu Account punya satu pengaturan dan satu reminder aktif.',
+        '**Reschedule** hanya memindah reminder ini, **Skip Reminder** melewati siklus ini, **Edit Settings** mengubah pola. Keduanya tidak menambah KPI.',
+        'Reminder yang lewat tanggal tetap **Overdue** sampai ditindak. Bila Account punya Opportunity aktif, tampil di reminder.',
+      ] },
+      { t: 'tip', only: O, text: 'Target harian, jarak dan jumlah maksimal follow-up diatur di **Pengaturan → CRM**. Selama belum ditetapkan, biarkan kosong.' },
+    ],
+  },
+  {
+    id: 'kontak', group: 'CRM', title: 'Customers & Accounts', module: 'kontak', roles: ALL,
+    summary: 'Customer terbentuk otomatis setelah pembayaran pertama; Account menyatukan riwayat lintas periode.',
+    access: { owner: 'Kelola', sales: 'Tambah & ubah', production: 'Lihat' },
+    blocks: [
+      { t: 'list', items: [
+        'Tidak perlu menambah Customer manual. Identitas diisi bertahap; **sebelum Draft SO** wajib ada kontak dengan **nama dan No. WhatsApp**, dan **sebelum konfirmasi SO** wajib memilih **Account lama atau Account baru**.',
+        'Tab **Customers**: klik baris untuk mengelola kontak (bisa lebih dari satu; yang tidak aktif dikeluarkan tanpa menghapus riwayat). Filter **Calon (belum bayar)** menampilkan kontak yang belum menjadi Customer.',
+        'Tab **Accounts**: mis. Account FISIPHORIA berisi Customer FISIPHORIA 2023, 2024, dan seterusnya. Di detail Account ada Customer Type, Segment, Sales PIC, revenue, riwayat Opportunity, Outbound, SO, invoice, dan Retention.',
+        'Ganti **Sales PIC** di detail Account (Owner): Opportunity aktif, Outbound berjalan dan reminder ikut pindah; riwayat lama tetap. Pindah massal ada di **Pengaturan → CRM**.',
+        'Supplier dikelola di **Purchase Order → tab Supplier**.',
+      ] },
+    ],
+  },
+
   {
     id: 'quotation', group: 'Penjualan', title: 'Quotation (penawaran)', module: 'quotation', roles: ALL,
     summary: 'Penawaran harga ke customer, kirim, revisi selama negosiasi, lalu terima atau tolak.',
     access: { owner: 'Kelola', sales: 'Buat, ubah, revisi, terima/tolak', production: 'Lihat' },
     blocks: [
       { t: 'steps', title: 'Membuat quotation', items: [
-        'Dari **Lead → + Buat Quotation**, atau dari menu Quotation → **+ Quotation Baru** → pilih customer → **Buat** (otomatis tertaut ke lead aktif customer itu).',
+        'Dari **Opportunities → + Quotation**, atau dari menu Quotation → **+ Quotation Baru** → pilih customer → **Buat** (otomatis tertaut ke Opportunity aktif customer itu).',
         'Tambahkan item dengan **+ Tambah baris**: pilih **Produk**, sesuaikan **Deskripsi**, isi **Qty** dan **Harga**.',
         'Isi **Diskon** (bila ada), **Berlaku sampai**, dan **Catatan / syarat**.',
         'Klik **Simpan**. Status masih **Draft** dan masih bisa diubah.',
@@ -213,11 +231,11 @@ export const GUIDE: Section[] = [
         'Quotation yang sudah **Terkirim** tidak bisa diubah langsung. Klik **Buat Revisi**.',
         'Versi baru dibuat dengan nomor berakhiran **-R1**, **-R2**, dan seterusnya. Versi lama ditandai **Direvisi** dan tetap tersimpan di **Histori penawaran**.',
       ] },
-      { t: 'p', text: 'Quotation **tidak wajib**. Bila penawaran cukup lewat WhatsApp, langsung klik **+ Buat Order** di Lead atau Kontak.' },
+      { t: 'p', text: 'Quotation **tidak wajib**. Bila penawaran cukup lewat WhatsApp, langsung klik **+ Buat Order** di Opportunities atau Customers.' },
       { t: 'steps', title: 'Customer setuju', items: [
         'Buka quotation versi terbaru → klik **Diterima → Buat SO**.',
         'Isi **Tanggal event** dan **Link Google Drive** (desain dari pelanggan), lalu **Buat Draft SO**.',
-        'Terbentuk **Draft Sales Order** dengan item & DP yang sama. Lanjutkan cek desain dan **Konfirmasi Pesanan & Persetujuan Desain** di halaman SO; saat itu lead menjadi **Won**, invoice DP terbit dan Work Order dibuat.',
+        'Terbentuk **Draft Sales Order** dengan item & DP yang sama. Lanjutkan cek desain dan **Konfirmasi Pesanan & Persetujuan Desain** di halaman SO; saat itu Opportunity menjadi **Won**, invoice DP terbit dan Work Order dibuat.',
       ] },
       { t: 'list', items: [
         'Bila customer menolak, klik **Ditolak**.',
@@ -235,12 +253,12 @@ export const GUIDE: Section[] = [
       { t: 'video', title: 'Melengkapi Draft dan konfirmasi pesanan', src: '/tutorial/02-draft-dan-konfirmasi-pesanan.mp4', text: 'Isi item, desain final dan DP, lalu **Konfirmasi Pesanan & Persetujuan Desain**.' },
       { t: 'video', title: 'Izin produksi tanpa menunggu DP', src: '/tutorial/03-izin-produksi.mp4', text: 'Sales mengajukan, Owner menyetujui atau menolak.' },
       { t: 'video', title: 'Pelunasan dan serah terima barang', src: '/tutorial/05-serah-terima-barang.mp4', text: 'Serahkan barang (diambil / dikirim) dan konfirmasi diterima.' },
-      { t: 'p', text: 'SO dibuat dengan **+ Buat Order** (dari menu Sales Order, Lead atau Kontak) atau dari quotation yang diterima, dan selalu dimulai sebagai **Draft**. Kolom **Tahap** di daftar: Draft, Menunggu DP / Menunggu Persetujuan Owner, Produksi / siap diserahkan, Dikirim, Order Selesai.' },
+      { t: 'p', text: 'SO dibuat dengan **+ Buat Order** (dari menu Sales Order, Opportunities atau Customers) atau dari quotation yang diterima, dan selalu dimulai sebagai **Draft**. Kolom **Tahap** di daftar: Draft, Menunggu DP / Menunggu Persetujuan Owner, Produksi / siap diserahkan, Dikirim, Order Selesai.' },
       { t: 'steps', title: 'Draft → konfirmasi pesanan', items: [
         'Isi item (produk, spesifikasi di deskripsi, jumlah, harga), **Deadline**, **File desain final** dan **Versi desain final**, lalu **Simpan**. Checklist di atas halaman menunjukkan apa yang belum lengkap.',
         'Kirim ringkasan pesanan & desain final ke pelanggan. Bila pelanggan minta perubahan, perbaiki lalu kirim ulang.',
         'Setelah pelanggan setuju, klik **Konfirmasi Pesanan & Persetujuan Desain**, pilih cara persetujuan (WhatsApp / email / tanda tangan), isi **bukti persetujuan** (link screenshot / dokumen), lalu konfirmasi.',
-        'Otomatis: lead menjadi **Won**, invoice DP terbit, Work Order dibuat dengan status **Menunggu Izin Produksi**, dan isi pesanan terkunci.',
+        'Otomatis: Opportunity menjadi **Won**, invoice DP terbit, Work Order dibuat dengan status **Menunggu Izin Produksi**, dan isi pesanan terkunci.',
       ] },
       { t: 'steps', title: 'Izin produksi', items: [
         'Normal: setelah DP sesuai kesepakatan terverifikasi (dicocokkan di Mutasi Bank), status berubah menjadi **Siap Produksi** dengan sendirinya.',
@@ -294,7 +312,7 @@ export const GUIDE: Section[] = [
     access: { owner: 'Lihat', sales: 'Lihat', production: 'Lihat' },
     blocks: [
       { t: 'list', items: [
-        'Tahapan: Lead → Quotation (bila ada) → Sales Order (Draft → disetujui) → Invoice DP → Izin Produksi → Produksi & QC → PO maklun → Pelunasan → Penyerahan → Order Selesai → Partnership (bila ada).',
+        'Tahapan: Opportunity → Quotation (bila ada) → Sales Order (Draft → disetujui) → Invoice DP → Izin Produksi → Produksi & QC → PO maklun → Pelunasan → Penyerahan → Order Selesai → Partnership (bila ada).',
         'Klik baris untuk melihat detail tiap tahap (tanggal & jam), lalu klik tahap untuk membuka dokumennya.',
         'Tahap yang terlambat diberi tanda. Gunakan filter **Status**, **Tahap sekarang** dan **Periode**.',
         'Quotation yang masih terbuka juga ikut tampil, jadi peluang yang belum menjadi SO tetap terpantau.',
@@ -655,8 +673,9 @@ export const GUIDE: Section[] = [
       { t: 'table', only: O, title: 'Tab Owner (sebagian bisa dibuka peran lain bila diberi hak)', head: ['Tab', 'Isi'], rows: [
         ['Perusahaan & Dokumen', 'Kop surat, rekening pembayaran, dan syarat yang tercetak di Penawaran, Invoice, PO, SPK dan Surat Jalan; **Logo sidebar** (logo di atas menu kiri)'],
         ['Akun Produk', 'Akun default per jenis produk: pendapatan, HPP, persediaan, dan selisih stok'],
-        ['Umum & Bisnis', 'Persentase DP default (saat ini {dp}%), jatuh tempo invoice DP ({dpDue} hari) & pelunasan ({pelDue} hari), batas lead tanpa update ({idle} hari), hari kerja per minggu ({workdays}), dan buka/tutup pendaftaran akun'],
-        ['Tahapan CRM & WO', 'Ganti nama, warna, keterangan dan urutan tahapan; tambah tahapan baru; atur SLA (hari) tiap tahap lead dan Progres (%) tiap tahap WO'],
+        ['Umum & Bisnis', 'Persentase DP default (saat ini {dp}%), jatuh tempo invoice DP ({dpDue} hari) & pelunasan ({pelDue} hari), batas Opportunity tanpa update ({idle} hari), hari kerja per minggu ({workdays}), dan buka/tutup pendaftaran akun'],
+        ['CRM', 'Master Data Customer Segment, Channel, Contact Method; target & follow-up Outbound; pindah Sales PIC massal'],
+        ['Tahapan CRM & WO', 'Nama, warna dan SLA tahap Opportunity (kolomnya tetap); urutan, tambah tahap dan Progres (%) untuk WO'],
         ['Pengguna', 'Buat akun, pilih peran, aktif/nonaktifkan, reset password, setujui pendaftar, dan **hak khusus** per orang'],
         ['Peran & Hak Akses', 'Buat, ubah, duplikat dan hapus peran; atur hak tiap menu: **Tidak ada / Lihat / Ubah / Penuh**'],
         ['Backup Data', 'Unduh seluruh data ERP menjadi satu file; lakukan minimal sebulan sekali'],
@@ -719,10 +738,10 @@ export const GUIDE: Section[] = [
     summary: 'Checklist harian, mingguan dan bulanan supaya data selalu rapi dan akurat.',
     blocks: [
       { t: 'list', only: ['sales'], title: 'Sales: setiap hari', items: [
-        'Buka **Dashboard → Perlu tindakan** dan kartu **Perlu tindakan** di Lead.',
-        'Catat setiap lead baru di hari yang sama, lengkap dengan sumber dan tanggal event.',
+        'Buka **Dashboard → Perlu tindakan** dan kartu **Perlu tindakan** di Opportunities, juga **My Tasks**.',
+        'Catat setiap Prospect baru di hari yang sama, lengkap dengan Channel.',
         'Setelah menghubungi customer, isi **Riwayat & tindak lanjut** dan tanggal tindak lanjut berikutnya.',
-        'Tandai quotation **Terkirim** setelah dikirim; klik **Diterima → Buat SO** begitu customer setuju (atau **+ Buat Order** dari lead bila tanpa quotation).',
+        'Tandai quotation **Terkirim** setelah dikirim; klik **Diterima → Buat SO** begitu customer setuju (atau **+ Buat Order** dari Opportunity bila tanpa quotation).',
         'Pantau **Invoice** lewat jatuh tempo dan ingatkan customer.',
       ] },
       { t: 'list', only: ['production'], title: 'Produksi: setiap hari', items: [
@@ -776,8 +795,8 @@ export const GUIDE: Section[] = [
     summary: 'Arti singkatan dan istilah yang dipakai di ERP.',
     blocks: [
       { t: 'table', head: ['Istilah', 'Arti'], rows: [
-        ['Lead', 'Calon pesanan / peluang penjualan yang sedang ditindaklanjuti'],
-        ['SLA', 'Batas hari maksimal lead boleh berada di satu tahap'],
+        ['Opportunity', 'Peluang transaksi dengan kebutuhan yang sudah jelas'],
+        ['SLA', 'Batas hari maksimal Opportunity boleh berada di satu tahap'],
         ['Quotation (QT)', 'Surat penawaran harga ke customer'],
         ['Sales Order (SO)', 'Pesanan yang sudah disetujui customer'],
         ['DP', 'Uang muka sesuai kesepakatan (default {dp}%); terverifikasi → WO Siap Produksi'],

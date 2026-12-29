@@ -74,7 +74,7 @@ export default function Tracking() {
 
   return (
     <div>
-      <PageHeader title="Tracking Pesanan" subtitle="Satu baris per pesanan, dari lead dan quotation sampai pelunasan. Klik baris untuk melihat detail tiap tahap; klik tahap untuk membuka dokumennya." />
+      <PageHeader title="Tracking Pesanan" subtitle="Satu baris per pesanan, dari Opportunity dan quotation sampai pelunasan. Klik baris untuk melihat detail tiap tahap; klik tahap untuk membuka dokumennya." />
       <div className="mb-5 grid gap-3 md:grid-cols-4">
         {([['running', 'Sedang berjalan', counts.running], ['late', 'Ada yang terlambat', counts.late], ['quote', 'Masih quotation', counts.quote], ['done', 'Selesai', counts.done]] as const).map(([k, label, n]) => (
           <button key={k} onClick={() => setState(state === k ? 'all' : k)} className={`card p-4 text-left transition hover:border-brand ${state === k ? 'ring-2 ring-brand' : ''}`}>

@@ -104,7 +104,7 @@ export default function QuotationEdit() {
   const reject = async () => {
     await save('rejected')
     if (lead && !['won', 'lost'].includes(lead.stage)) {
-      const reason = window.prompt('Tandai lead sebagai Lost? Isi alasannya (kosongkan bila lead masih berjalan):')
+      const reason = window.prompt('Tandai Opportunity sebagai Lost? Isi alasannya (kosongkan bila masih berjalan):')
       if (reason) await supabase.from('leads').update({ stage: 'lost', lost_reason: reason, updated_at: new Date().toISOString() }).eq('id', lead.id)
     }
   }

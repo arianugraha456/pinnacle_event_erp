@@ -1,11 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { createDraftOrder } from '../components/CreateOrder'
 import { supabase } from '../lib/supabase'
 import { useAuth, can } from '../lib/auth'
-import { Empty, ErrorBox, Field, ListToolbar, matches, Modal, PageHeader } from '../components/ui'
-import { PeriodFilter } from '../components/filters'
-import { ALL_TIME, inPeriod } from '../lib/period'
+import { Empty, ErrorBox, Field, ListToolbar, matches, Modal } from '../components/ui'
 import { downloadExcel } from '../lib/excel'
 import { errMsg, tanggal } from '../lib/format'
 import type { Contact } from '../lib/types'
@@ -24,6 +20,11 @@ export function ContactForm({ initial, onSaved, onCancel }: {
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     setBusy(true)
+    if (!initial?.id && f.type !== 'supplier') {
+      const { data: dup } = await supabase.rpc('crm_duplicates', { p_name: f.organization_name || f.name, p_phone: f.phone || null })
+      const list = (dup as { kind: string; name: string }[] | null) ?? []
+      if (list.length && !window.confirm(`Mungkin sudah ada: ${list.map((d) => `${d.name} (${d.kind === 'account' ? 'Account' : 'Customer'})`).join(', ')}. Tetap buat baru?`)) { setBusy(false); return }
+    }
     const payload = {
       name: f.name, type: f.type, organization_name: f.organization_name || null, phone: f.phone || null,
       email: f.email || null, address: f.address || null, notes: f.notes || null, updated_at: new Date().toISOString(),
@@ -59,74 +60,48 @@ export function ContactForm({ initial, onSaved, onCancel }: {
   )
 }
 
-export default function Contacts() {
+export function SupplierList() {
   const { user } = useAuth()
   const canEdit = can(user, 'kontak', 2)
   const [rows, setRows] = useState<Contact[]>([])
   const [q, setQ] = useState('')
-  const [type, setType] = useState('')
-  const [period, setPeriod] = useState(ALL_TIME)
   const [editing, setEditing] = useState<Partial<Contact> | null>(null)
-  const nav = useNavigate()
-  const order = async (c: Contact) => {
-    try { nav(`/sales-order/${await createDraftOrder(c.id)}`) } catch (e) { window.alert(errMsg(e)) }
-  }
-
   const load = useCallback(() => {
-    supabase.from('contacts').select('*').order('created_at', { ascending: false }).then(({ data }) => setRows((data as Contact[]) ?? []))
+    supabase.from('contacts').select('*').in('type', ['supplier', 'both']).order('name').then(({ data }) => setRows((data as Contact[]) ?? []))
   }, [])
   useEffect(load, [load])
-
-  const filtered = rows.filter((r) => inPeriod(r.created_at, period) && (!type || r.type === type || (r.type === 'both' && type !== 'both'))
-    && matches(q, r.name, r.organization_name, r.phone, r.email, r.address, r.notes))
+  const filtered = rows.filter((r) => matches(q, r.name, r.organization_name, r.phone, r.email, r.address, r.notes))
 
   return (
     <div>
-      <PageHeader
-        title="Kontak / Mitra"
-        subtitle="Customer (ormawa, instansi, perusahaan) dan supplier"
-        actions={canEdit && <button className="btn btn-primary" onClick={() => setEditing({})}>+ Tambah Kontak</button>}
-      />
       <ListToolbar q={q} onQ={setQ} placeholder="Cari nama, organisasi, nomor, email, alamat…" shown={filtered.length} total={rows.length}
-        onExport={() => downloadExcel('kontak', 'Kontak', [
+        onExport={() => downloadExcel('supplier', 'Supplier', [
           { header: 'Nama', value: (r) => r.name },
           { header: 'Organisasi', value: (r) => r.organization_name, width: 34 },
-          { header: 'Tipe', value: (r) => TYPE_LABEL[r.type], width: 18 },
           { header: 'Telepon', value: (r) => r.phone, width: 16 },
           { header: 'Email', value: (r) => r.email, width: 28 },
           { header: 'Alamat', value: (r) => r.address, width: 40 },
           { header: 'Catatan', value: (r) => r.notes, width: 30 },
-          { header: 'Dibuat', value: (r) => r.created_at, type: 'date' },
-        ], filtered, 'Daftar Kontak / Mitra')}
-        onReset={type || period.preset ? () => { setType(''); setPeriod(ALL_TIME) } : undefined}>
-        <PeriodFilter value={period} onChange={setPeriod} label="Tgl ditambahkan" />
-        <select className="input w-auto" value={type} onChange={(e) => setType(e.target.value)} aria-label="Filter tipe">
-          <option value="">Semua tipe</option>
-          <option value="customer">Customer</option>
-          <option value="supplier">Supplier</option>
-        </select>
+        ], filtered, 'Daftar Supplier')}>
+        {canEdit && <button className="btn btn-primary" onClick={() => setEditing({ type: 'supplier' })}>+ Supplier</button>}
       </ListToolbar>
       <div className="card overflow-hidden">
         <table className="w-full">
-          <thead className="bg-slate-50"><tr>
-            <th className="th">Nama</th><th className="th">Organisasi</th><th className="th">Kontak</th><th className="th">Tipe</th><th className="th">Dibuat</th>{canEdit && <th className="th" />}
-          </tr></thead>
+          <thead className="bg-slate-50"><tr><th className="th">Nama</th><th className="th">Organisasi</th><th className="th">Kontak</th><th className="th">Dibuat</th></tr></thead>
           <tbody className="divide-y divide-slate-100">
             {filtered.map((r) => (
               <tr key={r.id} className={canEdit ? 'cursor-pointer hover:bg-slate-50' : ''} onClick={() => canEdit && setEditing(r)}>
                 <td className="td font-medium">{r.name}</td>
                 <td className="td">{r.organization_name ?? '-'}</td>
                 <td className="td text-slate-500">{[r.phone, r.email].filter(Boolean).join(' · ') || '-'}</td>
-                <td className="td">{TYPE_LABEL[r.type]}</td>
                 <td className="td text-slate-500">{tanggal(r.created_at)}</td>
-                {canEdit && <td className="td text-right">{r.type !== 'supplier' && <button className="btn btn-ghost py-1 text-xs" onClick={(e) => { e.stopPropagation(); order(r) }}>+ Buat Order</button>}</td>}
               </tr>
             ))}
           </tbody>
         </table>
-        {filtered.length === 0 && <Empty>Belum ada kontak.</Empty>}
+        {filtered.length === 0 && <Empty>Belum ada supplier.</Empty>}
       </div>
-      <Modal title={editing?.id ? 'Ubah Kontak' : 'Tambah Kontak'} open={!!editing} onClose={() => setEditing(null)} wide>
+      <Modal title={editing?.id ? 'Ubah Supplier' : 'Tambah Supplier'} open={!!editing} onClose={() => setEditing(null)} wide>
         {editing && <ContactForm initial={editing} onCancel={() => setEditing(null)} onSaved={() => { setEditing(null); load() }} />}
       </Modal>
     </div>

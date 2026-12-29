@@ -1,8 +1,9 @@
+import { CrmMetrics } from '../components/CrmMetrics'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { AlertTriangle, ArrowDownRight, ArrowUpRight, ChevronRight } from 'lucide-react'
 import { supabase } from '../lib/supabase'
-import { useAuth, can } from '../lib/auth'
+import { useAuth, can, isOwner } from '../lib/auth'
 import { balances, iso, monthlyProfit, type MonthRow } from '../lib/finance'
 import { loadCapacity, statusOf, summary, type CapacityData } from '../lib/capacity'
 import { NetChart } from './ProfitLoss'
@@ -10,7 +11,7 @@ import { avgMonthlyOpex, flowItems, inflow, loadCashData, monthlyFlow, outflow, 
 import { FlowChart } from '../components/CashFlow'
 import { Badge, PageHeader } from '../components/ui'
 import { backupDue, lastBackupAt } from '../lib/backup'
-import { angka, INVOICE_STATUS, isOpenLead, rupiah, SOURCES, STAGES, tanggal, WO_STAGES } from '../lib/format'
+import { angka, INVOICE_STATUS, isOpenLead, rupiah, STAGES, tanggal, WO_STAGES } from '../lib/format'
 import { leadHealth } from '../lib/leadSla'
 import { isLate, STAGE_CLS } from './WorkOrders'
 import type { Invoice, Lead, Product, PurchaseOrder, SalesOrder, WorkOrder } from '../lib/types'
@@ -91,7 +92,8 @@ export default function Dashboard() {
     loadCapacity().then(setCap).catch(() => {})
     supabase.from('app_settings').select('value').eq('key', 'lead_idle_days').maybeSingle().then(({ data }) => data && setIdleDays(Number(data.value)))
     Promise.all([
-      supabase.from('leads').select('*'),
+      // non-owners work from their own opportunities
+      isOwner(user) ? supabase.from('leads').select('*').is('archived_at', null) : supabase.from('leads').select('*').is('archived_at', null).eq('sales_id', user!.id),
       supabase.from('sales_orders').select('*, contacts(name, organization_name), sales_order_items(line_total, products(product_type))').neq('status', 'cancelled'),
       supabase.from('invoices').select('*, sales_orders(so_number, contact_id, contacts(name, organization_name))').order('due_date'),
       supabase.from('work_orders').select('*, sales_orders(so_number, event_date, total, contacts(name, organization_name))'),
@@ -115,6 +117,9 @@ export default function Dashboard() {
   const now = new Date()
   const todayStr = iso(now)
 
+  // performance figures: the Owner sees the business, everyone else their own orders (operational lists stay shared)
+  const perf = useMemo(() => (isOwner(user) ? sos : sos.filter((s) => s.sales_id === user?.id)), [sos, user])
+
   // sales per month, split lanyard (made in-house) vs maklun
   const months = useMemo(() => {
     const out: { key: string; label: string; total: number; lanyard: number; maklun: number; count: number }[] = []
@@ -122,7 +127,7 @@ export default function Dashboard() {
       const d = new Date(now.getFullYear(), now.getMonth() - k, 1)
       out.push({ key: ym(d), label: `${BULAN[d.getMonth()]} ${String(d.getFullYear()).slice(2)}`, total: 0, lanyard: 0, maklun: 0, count: 0 })
     }
-    for (const s of sos) {
+    for (const s of perf) {
       if (s.status === 'draft') continue
       const m = out.find((x) => x.key === ym(new Date(s.confirmed_at ?? s.created_at)))
       if (!m) continue
@@ -135,7 +140,7 @@ export default function Dashboard() {
     }
     return out
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sos])
+  }, [perf])
 
   const thisMonth = months[5]
   const lastMonth = months[4]
@@ -179,14 +184,8 @@ export default function Dashboard() {
 
   const capView = useMemo(() => (cap ? summary(cap, 10) : null), [cap])
 
-  const sources = SOURCES.map((s) => {
-    const ls = leads.filter((l) => l.source === s.key)
-    return { ...s, total: ls.length, won: ls.filter((l) => l.stage === 'won').length }
-  }).sort((a, b) => b.total - a.total)
-  const maxSource = Math.max(...sources.map((s) => s.total), 1)
-
   // project profitability: HPP = WO material + project PO (maklun) + goods issued from stock
-  const projects = sos
+  const projects = perf
     .map((s) => {
       const h = hpp.find((x) => x.sales_order_id === s.id)
       const cost = h?.total_hpp ?? 0
@@ -203,7 +202,7 @@ export default function Dashboard() {
 
   const customers = useMemo(() => {
     const map = new Map<string, { name: string; total: number; count: number }>()
-    for (const s of sos) {
+    for (const s of perf) {
       if (s.status === 'draft') continue
       const k = s.contact_id
       const e = map.get(k) ?? { name: cust(s.contacts), total: 0, count: 0 }
@@ -211,7 +210,7 @@ export default function Dashboard() {
       map.set(k, e)
     }
     return [...map.entries()].map(([id, v]) => ({ id, ...v })).sort((a, b) => b.total - a.total).slice(0, 6)
-  }, [sos])
+  }, [perf])
   const maxCust = Math.max(...customers.map((c) => c.total), 1)
 
   const leadHs = leads.filter((l) => isOpenLead(l.stage)).map((l) => leadHealth(l, idleDays))
@@ -219,7 +218,7 @@ export default function Dashboard() {
   const leadFollow = leadHs.filter((h) => h.followUpDue).length
   const leadIdle = leadHs.filter((h) => h.idleOver).length
   const actions = [
-    { n: leadHs.filter((h) => h.needsAction).length, label: 'Lead perlu ditindaklanjuti', sub: [leadOver && `${leadOver} lewat SLA`, leadFollow && `${leadFollow} jatuh tempo`, leadIdle && `${leadIdle} tanpa update`].filter(Boolean).join(' · '), to: '/leads?f=action' },
+    { n: leadHs.filter((h) => h.needsAction).length, label: 'Opportunity perlu ditindaklanjuti', sub: [leadOver && `${leadOver} lewat SLA`, leadFollow && `${leadFollow} jatuh tempo`, leadIdle && `${leadIdle} tanpa update`].filter(Boolean).join(' · '), to: '/leads?f=action' },
     { n: overdue.length, label: 'Invoice lewat jatuh tempo', sub: rupiah(overdueAmt), to: '/invoice' },
     { n: drafts.length, label: 'Draft SO menunggu persetujuan pelanggan', sub: 'cek pesanan & desain final, lalu konfirmasi', to: '/sales-order' },
     ...(can(user, 'izin-produksi') ? [{ n: releaseReq.length, label: 'Permohonan produksi tanpa DP', sub: 'menunggu keputusan Owner', to: '/sales-order' }] : []),
@@ -243,15 +242,17 @@ export default function Dashboard() {
 
   return (
     <div>
-      <PageHeader title={`Halo, ${user?.full_name ?? ''}`} subtitle={`Ringkasan bisnis per ${tanggal(now.toISOString())}${loading ? ' · memuat…' : ''}`} />
+      <PageHeader title={`Halo, ${user?.full_name ?? ''}`} subtitle={`${isOwner(user) ? 'Ringkasan bisnis' : 'Kinerja & pekerjaan Anda'} per ${tanggal(now.toISOString())}${loading ? ' · memuat…' : ''}`} />
       {backupLate && (
         <Link to="/pengaturan/backup" className="mb-4 flex items-center gap-2 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 hover:bg-amber-100">
           <span className="font-semibold">Pengingat backup:</span> sudah lebih dari 30 hari (atau belum pernah) backup data. Klik untuk mengunduh backup sekarang.
         </Link>
       )}
 
+      <CrmMetrics />
+
       <div className="mb-6 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <Kpi accent label="Penjualan bulan ini" value={rupiah(thisMonth.total)}
+        <Kpi accent label={isOwner(user) ? 'Penjualan bulan ini' : 'Penjualan saya bulan ini'} value={rupiah(thisMonth.total)}
           sub={growth === null ? `${thisMonth.count} sales order` : <span className="inline-flex items-center gap-1">
             {growth >= 0 ? <ArrowUpRight size={13} /> : <ArrowDownRight size={13} />}{angka(Math.abs(growth))}% dari bulan lalu · {thisMonth.count} SO</span>} />
         <Kpi to="/quotation" label="Penawaran terbuka" value={rupiah(pipeline)} sub={`${quotes.length} quotation · win rate ${angka(winRate)}%`} />
@@ -424,13 +425,13 @@ export default function Dashboard() {
           ) : <p className="text-sm text-slate-500">Tidak ada WO yang terlambat.</p>}
         </Panel>
 
-        <Panel title="Funnel lead" action={more('/leads', 'Lead')}>
+        <Panel title="Funnel Opportunities" action={more('/leads', 'Opportunities')}>
           <div className="space-y-3">
             {STAGES.map((s) => {
               const n = leads.filter((l) => l.stage === s.key).length
               const p = leads.length ? (n / leads.length) * 100 : 0
               return (
-                <div key={s.key} title={`${s.label}: ${n} lead`}>
+                <div key={s.key} title={`${s.label}: ${n}`}>
                   <div className="mb-1 flex justify-between text-sm"><span>{s.label}</span><span className="font-semibold">{n} <span className="font-normal text-slate-400">· {angka(p)}%</span></span></div>
                   <div className="h-2 rounded-full bg-slate-100">
                     <div className={`h-2 rounded-full ${s.key === 'won' ? 'bg-lime' : s.key === 'lost' ? 'bg-slate-400' : 'bg-brand'}`} style={{ width: `${p}%` }} />
@@ -439,23 +440,12 @@ export default function Dashboard() {
               )
             })}
           </div>
-          <p className="mt-4 text-xs text-slate-500">{leads.length} lead total</p>
+          <p className="mt-4 text-xs text-slate-500">{leads.length} total (termasuk Prospect)</p>
         </Panel>
       </div>
 
       <div className="grid gap-6 xl:grid-cols-3">
-        <Panel title="Sumber lead">
-          <div className="space-y-3">
-            {sources.map((s) => (
-              <div key={s.key} title={`${s.label}: ${s.total} lead, ${s.won} won`}>
-                <div className="mb-1 flex justify-between text-sm"><span>{s.label}</span><span className="font-semibold">{s.total} <span className="font-normal text-slate-400">· {s.won} won</span></span></div>
-                <div className="h-2 rounded-full bg-slate-100"><div className="h-2 rounded-full bg-brand" style={{ width: `${(s.total / maxSource) * 100}%` }} /></div>
-              </div>
-            ))}
-          </div>
-        </Panel>
-
-        <Panel title="Tagihan yang harus ditagih" className="xl:col-span-2" action={more('/invoice', 'Invoice')}>
+        <Panel title="Tagihan yang harus ditagih" className="xl:col-span-3" action={more('/invoice', 'Invoice')}>
           {openInv.length === 0 && <p className="text-sm text-slate-500">Tidak ada invoice terbuka.</p>}
           <div className="divide-y divide-slate-100">
             {openInv.slice(0, 7).map((i) => (

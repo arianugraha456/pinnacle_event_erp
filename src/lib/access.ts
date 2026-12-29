@@ -19,14 +19,15 @@ export const isFlag = (it: PermItem) => it.levels.length === 2 && it.levels[1] =
 const ALL: Level[] = [0, 1, 2, 3]
 export const PERM_GROUPS: PermGroup[] = [
   { title: 'CRM', items: [
-    { key: 'kontak', label: 'Kontak / Mitra', desc: 'Customer & supplier', levels: ALL, full: 'hapus kontak' },
-    { key: 'leads', label: 'Lead', desc: 'Papan lead, tindak lanjut, riwayat', levels: ALL, full: 'hapus lead, ubah catatan orang lain' },
+    { key: 'leads', label: 'Opportunities & Outbound', desc: 'Papan peluang, follow-up, outbound & retention', levels: ALL, full: 'hapus data, ubah catatan orang lain' },
+    { key: 'kontak', label: 'Customers & Accounts', desc: 'Customer, Account, kontak, supplier', levels: ALL, full: 'hapus kontak & Account' },
+    { key: 'tugas', label: 'Beri tugas ke orang lain', desc: 'Membuat tugas manual di My Tasks untuk karyawan lain', levels: [0, 1] },
   ] },
   { title: 'Penjualan', items: [
     { key: 'quotation', label: 'Quotation', desc: 'Buat, kirim, revisi, terima/tolak', levels: ALL, full: 'hapus quotation' },
     { key: 'sales-order', label: 'Sales Order', desc: 'SO, konfirmasi, desain, pengiriman, serah terima', levels: ALL, full: 'kembalikan SO ke Draft, hapus SO' },
     { key: 'invoice', label: 'Invoice', desc: 'DP & pelunasan, cetak', levels: ALL, full: 'hapus invoice' },
-    { key: 'tracking', label: 'Tracking Pesanan', desc: 'Alur lead sampai pelunasan', levels: [0, 1] },
+    { key: 'tracking', label: 'Tracking Pesanan', desc: 'Alur Opportunity sampai pelunasan', levels: [0, 1] },
   ] },
   { title: 'Produksi', items: [
     { key: 'work-order', label: 'Work Order', desc: 'Buat WO, pindah tahap, QC, catat bahan', levels: ALL, full: 'hapus WO' },
@@ -69,7 +70,8 @@ export const LEGACY_PERMS: Record<string, Perms> = {
 // the right that guards a menu path (module key = path without '/'); null = open to every signed-in user
 export const permKeyOf = (moduleKey: string | null): string | null => {
   if (!moduleKey) return null
-  if (moduleKey === 'sdm/saya') return null
+  if (moduleKey === 'sdm/saya' || moduleKey === 'tasks') return null
+  if (moduleKey === 'outbound') return 'leads'
   if (moduleKey === 'sdm/payroll') return 'sdm/payroll'
   if (moduleKey === 'sdm' || moduleKey.startsWith('sdm/')) return 'sdm'
   return moduleKey

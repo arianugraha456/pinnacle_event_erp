@@ -11,6 +11,7 @@ import { errMsg, PO_KIND, PO_STATUS, rupiah, tanggal } from '../lib/format'
 import type { Contact, Product, PurchaseOrder, SalesOrder } from '../lib/types'
 import { loadUsage90, stockHealth } from './Products'
 import SearchSelect from '../components/SearchSelect'
+import { SupplierList } from './Contacts'
 
 export const PO_SELECT = '*, contacts(name, organization_name, phone, email, address), sales_orders(so_number)'
 
@@ -142,10 +143,28 @@ export default function PurchaseOrders() {
     return matches(q, r.po_number, r.contacts?.organization_name, r.contacts?.name, r.sales_orders?.so_number, r.notes)
   })
 
+  const supplierTab = params.get('tab') === 'supplier'
+  const tabs = (
+    <div className="mb-4 flex gap-2">
+      {[['', 'Purchase Order'], ['supplier', 'Supplier']].map(([k, label]) => (
+        <button key={k} onClick={() => setParams(k ? { tab: k } : {})} className={`rounded-full px-4 py-1.5 text-sm font-medium ${(k === 'supplier') === supplierTab ? 'bg-night text-white' : 'bg-white text-slate-600'}`}>{label}</button>
+      ))}
+    </div>
+  )
+  if (supplierTab)
+    return (
+      <div>
+        <PageHeader title="Supplier" subtitle="Pemasok bahan dan vendor maklun." />
+        {tabs}
+        <SupplierList />
+      </div>
+    )
+
   return (
     <div>
       <PageHeader title="Purchase Order" subtitle="PO stok untuk restock rutin tanpa menunggu DP. PO proyek terikat satu Sales Order dan baru bisa dibuat setelah DP lunas."
         actions={can(user, 'purchase-order', 2) && <button className="btn btn-primary" onClick={() => setCreating(true)}><Plus size={16} />PO Baru</button>} />
+      {tabs}
       <div className="mb-6 grid gap-4 md:grid-cols-3">
         <Stat label="Menunggu barang datang" value={open.length} />
         <Stat label="Nilai PO dalam pesanan" value={rupiah(open.reduce((a, r) => a + Number(r.total), 0))} />

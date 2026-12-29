@@ -78,7 +78,7 @@ export default function Login() {
         <div className="relative">
           <p className="mb-4 text-sm font-semibold uppercase tracking-wide text-lime">Pinnacle Event ERP</p>
           <h1 className="text-5xl font-semibold leading-[1.1]">
-            Lead sampai invoice,<br />dalam satu tempat.
+            Opportunity sampai invoice,<br />dalam satu tempat.
           </h1>
           <p className="mt-6 max-w-md text-white/80">
             CRM, quotation, sales order, dan invoice DP otomatis untuk lanyard, gelang, dan merchandise event.

@@ -30,7 +30,7 @@ export function buildSteps(d: Deal): Step[] {
   if (d.lead) {
     const st = leadStage(d.lead.stage)
     const won = d.lead.stage === 'won'
-    steps.push({ key: 'lead', label: 'Lead', ids: [d.lead.id], to: '/leads', sub: st?.label ?? d.lead.stage,
+    steps.push({ key: 'lead', label: 'Opportunity', ids: [d.lead.id], to: '/leads', sub: st?.label ?? d.lead.stage,
       state: won || quote || so ? 'done' : 'active', at: won ? d.lead.stage_changed_at ?? d.lead.created_at : d.lead.created_at, atLabel: won ? 'Won' : 'Masuk' })
   }
   steps.push(quote

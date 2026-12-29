@@ -16,6 +16,7 @@ export interface AppUser {
 export interface Contact {
   id: string; name: string; type: 'customer' | 'supplier' | 'both'; organization_name: string | null
   phone: string | null; email: string | null; address: string | null; notes: string | null; created_at: string
+  account_id?: string | null; customer_since?: string | null; planned_account?: string | null
 }
 export interface Product {
   id: string; sku: string; name: string; product_type: 'manufactured' | 'maklun' | 'service' | 'raw_material'
@@ -34,6 +35,8 @@ export interface Lead {
   contacts?: Pick<Contact, 'name' | 'organization_name' | 'phone'> | null
   app_users?: Pick<AppUser, 'full_name'> | null
   qty_estimate?: number | null; spec_notes?: string | null
+  origin: 'inbound' | 'outbound'; opp_type: 'new' | 'existing' | null; channel_id: string | null; method_id: string | null
+  account_id: string | null; was_prospect: boolean; opportunity_at: string | null; archived_at: string | null
 }
 export interface Item {
   id?: string; product_id: string | null; description: string; qty: number; unit_price: number; line_total?: number

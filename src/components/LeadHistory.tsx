@@ -4,6 +4,8 @@ import { supabase } from '../lib/supabase'
 import { useAuth, can } from '../lib/auth'
 import { errMsg, tanggal } from '../lib/format'
 import { ErrorBox, Field } from './ui'
+import { OutboundTimeline } from './OutboundTimeline'
+import type { Outbound } from '../lib/crm'
 
 export interface Activity {
   id: string; lead_id: string; kind: string; note: string; next_action: string | null; next_action_date: string | null
@@ -31,6 +33,10 @@ export function LeadHistory({ leadId, editable, nextFollowUp, onChanged }: {
   const blank = { kind: 'whatsapp', note: '', next_action: '', next_action_date: nextFollowUp ?? '' }
   const [f, setF] = useState(blank)
   const [error, setError] = useState<string | null>(null)
+  const [outbound, setOutbound] = useState<Outbound[]>([])
+  useEffect(() => {
+    supabase.from('crm_outbound').select('*').eq('lead_id', leadId).then(({ data }) => setOutbound((data as Outbound[]) ?? []))
+  }, [leadId])
   const [busy, setBusy] = useState(false)
 
   const load = useCallback(() => {
@@ -80,6 +86,12 @@ export function LeadHistory({ leadId, editable, nextFollowUp, onChanged }: {
           </div>
         </div>
       )}
+      {outbound.map((o) => (
+        <div key={o.id} className="mb-4 rounded-xl border border-slate-200 p-3 text-sm">
+          <div className="mb-1 font-semibold">Aktivitas Outbound sebelum Opportunity ({o.type === 'retention' ? 'Retention' : 'Acquisition'})</div>
+          <OutboundTimeline o={o} />
+        </div>
+      ))}
       <ol className="relative space-y-4 border-l-2 border-slate-100 pl-6">
         {rows.map((a) => {
           const k = ACTIVITY_KINDS[a.kind] ?? ACTIVITY_KINDS.catatan
