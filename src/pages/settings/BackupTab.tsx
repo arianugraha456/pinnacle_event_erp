@@ -4,6 +4,7 @@ import { supabase } from '../../lib/supabase'
 import { ErrorBox } from '../../components/ui'
 import { angka, errMsg, tanggalJam } from '../../lib/format'
 import { backupDue, lastBackupAt } from '../../lib/backup'
+import DataReset from './DataReset'
 
 // Owner: download all business data as one JSON file, to keep in Google Drive or on a laptop.
 // The free Supabase plan keeps no downloadable backups, so this is the safety net.
@@ -132,6 +133,8 @@ export default function BackupTab() {
           </div>
         </details>
       )}
+
+      <DataReset lastBackup={last} />
     </div>
   )
 }

@@ -380,3 +380,8 @@ Source: "Instruksi Implementasi ERP Pinnacle Event" (client's second revision).
 ## Tutorial videos removed (NOT deployed)
 `public/tutorial/` and the video blocks in the guide are gone (dist 17 MB -> 2.6 MB). The recording tools stay in `tools/tutorial/`.
 The user wants only the text guide (`src/lib/guide.ts`): update it with every revision from Enrico. Videos are remade only when asked, after everything else is settled.
+
+## One-time data reset (NOT deployed)
+Migration `20261229130000_data_reset.sql` + Pengaturan → Backup Data → "Hapus semua data" (Owner). Needs a backup from the last hour and typing HAPUS SEMUA; locks itself in `private.data_reset`; a Super Admin can reopen it.
+Deletes all transactions, contacts (suppliers too), HR transactions and the audit log; keeps products (stock set to 0, unit_cost kept), users, roles, COA, bank accounts, staff, settings.
+Note: an Owner backup does not include HR tables (only a Super Admin backup does).

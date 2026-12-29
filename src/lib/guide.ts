@@ -701,6 +701,12 @@ export const GUIDE: Section[] = [
         'Tunggu sampai selesai. File **backup-erp-TANGGAL.json** terunduh.',
         'Simpan file ke Google Drive atau penyimpanan aman lain. Jangan dibagikan sembarangan.',
       ] },
+      { t: 'steps', only: O, title: 'Menghapus data percobaan sebelum dipakai sungguhan (satu kali)', items: [
+        'Pengaturan → **Backup Data** → **Unduh backup sekarang**.',
+        'Di bagian **Hapus semua data**, baca daftar yang dihapus dan yang tetap ada, lalu klik **Hapus semua data** (aktif sampai 1 jam setelah backup).',
+        'Ketik **HAPUS SEMUA**, lalu klik **Hapus sekarang**. Setelah itu fitur ini terkunci.',
+        'Isi **stok awal** di Produk & Stok dan **saldo kas awal** sesuai angka yang disepakati.',
+      ] },
       { t: 'steps', only: O, title: 'Menyambungkan AI ke data ERP (lihat saja)', items: [
         'Pengaturan → **Akses AI** → klik **Salin** pada alamat konektor.',
         'Di aplikasi AI (contoh Claude: **Settings → Connectors → Add custom connector**), tempel alamat itu, lalu **Connect**.',
