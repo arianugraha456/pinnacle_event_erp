@@ -169,6 +169,7 @@ export const GUIDE: Section[] = [
       ] },
       { t: 'list', title: 'Aturan perpindahan', items: [
         'Prospect → Inquiry dipindah manual. Inquiry ↔ Negotiation manual.',
+        'Setiap Quotation dan Draft SO terhubung ke satu Opportunity. Bila customer punya beberapa yang aktif, pilih yang sesuai; bila belum ada, tulis kebutuhannya dan Opportunity dibuat sekaligus. Prospect yang diarsipkan harus diaktifkan lagi dulu.',
         'Menjadi **Order Confirmation** otomatis saat Draft SO dibuat, dan **Won** otomatis saat SO dikonfirmasi. Keduanya tidak bisa digeser manual.',
         '**Lost** wajib diisi alasan dan tidak bisa selama masih ada Sales Order aktif. Prospect tidak bisa Lost: **arsipkan** (bisa diaktifkan lagi).',
         'Tahap saat ini: **{leadStages}**.',
@@ -206,7 +207,7 @@ export const GUIDE: Section[] = [
     access: { owner: 'Kelola', sales: 'Tambah & ubah', production: 'Lihat' },
     blocks: [
       { t: 'list', items: [
-        'Tidak perlu menambah Customer manual. Identitas diisi bertahap; **sebelum Draft SO** wajib ada kontak dengan **nama dan No. WhatsApp**, dan **sebelum konfirmasi SO** wajib memilih **Account lama atau Account baru**.',
+        'Customer dan Account **tidak bisa ditambah manual**; terbentuk setelah pembayaran pertama diverifikasi. Identitas diisi bertahap; **sebelum Draft SO** wajib ada kontak dengan **nama dan No. WhatsApp**, dan **sebelum konfirmasi SO** wajib memilih **Account lama atau Account baru**.',
         'Tab **Customers**: klik baris untuk mengelola kontak (bisa lebih dari satu; yang tidak aktif dikeluarkan tanpa menghapus riwayat). Filter **Calon (belum bayar)** menampilkan kontak yang belum menjadi Customer.',
         'Tab **Accounts**: mis. Account FISIPHORIA berisi Customer FISIPHORIA 2023, 2024, dan seterusnya. Di detail Account ada Customer Type, Segment, Sales PIC, revenue, riwayat Opportunity, Outbound, SO, invoice, dan Retention.',
         'Ganti **Sales PIC** di detail Account (Owner): Opportunity aktif, Outbound berjalan dan reminder ikut pindah; riwayat lama tetap. Pindah massal ada di **Pengaturan → CRM**.',
@@ -414,6 +415,11 @@ export const GUIDE: Section[] = [
     summary: 'Daftar produk, stok, akun akuntansi per barang, nilai persediaan, kartu stok, dan penyesuaian stok.',
     access: { owner: 'Kelola', sales: 'Lihat', production: 'Tambah/ubah produk, sesuaikan stok' },
     blocks: [
+      { t: 'steps', title: 'Impor SKU dari file', items: [
+        'Klik **Impor SKU** dan pilih file Excel/CSV berkolom **SKU, Nama, Tipe, Satuan** (opsional **Harga pokok**, **Reorder di**).',
+        'Periksa pratinjau: SKU ganda, kolom kosong dan satuan tidak dikenal harus diperbaiki di file dulu.',
+        'Klik **Impor**. Mengimpor ulang hanya memperbarui SKU yang sama. Stok awal diisi terpisah lewat **Sesuaikan**.',
+      ] },
       { t: 'table', title: 'Jenis produk', head: ['Tipe', 'Contoh', 'Stok dipantau?'], rows: [
         ['Produksi sendiri', 'Lanyard / tali yang dibuat per pesanan', 'Tidak (dibuat per pesanan, butuh WO)'],
         ['Maklun', 'Gelang, ID card, pin, aksesoris dari supplier', 'Ya'],

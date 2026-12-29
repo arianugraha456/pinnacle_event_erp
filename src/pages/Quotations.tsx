@@ -9,6 +9,7 @@ import { downloadExcel } from '../lib/excel'
 import { errMsg, QUOTATION_STATUS, rupiah, tanggal } from '../lib/format'
 import type { Contact, Quotation } from '../lib/types'
 import SearchSelect from '../components/SearchSelect'
+import { OpportunityPick, picked, type Pick as Opp } from '../components/OpportunityPick'
 
 export default function Quotations() {
   const { user } = useAuth()
@@ -22,6 +23,8 @@ export default function Quotations() {
   const [creating, setCreating] = useState(false)
   const [contacts, setContacts] = useState<Contact[]>([])
   const [contactId, setContactId] = useState('')
+  const [opp, setOpp] = useState<Opp>({ lead: null, need: '' })
+  const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -37,15 +40,11 @@ export default function Quotations() {
   }
 
   const create = async () => {
-    // attach to the contact's latest open lead, if any
-    const { data: lead } = await supabase.from('leads').select('id').eq('contact_id', contactId)
-      .not('stage', 'in', '(won,lost)').order('created_at', { ascending: false }).limit(1).maybeSingle()
-    // a quotation means the need is known: a Prospect becomes an Inquiry
-    if (lead) await supabase.from('leads').update({ stage: 'follow_up' }).eq('id', lead.id).eq('stage', 'new')
-    const { data, error } = await supabase.from('quotations')
-      .insert({ contact_id: contactId, lead_id: lead?.id ?? null, quotation_number: '', status: 'draft' }).select().single()
+    setBusy(true)
+    const { data, error } = await supabase.rpc('create_quotation', { p_contact: contactId, p_lead: opp.lead, p_need: opp.need || null })
+    setBusy(false)
     if (error) return setError(errMsg(error))
-    nav(`/quotation/${data.id}`)
+    nav(`/quotation/${data}`)
   }
 
   const todayIso = new Date().toISOString().slice(0, 10)
@@ -119,10 +118,11 @@ export default function Quotations() {
           <SearchSelect value={contactId} onChange={setContactId} placeholder="Cari customer…"
             options={contacts.map((c) => ({ value: c.id, label: c.organization_name ? `${c.organization_name} (${c.name})` : c.name, hint: c.phone ?? undefined }))} />
         </Field>
-        <p className="mt-2 text-xs text-slate-500">Quotation otomatis ditautkan ke Opportunity aktif milik customer ini, jika ada.</p>
+        {contactId && <OpportunityPick contactId={contactId} value={opp} onChange={setOpp} />}
+        <p className="mt-2 text-xs text-slate-500">Setiap Quotation terhubung ke satu Opportunity.</p>
         <div className="mt-4 flex justify-end gap-2">
           <button className="btn btn-ghost" onClick={() => setCreating(false)}>Batal</button>
-          <button className="btn btn-primary" disabled={!contactId} onClick={create}>Buat</button>
+          <button className="btn btn-primary" disabled={busy || !contactId || !picked(opp)} onClick={create}>Buat</button>
         </div>
       </Modal>
     </div>

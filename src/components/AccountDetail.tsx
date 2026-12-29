@@ -72,14 +72,18 @@ export function AccountDetail({ account, onChanged }: { account: Account; onChan
 
   // revenue = confirmed Sales Orders, dated by confirmation
   const buys = sos.filter((s) => s.status === 'confirmed').map((s) => ({ ...s, d: new Date(s.confirmed_at ?? s.created_at) }))
+  // how often and how recently they buy counts only orders with a verified payment
+  const paidIds = new Set(invoices.filter((i) => Number(i.amount_paid) > 0).map((i) => i.sales_order_id))
+  const bought = buys.filter((s) => paidIds.has(s.id))
   const year = new Date().getFullYear()
   const sumYear = (y: number) => buys.filter((s) => s.d.getFullYear() === y).reduce((a, s) => a + Number(s.total), 0)
   const lifetime = buys.reduce((a, s) => a + Number(s.total), 0)
   const annual = sumYear(year), prev = sumYear(year - 1)
-  const times = buys.map((s) => +s.d).sort((a, b) => a - b)
+  const times = bought.map((s) => +s.d).sort((a, b) => a - b)
   const tenure = times.length ? Math.floor((Date.now() - times[0]) / 864e5) : 0
   const years = Math.max(tenure / 365, 1)
-  const status = !times.length ? '-' : annual && prev ? 'Retained' : annual ? (new Date(times[0]).getFullYear() === year ? 'Baru tahun ini' : 'Kembali membeli') : prev ? 'Belum membeli tahun ini' : 'Tidak aktif'
+  const paidIn = (y: number) => bought.some((s) => s.d.getFullYear() === y)
+  const status = !times.length ? '-' : paidIn(year) && paidIn(year - 1) ? 'Retained' : paidIn(year) ? (new Date(times[0]).getFullYear() === year ? 'Baru tahun ini' : 'Kembali membeli') : paidIn(year - 1) ? 'Belum membeli tahun ini' : 'Tidak aktif'
   const costed = hpp ? buys.filter((s) => (hpp.get(s.id) ?? 0) > 0) : []
   const profit = costed.reduce((a, s) => a + Number(s.total) - (hpp?.get(s.id) ?? 0), 0)
 
@@ -115,7 +119,7 @@ export function AccountDetail({ account, onChanged }: { account: Account; onChan
           <Stat label={`Revenue ${year}`} value={rupiah(annual)} />
           <Stat label="Lifetime Revenue" value={rupiah(lifetime)} />
           <Stat label="Revenue Growth YoY" value={prev ? `${Math.round(((annual - prev) / prev) * 100)}%` : '-'} />
-          <Stat label="Purchase Frequency / tahun" value={buys.length ? (buys.length / years).toFixed(1) : '-'} />
+          <Stat label="Purchase Frequency / tahun" value={bought.length ? (bought.length / years).toFixed(1) : '-'} />
           <Stat label="Average Order Value" value={buys.length ? rupiah(lifetime / buys.length) : '-'} />
           <Stat label="Customer Tenure" value={times.length ? `${tenure} hari` : '-'} />
           <Stat label="Last Purchase Date" value={times.length ? tanggal(new Date(times[times.length - 1]).toISOString()) : '-'} />
@@ -124,12 +128,12 @@ export function AccountDetail({ account, onChanged }: { account: Account; onChan
         </div>
       </Section>
 
-      <Section title={`Customer & kontak (${customers.length})`}>
+      <Section title={`Customer (${customers.filter((c) => c.customer_since).length}) · Calon Customer (${customers.filter((c) => !c.customer_since).length})`}>
         {customers.length === 0 ? none : customers.map((c) => (
           <div key={c.id} className="border-b border-slate-100 py-2">
             <button type="button" className="text-sm font-medium hover:text-brand" onClick={() => setOpenContact(openContact === c.id ? null : c.id)}>
               {c.organization_name || c.name}
-              <span className="ml-2 text-xs font-normal text-slate-500">{c.customer_since ? `Customer sejak ${tanggal(c.customer_since)}` : 'belum ada pembayaran'} · kontak {openContact === c.id ? '▲' : '▼'}</span>
+              <span className="ml-2 text-xs font-normal text-slate-500">{c.customer_since ? `Customer sejak ${tanggal(c.customer_since)}` : <Badge cls="bg-slate-100 text-slate-500">Calon Customer</Badge>} · kontak {openContact === c.id ? '▲' : '▼'}</span>
             </button>
             {openContact === c.id && <ContactPersons contactId={c.id} editable={canEdit} />}
           </div>

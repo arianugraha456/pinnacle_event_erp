@@ -368,3 +368,11 @@ Source: "INSTRUKSI REVISI ERP PINNACLE EVENT" (PDF from the client).
 - After deploy: contacts without a phone number need a WhatsApp contact before a Draft SO; Accounts with a completed order get a "Tentukan Retention" task.
 - Not decided by the client (left open/configurable): daily outbound target, follow-up interval and maximum, revenue attribution/bonus, SO cancellation, detailed "Order Completed" rules, final Penjualan menu.
 - Tutorial videos and `tools/tutorial/emu.cjs` still show the old CRM.
+
+## Intake rules (29 Dec 2026, committed, NOT deployed)
+Source: "Instruksi Implementasi ERP Pinnacle Event" (client's second revision).
+- Migration `20261229120000_crm_intake`: every Draft SO and Quotation belongs to an Opportunity (database triggers, all entry points); archived or need-less Prospects are refused; one Draft per Opportunity and per request id; `create_quotation` RPC; hand-made Accounts blocked (RLS); the Opportunity's Account is carried to the contact and the confirm dialog; retention/frequency count only orders with a verified payment.
+- UI: Opportunity picker in Buat Order and Quotation Baru, Produk → Impor SKU (master only, no stock), "+ Account" removed, "Calon Customer" label.
+- Deploy order: apply the migration, then push + Railway redeploy (the old UI stops working for Buat Order in between).
+- Open: the client wants go-live with empty operational data (only SKU and approved master data). Nothing has been deleted; needs explicit confirmation and a backup first. Lifetime Revenue definition is still undecided.
+- "Tentukan Retention" link: could not reproduce the reported failure (dev and production build both open the Account).

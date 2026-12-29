@@ -11,6 +11,7 @@ import type { Product } from '../lib/types'
 import SearchSelect from '../components/SearchSelect'
 import { ACCOUNT_KINDS, useAccounts } from '../lib/productAccounts'
 import { InventoryValue, StockCard } from './products/InventoryValue'
+import { ImportSku } from './products/ImportSku'
 
 const UOM = ['pcs', 'meter', 'roll', 'kg', 'gram', 'lusin', 'set', 'unit']
 
@@ -60,6 +61,7 @@ export default function Products() {
   const [params, setParams] = useSearchParams()
   const tab = params.get('tab') === 'nilai' ? 'nilai' : 'produk'
   const [card, setCard] = useState<Product | null>(null)
+  const [importing, setImporting] = useState(false)
 
   const load = useCallback(() => {
     supabase.from('products').select('*').order('product_type').order('name').then(({ data }) => setRows((data as Product[]) ?? []))
@@ -107,6 +109,7 @@ export default function Products() {
       <PageHeader title="Produk & Stok" subtitle="Stok bertambah dari PO yang diterima dan berkurang saat dipakai produksi atau dikirim. Harga pokok memakai rata-rata bergerak."
         actions={canEdit && <>
           {reorder > 0 && <Link className="btn btn-ghost" to="/purchase-order?reorder=1">Buat PO stok untuk barang menipis</Link>}
+          <button className="btn btn-ghost" onClick={() => setImporting(true)}>Impor SKU</button>
           <button className="btn btn-primary" onClick={() => setEditing({ product_type: 'raw_material', uom: 'pcs', is_stocked: true, reorder_point: 0 })}><Plus size={16} />Produk</button>
         </>} />
       <div className="mb-4 flex gap-2">
@@ -211,6 +214,7 @@ export default function Products() {
         )}
       </Modal>
       <StockCard product={card} onClose={() => setCard(null)} />
+      <ImportSku open={importing} onClose={() => setImporting(false)} products={rows} uoms={UOM} onDone={load} />
       <Modal title={`Penyesuaian stok: ${adjusting?.name ?? ''}`} open={!!adjusting} onClose={() => setAdjusting(null)}>
         <ErrorBox error={error} />
         <p className="mb-4 text-sm text-slate-500">Stok sekarang {angka(adjusting?.current_stock)} {adjusting?.uom}. Isi angka positif untuk menambah, negatif untuk mengurangi.

@@ -7,14 +7,14 @@ import { Pick } from '../components/filters'
 import { downloadExcel } from '../lib/excel'
 import { errMsg, rupiah, tanggal } from '../lib/format'
 import { CUSTOMER_TYPE, useInfinite, useMasters, useUsers, type Account } from '../lib/crm'
-import { createDraftOrder } from '../components/CreateOrder'
+import { CreateOrderModal } from '../components/CreateOrder'
 import { AccountDetail } from '../components/AccountDetail'
 import { ContactPersons } from '../components/ContactPersons'
 import SearchSelect from '../components/SearchSelect'
 import { ContactForm } from './Contacts'
 import type { Contact } from '../lib/types'
 
-type So = { contact_id: string; total: number; confirmed_at: string | null; created_at: string }
+type So = { id: string; contact_id: string; total: number; confirmed_at: string | null; created_at: string }
 
 function CustomerDetail({ c, accounts, onChanged }: { c: Contact; accounts: Account[]; onChanged: () => void }) {
   const { user } = useAuth()
@@ -33,15 +33,14 @@ function CustomerDetail({ c, accounts, onChanged }: { c: Contact; accounts: Acco
     if (error) return fail(error)
     nav(`/leads?id=${data.id}`)
   }
-  const order = async () => {
-    try { nav(`/sales-order/${await createDraftOrder(c.id)}`) } catch (e) { fail(e) }
-  }
+  const [ordering, setOrdering] = useState(false)
   return (
     <div>
       <ErrorBox error={error} />
+      <CreateOrderModal open={ordering} onClose={() => setOrdering(false)} contactId={c.id} />
       <div className="mb-4 flex flex-wrap gap-2">
         {can(user, 'leads', 2) && <button className="btn btn-lime" onClick={opportunity}>+ Opportunity</button>}
-        {can(user, 'sales-order', 2) && <button className="btn btn-ghost" onClick={order}>+ Buat Order</button>}
+        {can(user, 'sales-order', 2) && <button className="btn btn-ghost" onClick={() => setOrdering(true)}>+ Buat Order</button>}
       </div>
       <Field label="Account (wajib untuk Customer)">
         <SearchSelect value={account} onChange={moveAccount} disabled={!canEdit} options={accounts.map((a) => ({ value: a.id, label: a.name }))} />
@@ -57,8 +56,6 @@ function CustomerDetail({ c, accounts, onChanged }: { c: Contact; accounts: Acco
 }
 
 export default function Customers() {
-  const { user } = useAuth()
-  const canEdit = can(user, 'kontak', 2)
   const masters = useMasters()
   const { name: userName } = useUsers()
   const [params, setParams] = useSearchParams()
@@ -66,23 +63,23 @@ export default function Customers() {
   const [contacts, setContacts] = useState<Contact[] | null>(null)
   const [accounts, setAccounts] = useState<Account[]>([])
   const [sos, setSos] = useState<So[]>([])
+  const [paid, setPaid] = useState(new Set<string>())
   const [q, setQ] = useState('')
   const [fs, setFs] = useState({ paid: 'yes', segment: '', type: '', sales: '' })
   const [openContact, setOpenContact] = useState<string | null>(null)
-  const [adding, setAdding] = useState(false)
-  const [newName, setNewName] = useState('')
-  const [error, setError] = useState<string | null>(null)
   const openAccount = params.get('account')
 
   const load = useCallback(async () => {
-    const [c, a, s] = await Promise.all([
+    const [c, a, s, i] = await Promise.all([
       supabase.from('contacts').select('*').in('type', ['customer', 'both']).order('organization_name'),
       supabase.from('crm_accounts').select('*').order('name'),
-      supabase.from('sales_orders').select('contact_id, total, confirmed_at, created_at').eq('status', 'confirmed'),
+      supabase.from('sales_orders').select('id, contact_id, total, confirmed_at, created_at').eq('status', 'confirmed'),
+      supabase.from('invoices').select('sales_order_id').gt('amount_paid', 0),
     ])
     setContacts((c.data as Contact[]) ?? [])
     setAccounts((a.data as Account[]) ?? [])
     setSos((s.data as So[]) ?? [])
+    setPaid(new Set(((i.data as { sales_order_id: string }[]) ?? []).map((x) => x.sales_order_id)))
   }, [])
   useEffect(() => { load() }, [load])
 
@@ -90,7 +87,7 @@ export default function Customers() {
   const stats = new Map<string, { n: number; total: number; last: string }>()
   for (const s of sos) {
     const e = stats.get(s.contact_id) ?? { n: 0, total: 0, last: '' }
-    const d = s.confirmed_at ?? s.created_at
+    const d = paid.has(s.id) ? s.confirmed_at ?? s.created_at : ''
     stats.set(s.contact_id, { n: e.n + 1, total: e.total + Number(s.total), last: d > e.last ? d : e.last })
   }
   const all = contacts ?? []
@@ -112,19 +109,9 @@ export default function Customers() {
   const current = all.find((c) => c.id === openContact)
   const account = accounts.find((a) => a.id === openAccount)
 
-  const addAccount = async () => {
-    setError(null)
-    const { data, error } = await supabase.from('crm_accounts').insert({ name: newName.trim(), sales_id: user?.id }).select('id').single()
-    if (error) return setError(/duplicate|unique/i.test(error.message) ? 'Account dengan nama ini sudah ada.' : errMsg(error))
-    setAdding(false); setNewName('')
-    await load()
-    setParams({ tab: 'accounts', account: data.id })
-  }
-
   return (
     <div>
-      <PageHeader title="Customers" subtitle="Customer terbentuk otomatis setelah pembayaran pertama diverifikasi. Account menyatukan riwayat lintas periode."
-        actions={canEdit && tab === 'accounts' && <button className="btn btn-primary" onClick={() => setAdding(true)}>+ Account</button>} />
+      <PageHeader title="Customers" subtitle="Customer dan Account terbentuk otomatis setelah pembayaran pertama diverifikasi. Account menyatukan riwayat lintas periode." />
       <div className="mb-4 flex gap-2">
         {(['customers', 'accounts'] as const).map((t) => (
           <button key={t} onClick={() => setParams({ tab: t })} className={`rounded-full px-4 py-1.5 text-sm font-medium ${tab === t ? 'bg-night text-white' : 'bg-white text-slate-600'}`}>
@@ -209,11 +196,6 @@ export default function Customers() {
       </Modal>
       <Modal title={account?.name ?? ''} open={!!account} onClose={() => setParams({ tab: 'accounts' })} full>
         {account && <AccountDetail key={account.id} account={account} onChanged={load} />}
-      </Modal>
-      <Modal title="Account baru" open={adding} onClose={() => setAdding(false)}>
-        <ErrorBox error={error} />
-        <Field label="Nama Account *"><input className="input" value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="mis. FISIPHORIA" /></Field>
-        <div className="mt-4 flex justify-end"><button className="btn btn-primary" disabled={!newName.trim()} onClick={addAccount}>Simpan</button></div>
       </Modal>
     </div>
   )
