@@ -1,3 +1,5 @@
+Records narrated tutorial videos. The app no longer ships or shows videos: to bring them back, add a video block to src/lib/guide.ts and src/pages/Guide.tsx (see git history).
+
 # Tutorial videos (Panduan)
 
 Regenerates the narrated videos in `public/tutorial/` after a UI change.

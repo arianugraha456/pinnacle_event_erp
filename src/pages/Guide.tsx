@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
-import { AlertTriangle, EyeOff, Info, Lightbulb, PlayCircle, Printer, Search, X } from 'lucide-react'
+import { AlertTriangle, EyeOff, Info, Lightbulb, Printer, Search, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { isSuperadmin, useAuth, can, roleName } from '../lib/auth'
 import { permKeyOf } from '../lib/access'
@@ -23,7 +23,6 @@ const blockText = (b: Block): string => {
     case 'steps': case 'list': return [b.title ?? '', ...b.items].join(' ')
     case 'table': return [b.title ?? '', ...b.head, ...b.rows.flat()].join(' ')
     case 'faq': return b.items.flat().join(' ')
-    case 'video': return [b.title, b.text ?? ''].join(' ')
   }
 }
 
@@ -64,13 +63,6 @@ function BlockView({ b, fill }: { b: Block; fill: (s: string) => string }) {
             </tbody>
           </table>
         </div>
-      </div>
-    )
-    case 'video': return (
-      <div className="no-print">
-        <div className="mb-2 flex items-center gap-2 font-semibold text-ink"><PlayCircle size={18} className="text-brand" />Video: {T(b.title)}</div>
-        {b.text && <p className="mb-2 leading-relaxed">{T(b.text)}</p>}
-        <video controls preload="metadata" playsInline className="w-full max-w-3xl rounded-xl border border-slate-200 bg-night" src={`${b.src}#t=2`} />
       </div>
     )
     case 'faq': return (

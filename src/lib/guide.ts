@@ -14,7 +14,6 @@ export type Block = Common & (
   | { t: 'tip' | 'warn' | 'info'; text: string }
   | { t: 'table'; title?: string; head: string[]; rows: string[][] }
   | { t: 'faq'; items: [string, string][] }
-  | { t: 'video'; title: string; src: string; text?: string }
 )
 
 export interface Section {
@@ -37,7 +36,6 @@ export const GUIDE: Section[] = [
     id: 'mulai', group: 'Dasar', title: 'Mulai di sini', roles: ALL,
     summary: 'Cara masuk, peran pengguna, navigasi menu, dan fitur yang sama di semua halaman.',
     blocks: [
-      { t: 'video', title: 'Mengenal tampilan ERP', src: '/tutorial/00-mengenal-tampilan.mp4', text: 'Menu di kiri, profil di kanan atas, dan panduan di setiap halaman.' },
       { t: 'steps', title: 'Masuk ke ERP', items: [
         'Buka alamat ERP **pinnacle-erp.up.railway.app** di browser (Chrome, Edge, Safari atau Firefox), di komputer maupun HP.',
         'Isi **Email** dan **Password** yang diberikan Owner. Klik ikon **mata** di kolom password untuk melihat apa yang Anda ketik.',
@@ -102,21 +100,6 @@ export const GUIDE: Section[] = [
         'Stok tidak boleh minus; stok bertambah dari PO yang diterima dan berkurang saat dipakai produksi atau diserahkan.',
       ] },
       { t: 'tip', text: 'Menu **Tracking Pesanan** menampilkan posisi setiap pesanan di alur ini, lengkap dengan tanggal tiap tahap dan tanda bila terlambat.' },
-    ],
-  },
-  {
-    id: 'video', group: 'Dasar', title: 'Video tutorial', roles: ALL,
-    summary: 'Video bersuara langkah demi langkah: dari Opportunity sampai order selesai.',
-    blocks: [
-      { t: 'p', text: 'Tonton berurutan untuk memahami satu pesanan dari awal sampai selesai. Data di video adalah contoh.' },
-      { t: 'info', text: 'Video direkam sebelum menu CRM diperbarui: menu "Lead" sekarang **Opportunities** dan "Kontak / Mitra" menjadi **Customers**.' },
-      { t: 'video', title: 'Mengenal tampilan ERP', src: '/tutorial/00-mengenal-tampilan.mp4', text: 'Menu di kiri, profil di kanan atas, dan panduan di setiap halaman.' },
-      { t: 'video', title: 'Mencatat lead baru dan membuat order', src: '/tutorial/01-lead-dan-buat-order.mp4', text: 'Lead baru, isi kebutuhan pelanggan, lalu **+ Buat Order** menjadi Draft Sales Order.' },
-      { t: 'video', title: 'Melengkapi Draft dan konfirmasi pesanan', src: '/tutorial/02-draft-dan-konfirmasi-pesanan.mp4', text: 'Isi item, desain final dan DP, lalu **Konfirmasi Pesanan & Persetujuan Desain**.' },
-      { t: 'video', title: 'Izin produksi tanpa menunggu DP', src: '/tutorial/03-izin-produksi.mp4', text: 'Sales mengajukan, Owner menyetujui atau menolak.' },
-      { t: 'video', title: 'Work Order sampai Produk Jadi', src: '/tutorial/04-work-order-dan-qc.mp4', text: 'Mulai produksi, QC & packing, Produk Jadi.' },
-      { t: 'video', title: 'Pelunasan dan serah terima barang', src: '/tutorial/05-serah-terima-barang.mp4', text: 'Serahkan barang (diambil / dikirim) dan konfirmasi diterima.' },
-      { t: 'video', only: O, title: 'Mengganti logo sidebar', src: '/tutorial/06-ganti-logo-sidebar.mp4' },
     ],
   },
   {
@@ -251,9 +234,6 @@ export const GUIDE: Section[] = [
     summary: 'Pesanan dari Draft sampai Order Selesai: persetujuan desain, izin produksi, tagihan, penyerahan dan partnership.',
     access: { owner: 'Kelola, izin produksi, kembalikan ke Draft', sales: 'Buat, konfirmasi, ajukan izin, serahkan', production: 'Lihat' },
     blocks: [
-      { t: 'video', title: 'Melengkapi Draft dan konfirmasi pesanan', src: '/tutorial/02-draft-dan-konfirmasi-pesanan.mp4', text: 'Isi item, desain final dan DP, lalu **Konfirmasi Pesanan & Persetujuan Desain**.' },
-      { t: 'video', title: 'Izin produksi tanpa menunggu DP', src: '/tutorial/03-izin-produksi.mp4', text: 'Sales mengajukan, Owner menyetujui atau menolak.' },
-      { t: 'video', title: 'Pelunasan dan serah terima barang', src: '/tutorial/05-serah-terima-barang.mp4', text: 'Serahkan barang (diambil / dikirim) dan konfirmasi diterima.' },
       { t: 'p', text: 'SO dibuat dengan **+ Buat Order** (dari menu Sales Order, Opportunities atau Customers) atau dari quotation yang diterima, dan selalu dimulai sebagai **Draft**. Kolom **Tahap** di daftar: Draft, Menunggu DP / Menunggu Persetujuan Owner, Produksi / siap diserahkan, Dikirim, Order Selesai.' },
       { t: 'steps', title: 'Draft → konfirmasi pesanan', items: [
         'Isi item (produk, spesifikasi di deskripsi, jumlah, harga), **Deadline**, **File desain final** dan **Versi desain final**, lalu **Simpan**. Checklist di atas halaman menunjukkan apa yang belum lengkap.',
@@ -328,7 +308,6 @@ export const GUIDE: Section[] = [
     summary: 'Perintah produksi untuk SO yang siap produksi: tahap, tim, bahan, SPK dan HPP.',
     access: { owner: 'Kelola', sales: 'Lihat', production: 'Kelola' },
     blocks: [
-      { t: 'video', title: 'Work Order sampai Produk Jadi', src: '/tutorial/04-work-order-dan-qc.mp4', text: 'Mulai produksi, QC & packing, Produk Jadi.' },
       { t: 'steps', title: 'Membuat WO', items: [
         'Klik **+ Work Order** (atau **Buat Work Order** di halaman SO).',
         'Biasanya tidak perlu: WO **dibuat otomatis** saat pesanan dikonfirmasi pelanggan. Tombol ini untuk WO tambahan.',
@@ -675,7 +654,6 @@ export const GUIDE: Section[] = [
     id: 'pengaturan', group: 'Sistem', title: 'Pengaturan', roles: ALL,
     summary: 'Dibuka dari nama Anda di kanan atas. Profil perusahaan & logo, aturan bisnis, akun produk, tahapan, pengguna, backup, akses AI, riwayat, tampilan dan akun.',
     blocks: [
-      { t: 'video', only: O, title: 'Mengganti logo sidebar', src: '/tutorial/06-ganti-logo-sidebar.mp4' },
       { t: 'table', only: O, title: 'Tab Owner (sebagian bisa dibuka peran lain bila diberi hak)', head: ['Tab', 'Isi'], rows: [
         ['Perusahaan & Dokumen', 'Kop surat, rekening pembayaran, dan syarat yang tercetak di Penawaran, Invoice, PO, SPK dan Surat Jalan; **Logo sidebar** (logo di atas menu kiri)'],
         ['Akun Produk', 'Akun default per jenis produk: pendapatan, HPP, persediaan, dan selisih stok'],

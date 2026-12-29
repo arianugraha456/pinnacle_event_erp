@@ -10,7 +10,6 @@ const TYPES = { '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; char
 // file names under /assets carry a content hash: cache them for a year; index.html is always checked
 const HEADERS = [
   { source: 'assets/**', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },
-  { source: 'tutorial/**', headers: [{ key: 'Cache-Control', value: 'public, max-age=86400' }] },
   { source: '**/*.@(png|jpg|svg|ico|webp)', headers: [{ key: 'Cache-Control', value: 'public, max-age=86400' }] },
   { source: 'index.html', headers: [{ key: 'Cache-Control', value: 'no-cache' }] },
 ]

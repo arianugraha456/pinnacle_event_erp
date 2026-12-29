@@ -376,3 +376,7 @@ Source: "Instruksi Implementasi ERP Pinnacle Event" (client's second revision).
 - Deploy order: apply the migration, then push + Railway redeploy (the old UI stops working for Buat Order in between).
 - Open: the client wants go-live with empty operational data (only SKU and approved master data). Nothing has been deleted; needs explicit confirmation and a backup first. Lifetime Revenue definition is still undecided.
 - "Tentukan Retention" link: could not reproduce the reported failure (dev and production build both open the Account).
+
+## Tutorial videos removed (NOT deployed)
+`public/tutorial/` and the video blocks in the guide are gone (dist 17 MB -> 2.6 MB). The recording tools stay in `tools/tutorial/`.
+The user wants only the text guide (`src/lib/guide.ts`): update it with every revision from Enrico. Videos are remade only when asked, after everything else is settled.
