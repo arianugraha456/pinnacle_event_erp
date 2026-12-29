@@ -9,7 +9,7 @@ import { AccountChoice } from '../components/AccountChoice'
 import { ItemsEditor, saveItems } from '../components/ItemsEditor'
 import { errMsg, INVOICE_STATUS, PO_STATUS, rupiah, tanggal, woStageLabel } from '../lib/format'
 import { SO_STATUS } from './SalesOrders'
-import { PrintDoc, PrintItems, PrintNote, PrintSignatures, PrintSummary, useCompany } from '../components/PrintDoc'
+import { openPreview, PrintDoc, PrintItems, PrintNote, PrintSignatures, PrintSummary, useCompany } from '../components/PrintDoc'
 import { Check, Circle, Printer, Truck } from 'lucide-react'
 import type { ApprovalChannel, AppUser, Contact, DpType, Invoice, Item, Product, PurchaseOrder, SalesOrder, WorkOrder } from '../lib/types'
 import { APPROVAL_CHANNEL, DpEditor, dpAmount, dpLabel, readiness } from '../components/DpEditor'
@@ -179,7 +179,7 @@ export default function SalesOrderDetail() {
     <li className="flex items-center gap-2 text-sm">{ok ? <Check size={15} className="text-emerald-600" /> : <Circle size={15} className="text-slate-300" />}<span className={ok ? '' : 'text-slate-500'}>{label}</span></li>
   )
 
-  const doPrint = (k: 'so' | 'sj') => { setPrintKind(k); setTimeout(() => window.print(), 80) }
+  const doPrint = (k: 'so' | 'sj') => { setPrintKind(k); setTimeout(openPreview, 80) }
   const customer = { name: contact?.organization_name || contact?.name, lines: [contact?.organization_name ? `u.p. ${contact.name}` : null, contact?.address, [contact?.phone, contact?.email].filter(Boolean).join(' · ')] }
   const signer = { name: company?.signer_name, title: company?.signer_title ? `${company.signer_title} · ${company.name}` : company?.name }
 
@@ -558,7 +558,7 @@ export default function SalesOrderDetail() {
       ) : (
         <PrintDoc
           title="Surat Jalan"
-          number={so.so_number.replace(/^SO/, 'SJ')}
+          number={so.so_number.startsWith('SO') ? so.so_number.replace(/^SO/, 'SJ') : `SJ-${so.so_number}`}
           footnote="Barang telah diterima dalam keadaan baik dan jumlah sesuai."
           parties={[{ label: 'Dikirim kepada', ...customer }, { label: 'Dari', name: company?.name, lines: [company?.address, company?.phone] }]}
           meta={[

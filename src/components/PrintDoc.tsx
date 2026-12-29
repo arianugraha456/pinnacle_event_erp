@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { supabase } from '../lib/supabase'
 import { Logo } from './Logo'
+import { terbilang } from '../lib/terbilang'
 
 // A4 print template shared by every printed document (quotation, invoice, PO, SPK, surat jalan, reports).
 // It is only visible when printing; while it is on the page, the rest of the page is hidden in print (see index.css).
@@ -28,19 +29,54 @@ const lines = (t: string | null | undefined) => (t ?? '').split('\n').map((s) =>
 
 export interface Party { label: string; name?: string | null; lines?: (string | null | undefined)[] }
 
+const PREVIEW = 'doc-preview'
+/** Shows the document of the current page on screen, with a button to print or save it as PDF. */
+export const openPreview = () => window.dispatchEvent(new Event(PREVIEW))
+
+const safe = (t: string) => t.replace(/[\\/:*?"<>|]+/g, '-').trim()
+
 export function PrintDoc({ title, number, meta = [], parties = [], children, stamp, footnote }: {
   title: string; number?: string; meta?: [string, ReactNode][]; parties?: Party[]
   children: ReactNode; stamp?: string; footnote?: string
 }) {
   const c = useCompany()
   const contact = [c?.phone, c?.email, c?.website].filter(Boolean).join('  ·  ')
+  const [preview, setPreview] = useState(false)
+  // the PDF takes its file name from the page title: number - organisation - person
+  const person = parties[0]?.lines?.find((l) => l?.startsWith('u.p. '))?.slice(5)
+  const fileName = [number, parties[0]?.name, person].filter(Boolean).map((t) => safe(t!)).join(' - ') || title
+
+  useEffect(() => {
+    let before: string | null = null
+    const set = () => { before ??= document.title; document.title = fileName }
+    const reset = () => { if (before !== null) document.title = before; before = null }
+    const open = () => setPreview(true)
+    window.addEventListener('beforeprint', set)
+    window.addEventListener('afterprint', reset)
+    window.addEventListener(PREVIEW, open)
+    if (preview) set()
+    return () => {
+      reset()
+      window.removeEventListener('beforeprint', set)
+      window.removeEventListener('afterprint', reset)
+      window.removeEventListener(PREVIEW, open)
+    }
+  }, [fileName, preview])
+
   return (
-    <div className="print-doc hidden print:block">
+    <div className={`print-doc ${preview ? 'preview' : 'hidden print:block'}`}>
+      {preview && (
+        <div className="doc-toolbar no-print">
+          <div className="min-w-0 flex-1 truncate text-xs">{fileName}.pdf</div>
+          <button className="btn btn-ghost" onClick={() => setPreview(false)}>Tutup</button>
+          <button className="btn btn-primary" onClick={() => window.print()}>Cetak / Simpan PDF</button>
+        </div>
+      )}
       <div className="doc-page relative text-[10pt] leading-snug text-ink">
         {/* letterhead */}
-        <div className="flex items-start justify-between gap-8">
+        <div className="flex items-start justify-between gap-8 border-b border-slate-200 pb-5">
           <div>
-            <Logo className="h-[64px] w-[76px] text-brand" />
+            <Logo className="h-[52px] w-[62px] text-brand" />
             <div className="mt-2 text-[8.5pt] leading-relaxed text-slate-500">
               {c?.address && <div className="max-w-[78mm] whitespace-pre-line">{c.address}</div>}
               {contact && <div>{contact}</div>}
@@ -48,12 +84,11 @@ export function PrintDoc({ title, number, meta = [], parties = [], children, sta
             </div>
           </div>
           <div className="text-right">
-            <div className="text-[22pt] font-semibold uppercase leading-none tracking-[0.18em] text-ink">{title}</div>
-            {number && <div className="mt-2 text-[10pt] font-semibold text-brand">{number}</div>}
+            <div className="text-[18pt] font-semibold leading-none text-brand">{title}</div>
+            {number && <div className="mt-2 text-[11pt] font-semibold">{number}</div>}
             {stamp && <div className="doc-stamp">{stamp}</div>}
           </div>
         </div>
-        <div className="mt-5 flex h-[3px]"><div className="w-3/4 bg-brand" /><div className="w-1/4 bg-lime" /></div>
 
         {/* parties + meta */}
         {(parties.length > 0 || meta.length > 0) && (
@@ -62,18 +97,18 @@ export function PrintDoc({ title, number, meta = [], parties = [], children, sta
               {parties.map((p) => (
                 <div key={p.label} className="min-w-0 flex-1">
                   <div className="doc-label">{p.label}</div>
-                  {p.name && <div className="mt-1 font-semibold">{p.name}</div>}
+                  {p.name && <div className="mt-1 text-[11pt] font-semibold">{p.name}</div>}
                   {(p.lines ?? []).filter(Boolean).map((l, i) => <div key={i} className="whitespace-pre-line text-slate-600">{l}</div>)}
                 </div>
               ))}
             </div>
             {meta.length > 0 && (
-              <table className="w-[72mm] shrink-0 self-start text-[9pt]">
+              <table className="w-[68mm] shrink-0 self-start text-[9pt]">
                 <tbody>
                   {meta.map(([k, v]) => (
-                    <tr key={k} className="border-b border-slate-100 last:border-0">
-                      <td className="py-1 pr-3 text-slate-500">{k}</td>
-                      <td className="py-1 text-right font-semibold">{v}</td>
+                    <tr key={k}>
+                      <td className="py-0.5 pr-3 text-slate-500">{k}</td>
+                      <td className="py-0.5 text-right font-semibold">{v}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -82,12 +117,12 @@ export function PrintDoc({ title, number, meta = [], parties = [], children, sta
           </div>
         )}
 
-        <div className="mt-7">{children}</div>
+        <div className="mt-8">{children}</div>
 
         {/* footer */}
         <div className="doc-footer">
           <span>{c?.name ?? 'Pinnacle Event'}{c?.tagline ? ` · ${c.tagline}` : ''}</span>
-          <span>{footnote ?? 'Dokumen ini dibuat oleh sistem Pinnacle Event ERP.'}</span>
+          <span>{footnote ?? (number ? `${title} ${number}` : title)}</span>
         </div>
       </div>
     </div>
@@ -130,8 +165,8 @@ export function PrintItems({ rows, prices = true, qtyLabel = 'Qty', extra }: {
   )
 }
 
-export function PrintSummary({ notes, rows, grand }: {
-  notes?: ReactNode; rows: [string, number | string][]; grand?: [string, number]
+export function PrintSummary({ notes, rows, grand, words }: {
+  notes?: ReactNode; rows: [string, number | string][]; grand?: [string, number]; words?: boolean
 }) {
   return (
     <div className="doc-avoid mt-5 flex items-start justify-between gap-10">
@@ -143,9 +178,12 @@ export function PrintSummary({ notes, rows, grand }: {
           </div>
         ))}
         {grand && (
-          <div className="mt-2 flex items-center justify-between rounded-md bg-night px-3 py-2.5 text-white">
-            <span className="text-[9pt] uppercase tracking-[0.12em] text-white/70">{grand[0]}</span>
-            <span className="text-[13pt] font-semibold tabular-nums">{rp(grand[1])}</span>
+          <div className="mt-2 border-t-2 border-brand pt-2.5">
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="font-semibold">{grand[0]}</span>
+              <span className="text-[15pt] font-semibold tabular-nums text-brand">{rp(grand[1])}</span>
+            </div>
+            {words && grand[1] > 0 && <div className="mt-1 text-right text-[8.5pt] italic text-slate-500">{terbilang(grand[1])} rupiah</div>}
           </div>
         )}
       </div>
@@ -174,7 +212,7 @@ export function PrintSignatures({ blocks }: { blocks: { label: string; name?: st
         <div key={b.label} className="w-[52mm] text-center text-[9pt]">
           <div className="text-slate-500">{b.label}</div>
           <div className="mt-[22mm] border-t border-ink pt-1.5 font-semibold">{b.name || ' '}</div>
-          {b.title && <div className="text-[8.5pt] text-slate-500">{b.title}</div>}
+          {b.title && <div className="text-[8.5pt] text-slate-500">{[...new Set(b.title.split(' · '))].join(' · ')}</div>}
         </div>
       ))}
     </div>

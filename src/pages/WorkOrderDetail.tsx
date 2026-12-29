@@ -7,7 +7,7 @@ import { useAuth, can } from '../lib/auth'
 import { Badge, Empty, ErrorBox, Field, PageHeader } from '../components/ui'
 import { TeamPicker } from '../components/TeamPicker'
 import { saveWoTeam } from '../lib/team'
-import { PrintDoc, PrintItems, PrintNote, PrintSignatures } from '../components/PrintDoc'
+import { openPreview, PrintDoc, PrintItems, PrintNote, PrintSignatures } from '../components/PrintDoc'
 import { angka, errMsg, rupiah, tanggal, WO_STAGES, woStageLabel } from '../lib/format'
 import { isLate, STAGE_CLS } from './WorkOrders'
 import { waitReason } from '../components/DpEditor'
@@ -123,7 +123,7 @@ export default function WorkOrderDetail() {
             ? <Badge cls="bg-amber-100 text-amber-900 self-center">Menunggu Izin Produksi · {waiting}</Badge>
             : <Badge cls={`${STAGE_CLS[wo.stage]} self-center`}>{woStageLabel(wo.stage)}</Badge>}
           {isLate(wo) && <Badge cls="bg-night text-lime self-center">Terlambat</Badge>}
-          <button className="btn btn-ghost" onClick={() => window.print()}><Printer size={16} />Cetak SPK</button>
+          <button className="btn btn-ghost" onClick={openPreview}><Printer size={16} />Pratinjau SPK</button>
           {editable && prevBtn && <button className="btn btn-ghost" disabled={busy} onClick={() => moveStage(prevBtn.key)}><ArrowLeft size={16} />{prevBtn.label}</button>}
           {editable && nextBtn && (
             <button className="btn btn-primary" disabled={busy} onClick={() => moveStage(nextBtn.key)}>

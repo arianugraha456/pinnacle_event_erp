@@ -665,6 +665,16 @@ export const GUIDE: Section[] = [
         ['Backup Data', 'Unduh seluruh data ERP menjadi satu file; lakukan minimal sebulan sekali'],
         ['Akses AI', 'Sambungkan aplikasi AI (misalnya Claude) agar bisa menjawab pertanyaan dari data ERP, **lihat saja**; daftar aplikasi yang diizinkan dan tombol **Cabut akses**'],
       ] },
+      { t: 'steps', only: O, title: 'Mengatur penomoran dokumen', items: [
+        'Pengaturan → **Penomoran**.',
+        'Pada tiap dokumen, isi **Kode**, **Format** (memakai {KODE} {TAHUN} {TH} {BULAN} {NO}), jumlah **Digit**, kapan **Mulai lagi**, dan bila perlu **Nomor berikutnya**.',
+        'Lihat **Contoh berikutnya**, lalu klik **Simpan**. Nomor dokumen lama tidak berubah.',
+      ] },
+      { t: 'steps', title: 'Mengunduh dokumen sebagai PDF', items: [
+        'Buka Quotation, Sales Order, Invoice, PO atau Work Order, lalu klik **Pratinjau / PDF**.',
+        'Periksa nama file di bagian atas (nomor, organisasi, nama pemesan) dan isi dokumennya.',
+        'Klik **Cetak / Simpan PDF**, lalu pilih **Simpan sebagai PDF**.',
+      ] },
       { t: 'steps', only: O, title: 'Menambah pengguna baru', items: [
         'Pengaturan → **Pengguna** → **Buat akun**.',
         'Isi **Nama lengkap**, **Email login**, **No. WhatsApp**, pilih **Peran**, dan **Password awal** (klik **Acak** untuk membuat otomatis).',

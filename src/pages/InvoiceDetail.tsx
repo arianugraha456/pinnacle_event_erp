@@ -5,7 +5,7 @@ import { useAuth, can } from '../lib/auth'
 import { Badge, PageHeader } from '../components/ui'
 import { ReconcilePanel } from '../components/ReconcilePanel'
 import { DocFlow } from '../components/DocFlow'
-import { PrintDoc, PrintItems, PrintNote, PrintSignatures, PrintSummary, useCompany } from '../components/PrintDoc'
+import { openPreview, PrintDoc, PrintItems, PrintNote, PrintSignatures, PrintSummary, useCompany } from '../components/PrintDoc'
 import { INVOICE_STATUS, rupiah, tanggal } from '../lib/format'
 import type { Contact, Invoice, Item, SalesOrder } from '../lib/types'
 
@@ -45,7 +45,7 @@ export default function InvoiceDetail() {
         actions={<>
           <Badge cls={`${INVOICE_STATUS[inv.status].cls} self-center`}>{INVOICE_STATUS[inv.status].label}</Badge>
           <Link className="btn btn-ghost" to={`/sales-order/${so.id}`}>Lihat SO</Link>
-          <button className="btn btn-ghost" onClick={() => window.print()}>Cetak / PDF</button>
+          <button className="btn btn-ghost" onClick={openPreview}>Pratinjau / PDF</button>
         </>}
       />
       <DocFlow soId={so.id} current={inv.id} version={inv} />
@@ -104,6 +104,7 @@ export default function InvoiceDetail() {
             ...(Number(inv.amount_paid) > 0 ? [['Sudah dibayar', -Number(inv.amount_paid)] as [string, number]] : []),
           ]}
           grand={['Sisa tagihan', outstanding]}
+          words
           notes={<>
             <PrintNote title="Pembayaran ke rekening" text={company?.bank_info} />
             <PrintNote title="Catatan" text={company?.invoice_notes} />

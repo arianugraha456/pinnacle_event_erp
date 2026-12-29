@@ -385,3 +385,7 @@ The user wants only the text guide (`src/lib/guide.ts`): update it with every re
 Migration `20261229130000_data_reset.sql` + Pengaturan → Backup Data → "Hapus semua data" (Owner). Needs a backup from the last hour and typing HAPUS SEMUA; locks itself in `private.data_reset`; a Super Admin can reopen it.
 Deletes all transactions, contacts (suppliers too), HR transactions and the audit log; keeps products (stock set to 0, unit_cost kept), users, roles, COA, bank accounts, staff, settings.
 Note: an Owner backup does not include HR tables (only a Super Admin backup does).
+
+## Numbering settings and printed documents (NOT deployed)
+Migration `20261229140000_doc_numbering.sql`, Pengaturan → Penomoran. Printed documents restyled with on-screen preview; the PDF file name is number - organisation - person (via document.title).
+Live company_profile has empty address, bank_info and signer_name: fill in Pengaturan → Perusahaan & Dokumen.

@@ -1,6 +1,6 @@
 import type { ComponentType } from 'react'
 import { NavLink, Navigate, useParams } from 'react-router-dom'
-import { BookOpenCheck, Bot, Building2, DatabaseBackup, History, KanbanSquare, Package, Palette, ShieldCheck, SlidersHorizontal, UserCircle, Users, Target } from 'lucide-react'
+import { BookOpenCheck, Bot, Building2, DatabaseBackup, History, KanbanSquare, Package, Palette, ShieldCheck, SlidersHorizontal, Hash, UserCircle, Users, Target } from 'lucide-react'
 import { can, isOwner, isSuperadmin, useAuth } from '../lib/auth'
 import type { AppUser } from '../lib/types'
 import { PageHeader } from '../components/ui'
@@ -17,6 +17,7 @@ import BackupTab from './settings/BackupTab'
 import AiAccessTab from './settings/AiAccessTab'
 import ProductAccountsTab from './settings/ProductAccountsTab'
 import RolesTab from './settings/RolesTab'
+import NumberingTab from './settings/NumberingTab'
 
 // who sees a tab: the Owner always; others by their rights (null = everyone)
 type Who = (u: AppUser | null) => boolean
@@ -26,6 +27,7 @@ const everyone: Who = () => true
 const TABS: { key: string; label: string; icon: typeof Users; who: Who; super?: boolean; el: ComponentType }[] = [
   { key: 'perusahaan', label: 'Perusahaan & Dokumen', icon: Building2, who: right('pengaturan', 2), el: CompanyTab },
   { key: 'umum', label: 'Umum & Bisnis', icon: SlidersHorizontal, who: right('pengaturan', 2), el: GeneralTab },
+  { key: 'penomoran', label: 'Penomoran', icon: Hash, who: right('pengaturan', 2), el: NumberingTab },
   { key: 'akun-produk', label: 'Akun Produk', icon: BookOpenCheck, who: right('pengaturan', 2), el: ProductAccountsTab },
   { key: 'crm', label: 'CRM', icon: Target, who: right('pengaturan', 2), el: CrmTab },
   { key: 'tahapan', label: 'Tahapan CRM & WO', icon: KanbanSquare, who: right('pengaturan', 2), el: StagesTab },

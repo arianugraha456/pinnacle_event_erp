@@ -6,7 +6,7 @@ import { useAuth, can } from '../lib/auth'
 import { Badge, ErrorBox, PageHeader } from '../components/ui'
 import { ReconcilePanel } from '../components/ReconcilePanel'
 import { DocFlow } from '../components/DocFlow'
-import { PrintDoc, PrintItems, PrintNote, PrintSignatures, PrintSummary, useCompany } from '../components/PrintDoc'
+import { openPreview, PrintDoc, PrintItems, PrintNote, PrintSignatures, PrintSummary, useCompany } from '../components/PrintDoc'
 import { angka, errMsg, PO_KIND, PO_STATUS, PRODUCT_TYPE, rupiah, tanggal } from '../lib/format'
 import type { PoItem, Product, PurchaseOrder } from '../lib/types'
 import { PO_SELECT } from './PurchaseOrders'
@@ -97,7 +97,7 @@ export default function PurchaseOrderDetail() {
           <Badge cls={`${PO_STATUS[po.status].cls} self-center`}>{PO_STATUS[po.status].label}</Badge>
           {po.paid_at ? <Badge cls="bg-lime text-ink self-center">Lunas {tanggal(po.paid_at)}</Badge>
             : Number(po.amount_paid) > 0 && <Badge cls="bg-brand-20 text-brand self-center">Dibayar sebagian</Badge>}
-          <button className="btn btn-ghost" onClick={() => window.print()}>Cetak / PDF</button>
+          <button className="btn btn-ghost" onClick={openPreview}>Pratinjau / PDF</button>
           {editable && dirty && <button className="btn btn-ghost" disabled={busy} onClick={() => run(saveItems)}>Simpan</button>}
           {editable && po.status === 'draft' && <button className="btn btn-primary" disabled={busy || !items.length} onClick={() => setStatus('ordered')}><Send size={16} />Tandai Dipesan</button>}
           {editable && <button className="btn btn-lime" disabled={busy || !items.length} onClick={() => setStatus('received')}><PackageCheck size={16} />Barang Diterima</button>}

@@ -5,7 +5,7 @@ import { DocFlow } from '../components/DocFlow'
 import { useAuth, can } from '../lib/auth'
 import { Badge, ErrorBox, Field, Modal, PageHeader } from '../components/ui'
 import { ItemsEditor, saveItems } from '../components/ItemsEditor'
-import { PrintDoc, PrintItems, PrintNote, PrintSignatures, PrintSummary, useCompany } from '../components/PrintDoc'
+import { openPreview, PrintDoc, PrintItems, PrintNote, PrintSignatures, PrintSummary, useCompany } from '../components/PrintDoc'
 import { errMsg, QUOTATION_STATUS, rupiah, tanggal } from '../lib/format'
 import type { Contact, DpType, Item, Lead, Product, Quotation } from '../lib/types'
 import { DpEditor, dpAmount, dpLabel } from '../components/DpEditor'
@@ -142,7 +142,7 @@ export default function QuotationEdit() {
         subtitle={`${contact?.organization_name || contact?.name || ''}${q.revision ? ` · revisi ${q.revision}` : ''}`}
         actions={<>
           <Badge cls={`${QUOTATION_STATUS[q.status].cls} self-center`}>{QUOTATION_STATUS[q.status].label}</Badge>
-          <button className="btn btn-ghost" onClick={() => window.print()}>Cetak / PDF</button>
+          <button className="btn btn-ghost" onClick={openPreview}>Pratinjau / PDF</button>
           {editable && <>
             <button className="btn btn-ghost" disabled={busy} onClick={() => save()}>Simpan</button>
             <button className="btn btn-primary" disabled={busy || !items.length} onClick={() => save('sent')}>Tandai Terkirim</button>
